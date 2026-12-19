@@ -1,0 +1,2 @@
+ALTER TABLE tasks ADD COLUMN for_role TEXT;
+ALTER TABLE tasks ADD COLUMN holder_tool TEXT;

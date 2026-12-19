@@ -118,16 +118,11 @@ export async function board(db: Client, repo: string | null, until = 0) {
   for (const a of agents) if (a.session) roles.set(a.session, a.name);
   const waiting = agents.filter(a => a.state === "waiting").sort((a,b) => String(a.at).localeCompare(String(b.at)));
   for (const [index,a] of waiting.entries()) a.question = index;
-  const claimed = new Set<Agent>();
   const taskRows = await tasks(db, repo, now);
-  const work = taskRows.map(t => {
+  for (const t of taskRows) {
     const agent = agents.find(a => a.repo === t.repo_id && (a.session ? a.session === t.holder_session : a.who === t.holder && a.noteBranch === t.branch));
-    if (agent && t.status === "claimed") { claimed.add(agent); agent.task ||= plain(String(t.title)); }
-    return { title: plain(String(t.title)), repo: t.repo_id, branch: plain(t.branch), status: t.status, claimed: t.claimed_at,
-      holder: t.holder && agentName(noteRole(String(t.holder)), agent?.tool), worktree: agent?.worktree || (t.worktree && plain(t.worktree)),
-      question: agent?.question, waiting: t.status === "claimed" && agent?.state === "waiting" && !agent.sent,
-      notes: t.notes.map(n => ({ who: roleName(n.who), text: plain(n.text), at: n.at })) };
-  });
+    if (agent && t.status === "claimed") agent.task ||= plain(t.title);
+  }
   const finished = runs.filter(r => !agents.some(a => a.run === r.id && !["done","quiet"].includes(a.state)));
   const last = finished.filter(r => Date.parse(r.ended_at) >= day).map(r => ({
     id: r.id, repo: r.repo_id, start: r.started_at, end: r.ended_at, branch: plain(r.sessions[0]?.branch || ""),
@@ -136,8 +131,7 @@ export async function board(db: Client, repo: string | null, until = 0) {
   const hasRuns = !!runs.length || !!(await db.execute({sql:"SELECT 1 FROM runs WHERE ? IS NULL OR repo_id=? LIMIT 1",args:[repo,repo]})).rows.length;
   const events = await activity(db,repo,from,to);
   const done = await doneToday(db,repo,midnight,now,runs,finished,agents,taskRows);
-  const unclaimedWork = agents.filter(a => a.state === "working" && !claimed.has(a));
-  return { waiting, agents, tasks: work, last, hasRuns, unclaimedWork,
+  return { waiting, agents, last, hasRuns,
     done, timeline:timeline([...runs,...older],agents,events,from,to,now),
     asks: await questions(db, repo, roles, new Date(Date.now() - 3600000).toISOString()) };
 }

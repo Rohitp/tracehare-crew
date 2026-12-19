@@ -171,6 +171,15 @@ describe("ui", () => {
     expect((await fetch(`${base}/`)).status).toBe(403);
     expect((await fetch(link)).status).toBe(200);
     expect((await fetch(`${base}/api/repos`)).status).toBe(403);
+    for (const path of ["tasks","tasks/count","tasks/release","tasks/hand","tasks/done"]) {
+      const method = ["tasks","tasks/count"].includes(path) ? "GET" : "POST";
+      expect((await fetch(`${base}/api/${path}`,{method})).status).toBe(403);
+    }
+    for (const [action,body] of [["release",{id:123}],["hand",{id:"a",role:1}],["hand",{id:"a",role:" "}],["done",{id:"a",note:false}]]) {
+      const res = await fetch(`${base}/api/tasks/${action}`,{method:"POST",headers:{"x-crew-token":token},body:JSON.stringify(body)});
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({error:expect.stringMatching(/task|role|note/)});
+    }
     expect((await fetch(`${base}/api/repos`, { headers: { "x-crew-token": token } })).status).toBe(200);
     expect((await fetch(`${base}/api/decide`, { method: "POST", headers: { "x-crew-token": token }, body: JSON.stringify({ id: "nope", action: "keep" }) })).status).toBe(400);
   });

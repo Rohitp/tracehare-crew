@@ -101,10 +101,6 @@ const words = {
     "sent back",
     "The review agent returned work to the agent that made it, with a reason, instead of approving it.",
   ],
-  claim: [
-    "claim",
-    "An agent marks a task as its own, so no other agent starts it. The mark lasts 30 min unless the agent posts a note.",
-  ],
 };
 function word(k, title = false) {
   let [label, help] = words[k];
@@ -157,11 +153,12 @@ async function post(route, body = {}) {
 }
 function error(e) {
   $("#error").innerHTML =
-    `<div class="sn-line">${esc(/^(Tracehare Crew took |This |That |Every session|Enter |The file|A lesson|Open Codex|Choose |Pick |Run )/.test(e.message) ? e.message : "Couldn't finish that. Check that Tracehare Crew is running and try again.")} ${btn("reload", "Reload the page", "quiet")}</div>`;
+    `<div class="sn-line">${esc(/^(Tracehare Crew took |This |That |Every session|Enter |The file|A lesson|Open Codex|Choose |Pick |Run |No agent holds |Give the role |Give the note )/.test(e.message) ? e.message : "Couldn't finish that. Check that Tracehare Crew is running and try again.")} ${btn("reload", "Reload the page", "quiet")}</div>`;
 }
 const reviewCount = () => queue.length + data.added.length;
 const waiting = () => data.board?.waiting || data.working.filter((w) => w.state === "waiting" && w.from === "note");
 function shell() {
+  const oldTasks = $('a[href="#tasks"] .sn-flag')?.textContent;
   const oldCount = $('a[href="#review"] .sn-flag')?.textContent;
   const { settings: s = {ignored:[],who:""}, scan, tools: states } = data,
     a = scan.ai,
@@ -175,12 +172,17 @@ function shell() {
         ? broken.name + " connection needs repair"
         : "";
   const item = (p, n) =>
-    `<a class="sn-nav__item" href="#${p}" ${page === p || (p === "lessons" && page === "lesson") || (p === "agents" && page === "run") ? 'aria-current="page"' : ""}>${cap(p)}${n ? `<span class="sn-flag">${esc(n)}</span>` : ""}</a>`;
+    `<a class="sn-nav__item" href="#${p}" ${page === p || (p === "lessons" && page === "lesson") || (p === "agents" && page === "run") ? 'aria-current="page"' : ""}>${cap(p)}${n ? `<span class="sn-flag${p === "tasks" ? " th-count th-count--amber" : ""}">${esc(n)}</span>` : ""}</a>`;
   const picker = `<label class="sn-scope"><span class="th-cap">Showing</span><select aria-label="Showing repos" data-control="repo">${options({ "": "All repos", ...(repo ? {[repo]:repo} : {}), ...Object.fromEntries(data.repos.filter((r) => !s.ignored.includes(r.id)).map((r) => [r.id, r.id])) }, repo)}</select></label>`;
   update($("nav"),
     link("home", 'Tracehare <span class="th-mono">Crew</span>', "sn-brand") +
     picker +
-    `<div class="sn-nav__list">${item("home")}${item("agents", wait && wait + " waiting for you")}${item("review", reviewCount())}${item("lessons")}${item("branches")}</div><div class="sn-nav__foot">${item("connections", flag)}${item("settings")}<div class="sn-nav__note">${!data.base ? "" : scan.running ? "Reading sessions…" : scan.lastLearn ? "Read your sessions " + date(scan.lastLearn, true) + "." : "No sessions read yet."}</div></div>`);
+    `<div class="sn-nav__list">${item("home")}${item("agents", wait && wait + " waiting for you")}${item("tasks", data.taskCount > 0 && data.taskCount)}${item("review", reviewCount())}${item("lessons")}${item("branches")}</div><div class="sn-nav__foot">${item("connections", flag)}${item("settings")}<div class="sn-nav__note">${!data.base ? "" : scan.running ? "Reading sessions…" : scan.lastLearn ? "Read your sessions " + date(scan.lastLearn, true) + "." : "No sessions read yet."}</div></div>`);
+  const badge = $('a[href="#tasks"] .sn-flag');
+  if (badge) {
+    badge.setAttribute("aria-label",data.taskCount + " waiting for you");
+    if (oldTasks && oldTasks !== badge.textContent) badge.classList.add("updated");
+  }
   if (oldCount && oldCount !== String(reviewCount())) $('a[href="#review"] .sn-flag')?.classList.add("updated");
   update($("header"),
     link(
@@ -901,7 +903,14 @@ function receipt(a) {
   const excerpt = answer.length > 120 ? answer.slice(0,119) + "…" : answer;
   const delivery = a.delivered ? "Delivered when it next acted at " + clock(a.delivered) + "." :
     answer ? "It gets it when it next acts." : "Not delivered yet.";
-  return `<div class="sn-toast" role="status">Sent to ${esc(agentName(a.name,a.tool))} at ${clock(a.sent)}${answer ? ": '" + esc(excerpt) + "'" : ""}. ${delivery}</div>`;
+  return `<div class="sn-toast" role="status">${a.taskTitle ? "<b>"+esc(a.taskTitle)+"</b> " : ""}Sent to ${esc(agentName(a.name,a.tool))} at ${clock(a.sent)}${answer ? ": '" + esc(excerpt) + "'" : ""}. ${delivery}</div>`;
+}
+function answerForm(a,i,home = false) {
+  return `<div class="sn-answer" data-question="${esc(i)}">
+      ${a.options?.length ? '<div class="sn-choices">' + join(a.options,o => btn("pick-answer",esc(o),"outline",o)) + '</div>' : ""}
+      <textarea maxlength="8000" required aria-label="Your answer to ${esc(agentName(a.name, a.tool))}" placeholder="${a.options?.length ? "Or write your own answer" : "Your answer"}"></textarea>
+      <div class="sn-choices">${btn("send-answer","Send to " + esc(agentName(a.name, a.tool)),"")}${btn("copy-answer","Copy the answer","quiet")}${home ? link("agents","See all agents") : ""}</div>
+      <span class="th-soft">It gets your answer the next time it acts, or when it checks for answers.</span></div>`;
 }
 function answerCard(a, home = false) {
   const i = waiting().findIndex(w => w.repo === a.repo && w.noteBranch === a.noteBranch && w.who === a.who);
@@ -911,11 +920,7 @@ function answerCard(a, home = false) {
   return `<div class="${home ? "sn-next" : "sn-agent sn-agent--you"}" id="question-${i}" data-note="${esc(JSON.stringify([a.repo,a.who,a.at]))}"><div>${heading}
     <div class="sn-agent__task">${home ? agentTool(a.tool) + " " : ""}${esc(a.task || "No task recorded.")}</div>${meta(a)}
     ${home ? "" : `<div class="sn-agent__note">${esc(a.doing)} <span class="th-soft">${age(a.at)}</span></div>`}
-    ${a.sent ? receipt(a) : `<div class="sn-answer" data-question="${i}">
-      ${a.options?.length ? '<div class="sn-choices">' + join(a.options,o => btn("pick-answer",esc(o),"outline",o)) + '</div>' : ""}
-      <textarea maxlength="8000" required aria-label="Your answer to ${esc(agentName(a.name, a.tool))}" placeholder="${a.options?.length ? "Or write your own answer" : "Your answer"}"></textarea>
-      <div class="sn-choices">${btn("send-answer","Send to " + esc(agentName(a.name, a.tool)),"")}${btn("copy-answer","Copy the answer","quiet")}${home ? link("agents","See all agents") : ""}</div>
-      <span class="th-soft">It gets your answer the next time it acts, or when it checks for answers.</span></div>`}
+    ${a.sent ? receipt(a) : answerForm(a,i,home)}
     </div>${home ? "" : '<div class="sn-agent__side">Waiting ' + duration(a.at) + "</div>"}</div>`;
 }
 const above = (i = 0, label = "Waiting for you, above") => btn("above",label,"quiet",i);
@@ -955,39 +960,77 @@ function agentTree(b) {
     }) + (b.agents.some(a => !seen.has(a)) ? '<ul class="sn-tree">' + join(b.agents,tree) + "</ul>" : "") : ""), "Recent and waiting agents are shown for context.") +
     sec("How agents used Tracehare Crew in the last hour · " + count(b.asks.length,"call"),b.asks.length ? askRows(b.asks) : "No agent called Tracehare Crew in the last hour.");
 }
-function taskView(b) {
-  const labels = { expired: "Claim ran out", claimed:"Claimed", open:"Not claimed yet" };
-  const empty = {expired:"No task claims have expired.",claimed:"No agents are working and no tasks have a current claim.",open:"No tasks are listed without a claim."};
-  return join([["expired",word("claim",true)+" ran out"],["claimed","In progress"],["open","Not claimed yet"]], ([state,title]) => {
-    const list = b.tasks.filter(t => t.status === state), n = list.filter(t => t.waiting).length;
-    const extra = state === "claimed" ? b.unclaimedWork || [] : [];
-    const size = list.length + extra.length;
-    return sec(title + " · " + count(size,state === "claimed" ? "item" : "task"),join(list,t =>
-      `<div class="sn-task"><div class="sn-task__top"><div><div class="sn-task__title">${esc(t.title)}</div>
-        ${t.holder ? '<div class="sn-meta">Claimed by ' + esc(t.holder) + " · " + when(t.claimed) + "</div>" : ""}${meta(t)}</div>
-        <div class="sn-row__side">${t.waiting ? above(t.question) : labels[state]}</div></div>
-        ${t.notes.length ? `<details><summary>${count(t.notes.length,"note")}</summary><ul class="sn-thread">${join(t.notes,n => `<li><b>${actor(n.who)}, ${clock(n.at)}</b> ${esc(n.text)}</li>`)}</ul></details>` : ""}</div>`) + join(extra,agentCard) + (size ? "" : empty[state]),
-      n ? above(list.find(t => t.waiting).question,n + " waiting for you") :
-        state === "claimed" ? "Current claims and agents working without a claim." : "Only tasks on the task list.");
-  }) + sec("Done today · " + count(b.done?.count || 0,"item"), '<p class="th-soft">Counts runs that ended today, steps marked done in plan notes, finished tasks and sessions with a hand-off that says what was done. Steps in a finished run appear under it.</p>' +
-    (join(b.done?.items || [],i => row(esc(i.title),esc(i.who)+" · "+short(i.repo)+" · "+esc(i.branch || "Branch not recorded") +
-      join(i.steps || [],step => "<div>"+clock(step.at)+" · "+esc(step.who)+" — "+esc(step.title)+"</div>"),clock(i.at),i.run ? path("run",i.run) : "")) || "No runs, steps, tasks or sessions were marked finished since midnight."));
+let taskFilters = {};
+function filterTasks(key, value) {
+  const query = new URLSearchParams(taskFilters);
+  if (key) {
+    if (value || key === "repo" && repo) query.set(key,value);
+    else query.delete(key);
+  } else {
+    query.delete("branch");
+    query.delete("agent");
+    if (repo) query.set("repo","");
+    else query.delete("repo");
+  }
+  location.hash = "tasks" + (query.size ? "?" + query : "");
 }
-let byTask = false;
-function boardBody(b) {
-  return `<div class="sn-viewbar"><div class="th-seg" aria-label="Show work"><button data-action="view" data-value="agent" aria-pressed="${!byTask}">By agent</button><button data-action="view" data-value="task" aria-pressed="${byTask}">By task</button></div></div>
-    <p class="th-soft">${byTask ? "By task: what work is left, and who holds it." : "By agent: who is working, and who started whom."}</p>` +
-    (byTask ? taskView(b) : agentTree(b));
+function taskBar() {
+  const filters = {repo,...taskFilters};
+  const values = {repo:data.repos.filter(r => !data.settings?.ignored.includes(r.id)).map(r => r.id),
+    branch:data.tasks?.branches || [],agent:data.tasks?.agents || []};
+  const active = Object.keys(values).filter(k => filters[k]);
+  return '<div class="th-filter th-filter__chips sn-filters">' + join(Object.keys(values),k => {
+    const value = filters[k] || "";
+    const choices = [...new Set([value,...values[k]])].filter(Boolean);
+    return `<div class="th-chip"><label class="th-chip__main">${cap(k)} <select data-filter="${k}">${options({"":"All",...Object.fromEntries(choices.map(v => [v,k === "agent" ? agentName(v) : v]))},value)}</select></label>
+      ${value ? `<button class="th-chip__x" data-action="remove-filter" data-value="${k}" aria-label="Remove ${k} filter">×</button>` : ""}</div>`;
+  }) + (active.length ? btn("remove-filter","Clear all","quiet") : "") + '</div>' +
+    (data.tasks ? '<p class="th-filter__say th-soft">' + count(data.tasks.counts.total,"task") +
+      join(active,k => " · " + cap(k) + " " + esc(k === "agent" ? agentName(filters[k]) : filters[k])) + '</p>' : "");
+}
+function taskCard(t) {
+  const done = t.status === "done", held = t.status !== "open" && !done;
+  const remaining = Math.ceil((Date.parse(t.expires)-Date.now())/60000);
+  const time = done ? "Done " + when(t.done) : !held ? "" : remaining > 0 ?
+    "Claim runs out in " + remaining + " min" : "Claim ran out " + age(t.expires);
+  const by = t.name ? actor(t.name,t.tool) + " " + agentTool(t.tool) :
+    t.wanted ? "For " + esc(agentName(t.wanted)) : "No agent holds this task.";
+  const a = t.question;
+  return `<article class="sn-task" id="task-${esc(t.id)}"><div class="sn-task__top"><div>
+    <div class="sn-task__title">${esc(t.title)}</div><div class="sn-meta"><span>${by}</span>
+    ${link(path("branches",t.repo,t.branch),short(t.repo)+" / "+esc(t.branch))}
+    ${t.run ? link(path("run",t.run,t.repo),"See run") : ""}</div></div><span class="th-soft">${time}</span></div>
+    ${t.notes.length ? '<ol class="sn-thread">' + join(t.notes,n => `<li><b>${n.engineer ? "You" : actor(n.who)}</b> <span class="th-soft">${when(n.at)}</span> ${esc(n.text)}</li>`) + '</ol>' : ""}
+    ${a ? `<div class="sn-agent__note" data-note="${esc(JSON.stringify([t.id,a.who,a.at]))}">${tag("Waiting for you")} ${esc(a.doing)}${answerForm(a,t.id)}</div>` : ""}
+    ${done ? "" : `<div class="sn-choices sn-task-actions">${held ? btn("task-release","Release claim","outline",t.id) : ""}
+      ${btn("task-done","Mark done","outline",t.id)}</div>
+      <details><summary>Hand to another role</summary><div class="sn-answer">
+      <label>Role <input required list="roles-${esc(t.id)}"></label>
+      <datalist id="roles-${esc(t.id)}">${join(data.tasks.roles[t.repo] || [],role => `<option value="${esc(role)}"></option>`)}</datalist>
+      <textarea aria-label="Note for the next agent" placeholder="Note for the next agent (optional)"></textarea>
+      <div>${btn("task-hand","Hand to this role","",t.id)}</div></div></details>`}
+    </article>`;
+}
+function tasks() {
+  const labels = {waiting:"Waiting for you",expired:"Claim ran out",claimed:"In progress",open:"Not claimed",done:"Done today"};
+  return head("Tasks") + taskBar() + (data.taskReceipt || "") + region("tasks", () => {
+    if (data.tasks.groups.length) return join(data.tasks.groups,g => sec(labels[g.status] + " · " + count(g.tasks.length,"task"),join(g.tasks,taskCard)));
+    if (taskFilters.branch || taskFilters.agent) return "<p>No tasks match these filters.</p>";
+    return '<section class="th-empty sn-task-empty"><div class="th-empty__text"><h2>No tasks yet</h2><p>Agents claim tasks with <code>claim_task</code>. Tell an agent to split its work into tasks.</p></div>' + picture("sit") + '</section>';
+  });
+}
+const findTask = id => data.tasks.groups.flatMap(g => g.tasks).find(t => t.id === id);
+function forgetTasks() {
+  for (const [key,saved] of pages) if (saved !== data && (saved.tasks || saved.board || saved.working?.length)) pages.delete(key);
 }
 function agents() {
   const b = data.board;
   const unanswered = b?.waiting.filter(a => !a.sent) || [];
-  return head("Agents",b ? "Done today · " + count(b.done?.count || 0,"item") + " across runs, plan notes, tasks and session hand-offs." : "") +
+  return head("Agents","",link("tasks","See all tasks")) +
     region("board", () => (unanswered.length ? sec("Waiting for you · " + count(unanswered.length,"question"),join(unanswered,a => answerCard(a))) : "") +
-      (byTask ? join(b.waiting.filter(a => a.sent),receipt) : "") + agentChart(b.timeline,true)) + region("worktrees", warnings, !states.worktrees?.failed) + region("board", () => (!b.hasRuns && !b.agents.length && !b.tasks.length && !b.done?.count ?
+      agentChart(b.timeline,true)) + region("worktrees", warnings, !states.worktrees?.failed) + region("board", () => (!b.hasRuns && !b.agents.length && !b.done?.count ?
       '<section class="th-empty"><div class="th-empty__text"><h2>No runs yet.</h2><p>A run shows here when an agent starts in a repo Tracehare Crew reads. Teams of agents that start each other show as one run, with lines between them.</p><p>See which repos Tracehare Crew reads</p><code>crew ui --repos</code></div>' + picture("sit") + '</section>' : "") +
-    '<div id="board-body">' + boardBody(b) + '</div>' +
-    sec("Last day · " + count(b.last.length,"finished run"),join(b.last,r => row("Ended " + when(r.end) + " · " + short(r.repo) + " · " + esc(r.branch || "Branch not recorded") + " · " + esc(r.roles.join(", ")), "", duration(r.start,r.end),path("run",r.id))) || "No runs finished in the last day."), true);
+    agentTree(b), true);
 }
 let timelineEnd = 0, pendingQuestion;
 const pastWindows = [];
@@ -1250,7 +1293,7 @@ async function askNow() {
     out.querySelector("#thinking")?.remove();
   }
 }
-const views = { home, agents, run, review, lessons, lesson, branches, connections, settings, ask };
+const views = { home, agents, tasks, run, review, lessons, lesson, branches, connections, settings, ask };
 // Match stable siblings before changing text. An edit can insert a form without
 // replacing the sections below it, their open details, or a draft in another row.
 function update(root, html) {
@@ -1279,7 +1322,7 @@ function update(root, html) {
         if (old.data !== fresh.data) old.data = fresh.data;
       } else if (!old.matches("textarea,input") && old.dataset?.pose !== "run" &&
         !(old.dataset?.wrong && old.dataset.wrong === fresh.dataset.wrong && old.dataset.step === fresh.dataset.step)) {
-        const selected = old.nodeName === "SELECT" && old.closest(".th-settings") ? fresh.value : null;
+        const selected = old.nodeName === "SELECT" && old.closest(".th-settings,.sn-filters") ? fresh.value : null;
         for (const a of [...old.attributes])
           if (!fresh.hasAttribute(a.name) && !["open","data-working","disabled","aria-busy"].includes(a.name)) old.removeAttribute(a.name);
         for (const a of fresh.attributes)
@@ -1302,7 +1345,7 @@ function update(root, html) {
 const pages = new Map();
 let states = {}, requests = {}, current, previousParts;
 const names = {
-  base:"the page", board:"agent activity", recent:"recent sessions", impact:"lesson results",
+  base:"the page", tasks:"tasks", board:"agent activity", recent:"recent sessions", impact:"lesson results",
   lessons:"lessons", applied:"file changes", worktrees:"worktrees", branches:"branch plans",
   plan:"the plan", records:"decisions", run:"the run", lesson:"the lesson", thread:"the answer",
   threads:"past questions", review:"suggestions",
@@ -1317,7 +1360,7 @@ function region(key, draw, extra = false) {
   const row = { lessons:76, worktrees:page === "agents" ? 16 : 60, board:56, recent:48, impact:16, review:92 }[key] || 40;
   let message = "";
   if (!extra && failed) {
-    const full = !ready && key === primaryPart();
+    const full = !ready && (key === primaryPart() || key === "tasks");
     const reason = full ? "This page could not load. Nothing was changed." : "Couldn't load " + names[key] + ".";
     message = `<div class="sn-line" role="alert">${reason} ${btn("retry-part","Retry","outline",key)}</div>`;
   }
@@ -1356,6 +1399,7 @@ function refreshBase(...fields) {
 }
 function pageRequests() {
   const jobs = {
+    taskCount: () => api("tasks/count"),
     base: async () => {
       const [repos,settings,scan,tools,working] = await Promise.all([
         api("repos"),api("settings"),api("scan"),api("tools",{summary:page === "connections" ? 1 : 0}),
@@ -1371,7 +1415,8 @@ function pageRequests() {
   if (["home","agents"].includes(page)) jobs.board = () => api("board",page === "agents" && timelineEnd ? {to:timelineEnd} : {});
   if (["home","lessons","lesson"].includes(page)) jobs.impact = () => api("impact");
   if (page === "home") jobs.recent = () => api("recent");
-  if (page === "run") jobs.run = () => api("run",{id});
+  if (page === "tasks") jobs.tasks = () => api("tasks",taskFilters);
+  if (page === "run") jobs.run = () => api("run",{id,repo:part || repo});
   if (page === "lesson") jobs.lesson = () => api("lesson",{id});
   if (page === "lessons") {
     jobs.lessons = () => api("lessons",{status:"live",all:1});
@@ -1461,13 +1506,17 @@ function refresh(keys, silent = false) {
 function load() {
   ++epoch;
   const before = page, beforeId = id;
-  [page, id, part] = location.hash.slice(1).split("/").map(decodeURIComponent);
+  const hash = location.hash.slice(1);
+  const taskQuery = hash.startsWith("tasks?") ? hash.slice(6) : "";
+  const filters = new URLSearchParams(taskQuery);
+  taskFilters = Object.fromEntries(["repo","branch","agent"].filter(k => filters.has(k)).map(k => [k,filters.get(k)]));
+  [page, id, part] = (hash.startsWith("tasks?") ? "tasks" : hash).split("/").map(decodeURIComponent);
   if (!Object.hasOwn(views, page)) page = "home";
   if (page === "settings" && (before !== page || beforeId !== id)) {
     draftProvider = undefined;
     dialRepo = repo;
   }
-  const key = JSON.stringify([repo,page,page === "settings" ? null : id,part]);
+  const key = JSON.stringify([repo,page,page === "settings" ? null : id,part,taskQuery]);
   const switching = current !== key;
   current = key;
   if (switching) {
@@ -1549,10 +1598,29 @@ async function act(k, v, el) {
     location.hash = "agents";
     return;
   }
-  if (k === "view") {
-    byTask = v === "task";
-    render();
-    return;
+  if (k === "remove-filter") return filterTasks(v,"");
+  if (["task-release","task-hand","task-done"].includes(k)) {
+    const t = findTask(v), action = k.slice(5), body = {id:v};
+    if (action === "hand") {
+      const form = el.closest("details"), role = form.querySelector("input");
+      if (!role.value.trim()) { role.value = ""; role.reportValidity(); return; }
+      body.role = role.value.trim();
+      body.note = form.querySelector("textarea").value.trim();
+    }
+    await post("tasks/"+action,body);
+    forgetTasks();
+    if (token !== epoch) return;
+    const who = t.name ? agentName(t.name,t.tool) : t.wanted ? agentName(t.wanted) : "no agent";
+    const message = action === "hand" ? "Handed to " + agentName(body.role) + "." :
+      action === "release" ? "Released the claim held by " + who + "." :
+      "Marked done" + (t.name || t.wanted ? " for " + who : "") + ".";
+    data.taskReceipt = `<div class="sn-toast" role="status"><b>${esc(t.title)}</b> ${esc(message)}</div>`;
+    if (action === "hand") {
+      const form = el.closest("details");
+      form.open = false;
+      form.querySelector("input").value = form.querySelector("textarea").value = "";
+    }
+    return refresh(["tasks","taskCount"]);
   }
   if (k === "above") {
     const target = $("#question-" + v);
@@ -1565,20 +1633,24 @@ async function act(k, v, el) {
     if (k === "pick-answer") { field.value = v; field.focus(); return; }
     if (!field.value.trim()) { field.value = ""; field.reportValidity(); return; }
     if (k === "copy-answer") return act("copy",field.value,el);
-    const a = waiting()[Number(box.dataset.question)];
+    const task = page === "tasks" && findTask(box.dataset.question);
+    const a = task ? task.question : waiting()[Number(box.dataset.question)];
     const answer = field.value.trim();
     const result = await post("answers",{repo:a.repo,branch:a.noteBranch,who:a.who,at:a.at,text:answer});
-    if (!box.isConnected) return;
+    forgetTasks();
+    if (!box.isConnected || token !== epoch) return;
+    if (task) {
+      data.taskReceipt = receipt({...a,sent:result.created_at,answer,taskTitle:task.title});
+      return refresh(["tasks","taskCount","base"]);
+    }
     const matches = x => x.repo === a.repo && x.at === a.at && x.who === a.who && x.noteBranch === a.noteBranch;
     for (const x of [a,...data.board.agents,...data.working]) {
       if (matches(x)) Object.assign(x,{sent:result.created_at,answer});
     }
-    for (const t of data.board.tasks) if (t.question === Number(box.dataset.question)) t.waiting = false;
     for (const l of data.board.timeline?.rows || []) for (const m of l.marks)
       if (m.question === Number(box.dataset.question)) m.kind = "note";
-    // A cached Home or Agents page may have its own copy of this question.
-    for (const [key,saved] of pages) if (saved !== data && (saved.board || saved.working?.some(matches))) pages.delete(key);
     render();
+    await refresh(["taskCount"]);
     return;
   }
   if (k === "edit" || k === "when" || k === "cancel") {
@@ -1737,6 +1809,7 @@ document.onclick = (e) => {
 document.onchange = (e) => {
   const k = e.target.dataset.control,
     v = e.target.value;
+  if (e.target.dataset.filter) return filterTasks(e.target.dataset.filter,v);
   if (k === "section") location.hash = "settings/" + v;
   if (k === "apiProvider") {
     draftProvider = v;
@@ -1761,6 +1834,14 @@ document.onchange = (e) => {
   if (k === "repo") {
     sessionStorage.repo = repo = v;
     if (page === "settings") return load().catch(error);
+    if (page === "tasks") {
+      const query = new URLSearchParams(taskFilters);
+      query.delete("repo");
+      const next = "#tasks" + (query.size ? "?" + query : "");
+      if (location.hash === next) return load().catch(error);
+      location.hash = next;
+      return;
+    }
     const next = { run: "agents", lesson: "lessons" }[page] || page;
     if (location.hash === "#" + next) load().catch(error);
     else location.hash = next;
@@ -1810,7 +1891,7 @@ setInterval(tickChart,3000);
 setInterval(() => {
   if (document.hidden || busy || drafting() || !data.base) return;
   if (page === "run" && !data.run?.going) return;
-  if (!["home","agents","connections","run"].includes(page)) return;
+  if (!["home","agents","tasks","connections","run"].includes(page)) return;
   void refresh(Object.keys(requests).filter(k => !states[k]?.loading && !states[k]?.failed), true).catch(error);
 }, 30000);
 </script></body></html>

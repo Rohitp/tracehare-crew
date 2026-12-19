@@ -294,7 +294,6 @@ details.sn-word>span{position:absolute;top:calc(100% + 4px);left:0;z-index:30;wi
 .sn-thread{margin:6px 0 0;padding:0 0 0 12px;border-left:2px solid var(--ink-soft);list-style:none}
 .sn-thread li{margin:4px 0;font-size:15px}
 .sn-wt{font-family:var(--font-mono);font-size:13px}
-.sn-viewbar{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-top:20px}
 @container sn (max-width:900px){.sn-task__top{grid-template-columns:minmax(0,1fr)}}
 
 /* Native controls and narrow versions of the same navigation and notices. */
@@ -447,3 +446,10 @@ button.sn-working::before{content:attr(data-working);font:600 15px var(--font-bo
   letter-spacing:normal;word-spacing:normal;word-break:normal;overflow-wrap:anywhere;
   font-variant-ligatures:none;text-transform:none
 }
+.sn-task-empty.th-empty{grid-template-columns:minmax(0,1fr) min(35%,240px);align-items:center}
+.sn-task-empty .sn-hare{width:240px}
+.sn-task-actions{margin-top:12px}
+.sn-filters select{color:var(--ink);background:var(--paper);border:0;font:inherit;min-width:0;max-width:24ch;cursor:pointer}
+.sn-task .sn-answer{max-width:640px}
+.sn-task input{background:var(--paper);color:var(--ink);border:2px solid var(--ink);font:inherit;padding:6px;max-width:100%}
+.sn-thread li{white-space:pre-wrap}
