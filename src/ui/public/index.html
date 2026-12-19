@@ -811,7 +811,7 @@ function repoSettings(s, privacy) {
     <p>Tracehare Crew hides recognised keys, passwords and email addresses. It can miss sensitive text.</p>
     <div class="th-danger"><h3 class="th-h3">Delete saved data</h3>
     <p class="th-danger__text">Choose a repo to see what will be deleted. Your original session logs and repo files stay in place.</p>
-    <div class="th-danger__act">${join(ids,r => setting(short(r),esc(r),btn("delete-data","Delete saved data…","danger",r))) || empty}</div></div>`;
+    <div class="th-danger__act">${join(ids,r => setting(short(r),esc(r),btn("delete-data","Delete saved data…","outline",r))) || empty}</div></div>`;
 }
 function settings() {
   const s = data.settings, section = Object.hasOwn(sections,id) ? id : "llm";
@@ -1772,7 +1772,7 @@ document.onsubmit = (e) => {
 };
 document.onkeydown = (e) => {
   const key = e.key.toLowerCase();
-  if (e.target.matches(".sn-event") && ["arrowleft","arrowright"].includes(key)) {
+  if (typeof e.target?.matches === "function" && e.target.matches(".sn-event") && ["arrowleft","arrowright"].includes(key)) {
     const buttons = [...e.target.closest(".sn-time").querySelectorAll(".sn-event:not([hidden])")];
     e.preventDefault();
     buttons[buttons.indexOf(e.target) + (key === "arrowleft" ? -1 : 1)]?.focus();
@@ -1791,6 +1791,7 @@ document.onkeydown = (e) => {
     e.metaKey ||
     e.ctrlKey ||
     e.altKey ||
+    typeof e.target?.matches !== "function" ||
     e.target.matches("input,textarea,select") || e.target.isContentEditable ||
     !e.target.closest("article.sn-card")
   )
