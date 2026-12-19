@@ -18,5 +18,7 @@ export const roleName = (s?: string | null) => !s || s === "main" || plain(s) ==
 // A plan author supplied a role explicitly. A capital letter doesn't make it a session title.
 export function noteRole(who: string) {
   const name = roleName(who).trim().replace(/^agent:\s*/i, "").toLowerCase().replace(/^the (.+) agent$/, "$1");
-  return name.split(/\s+/).length > 3 && !name.endsWith(" agent") ? "the " + name + " agent" : name;
+  // Longer than three words is a session's title ("muninn on personal links app"), not a role: keep it as written,
+  // so the page shows the app with the title in brackets instead of "the muninn on personal links app agent".
+  return name.split(/\s+/).length > 3 ? roleName(who).trim().replace(/^agent:\s*/i, "") : name;
 }
