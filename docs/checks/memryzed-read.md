@@ -1,4 +1,4 @@
-# Memryzed: full source read, compared with muninn
+# Memryzed: full source read, compared with Tracehare Crew
 
 * **Commit read:** `8ad98ddb2294deb34df10f7c562269a48370fe31`, 2026-06-19 (tag `v0.7.1` is on an earlier commit, `ac6ee98`, 2026-06-13)
 * **Date of this read:** 2026-11-03
@@ -22,7 +22,7 @@
 | Project health | One author, 62 commits in 23 days, then none for 137 days. 0 stars, 0 issues, 0 pull requests. Apache-2.0. | Dormant |
 | Roadmap | Nothing planned for delivery or feedback. A web UI appears only in one FAQ line. | No overlap planned |
 
-**muninn's five intended differences**
+**Tracehare Crew's five intended differences**
 
 | Intended difference | Exists | Planned | Verdict |
 | --- | --- | --- | --- |
@@ -70,7 +70,7 @@ There are three routes.
 
 Evidence: adapters at `core/integrations.rs:125-133`, rules files at `163-166` and `181-184`, auto-approve at `473-483`. The docs list Copilot CLI as supported (`docs/faq.md:17`), and a search of `core/integrations.rs` for "copilot" finds nothing.
 
-**For muninn:** of its three target clients (Claude Code, Codex, Cursor), Memryzed captures only Claude Code. The roadmap says other formats come "as their layouts are confirmed" (`docs/roadmap.md:40-41`).
+**For Tracehare Crew:** of its three target clients (Claude Code, Codex, Cursor), Memryzed captures only Claude Code. The roadmap says other formats come "as their layouts are confirmed" (`docs/roadmap.md:40-41`).
 
 ## 2. Extraction
 
@@ -226,7 +226,7 @@ Read `docs/roadmap.md` in full.
 
 Other planned items are general extraction work (`docs/roadmap.md:66`, `92-93`), "did you mean to remember this?" prompts (`docs/roadmap.md:100-102`), optional sync (`docs/roadmap.md:72-86`) and shareable project memory (`docs/roadmap.md:104-110`). The roadmap is also stale: it still lists v1.0 as current work with a "4 to 6 weeks" target (`docs/roadmap.md:9-27`).
 
-## muninn's intended differences
+## Tracehare Crew's intended differences
 
 **1. Delivery at the moment a lesson applies: truly absent, not planned.** Nothing pushes content or has a trigger concept. The nearest thing is prose asking agents to call `recall`.
 
@@ -238,7 +238,7 @@ Other planned items are general extraction work (`docs/roadmap.md:66`, `92-93`),
 
 **5. Searchable, editable UI: mostly absent.** CLI fact search and a review queue exist. Edit is documented but missing, episodes cannot be browsed, and there is no web UI.
 
-**What muninn should not claim as different.** Memryzed already has local cross-agent recall of past conversations with a published retrieval score, hybrid search, a review queue, one-command client setup and secret redaction. Those are not points of difference, although its coverage of Codex and Cursor capture is a real gap.
+**What Tracehare Crew should not claim as different.** Memryzed already has local cross-agent recall of past conversations with a published retrieval score, hybrid search, a review queue, one-command client setup and secret redaction. Those are not points of difference, although its coverage of Codex and Cursor capture is a real gap.
 
 **Corrections to `concepts_brief.md`.** The report that agents call tools to recall is confirmed (`concepts_brief.md:61`). The caveat that a feature missing from the partial read may still exist (`concepts_brief.md:31`) can now be closed for these five. Note that some of Memryzed's documented features are the opposite problem: described but not built.
 
@@ -278,9 +278,9 @@ The effort labels are my judgement from reading the structure, not measured esti
 | Learning from repeats | Occurrence table, since the unique index removes counts, plus normalising and clustering across sessions, and correction detection. | Medium to large | Transcript reading and the episodes corpus |
 | Searchable, editable UI | Add an update function with re-embedding (the FTS trigger already exists, `migrations/003_fts.sql:24-27`), an episode browser, and a web or fuller terminal app. | Medium | Storage and search queries |
 
-**Overall.** Extending is **feasible but saves less than `concepts_brief.md:201` hoped.** It does avoid writing capture, storage and retrieval from zero, and those pieces are decent. But that is the easier part, needs the repairs above, and only covers one of muninn's three target clients. Everything that would set muninn apart, and the riskiest assumption named in the brief (knowing when a lesson applies), is new work either way.
+**Overall.** Extending is **feasible but saves less than `concepts_brief.md:201` hoped.** It does avoid writing capture, storage and retrieval from zero, and those pieces are decent. But that is the easier part, needs the repairs above, and only covers one of Tracehare Crew's three target clients. Everything that would set Tracehare Crew apart, and the riskiest assumption named in the brief (knowing when a lesson applies), is new work either way.
 
-My recommendation is to build rather than extend, if TypeScript stays the plan, and to treat Memryzed as a reference: copy its ideas for redaction rules, the transcript line formats, rank fusion and the installer's config handling, checking the licence and attribution first. Forking makes sense only if you are happy to move muninn to Rust. Depending on it as an upstream product is the weakest option, given its dormancy and the bugs above.
+My recommendation is to build rather than extend, if TypeScript stays the plan, and to treat Memryzed as a reference: copy its ideas for redaction rules, the transcript line formats, rank fusion and the installer's config handling, checking the licence and attribution first. Forking makes sense only if you are happy to move Tracehare Crew to Rust. Depending on it as an upstream product is the weakest option, given its dormancy and the bugs above.
 
 ## Not checked, and what to test live
 
@@ -294,4 +294,4 @@ Three live tests would confirm the highest-impact findings:
 
 Also not checked: the `memryzed.com` site, native client memory features, and whether Ollama's JSON mode returns arrays.
 
-**A candidate testable claim for step 5:** "When a user prompt or a compaction restart matches an approved lesson's trigger, muninn adds that lesson to context without any agent tool call, and records whether the next actions followed it." This read found no code path in Memryzed that does either. Native memory has not been assessed against it.
+**A candidate testable claim for step 5:** "When a user prompt or a compaction restart matches an approved lesson's trigger, Tracehare Crew adds that lesson to context without any agent tool call, and records whether the next actions followed it." This read found no code path in Memryzed that does either. Native memory has not been assessed against it.

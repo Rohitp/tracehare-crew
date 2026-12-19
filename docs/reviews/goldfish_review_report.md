@@ -2,7 +2,7 @@ Status: resolved
 
 # Goldfish Annotated Review Report
 
-**Target:** `docs/designs/muninn.md` (lines 534-782)
+**Target:** `docs/designs/crew.md` (lines 534-782)
 
 **Findings source:** `implementation_readiness_report.md` (Stage 9, round 1): 7 Blockers, 28 Majors, 9 Nits.
 
@@ -20,13 +20,13 @@ Status: resolved
 
 | # | Decision | Built-in choice | What you give up | Alternative |
 |---|---|---|---|---|
-| D1 | Generated triggers (Z1, Z2) | Cut generation and `PostToolUse`. Lessons are always-on or have a literal keyword the engineer typed, matched against the prompt only. Step 0 measures whether richer triggers are worth a later design | **The biggest cost in this report.** The token lesson becomes an always-on hook, close to an instruction-file line. muninn's edge on that lesson becomes learning it and sharing it across tools, not better timing. L64's "has to do better" and L97's "moment it applies" are only partly met | Keep generation, and specify an algorithm and replay gate in Step 0 |
+| D1 | Generated triggers (Z1, Z2) | Cut generation and `PostToolUse`. Lessons are always-on or have a literal keyword the engineer typed, matched against the prompt only. Step 0 measures whether richer triggers are worth a later design | **The biggest cost in this report.** The token lesson becomes an always-on hook, close to an instruction-file line. Tracehare Crew's edge on that lesson becomes learning it and sharing it across tools, not better timing. L64's "has to do better" and L97's "moment it applies" are only partly met | Keep generation, and specify an algorithm and replay gate in Step 0 |
 | D2 | Approval (Z11) | A repeated `own_words` lesson goes live only after it has been shown at review and not rejected. Unshown lessons stay `proposed` | Narrows your decision at L215: nothing goes live unseen | Keep L215 as written, which needs reliable paste detection first |
 | D3 | Gates (Z3) | Four decision gates with an outcome for every result. The 70% and 90% figures become reported measures, not gates. All new numbers are proposed | The 70% and 90% figures stop deciding anything | Keep them as gates with minimum counts, sample size and a judge |
 | D4 | Client tests (Z5) | A reduced client matrix runs in Step 0, before any product code, and later items depend on its result | Step 0 takes longer | Keep them at the start of Stage 2 |
-| D5 | MCP (Z6) | Defer the MCP server. Agents call `muninn ask` from the shell, and Step 0 tests that this works | Each agent search reloads the model. `save_lesson` goes away. CUJ 3's "agent asks through a tool" becomes a shell command | Keep MCP with a fail-closed rule, and restore tests 9 and 10 |
+| D5 | MCP (Z6) | Defer the MCP server. Agents call `crew ask` from the shell, and Step 0 tests that this works | Each agent search reloads the model. `save_lesson` goes away. CUJ 3's "agent asks through a tool" becomes a shell command | Keep MCP with a fail-closed rule, and restore tests 9 and 10 |
 | D6 | Scanning (Z8) | Each `learn` re-reads all available logs. Offsets go away. `status` warns if `learn` is overdue | Slower reruns, possibly much slower on large histories | Store occurrences or cached embeddings, which needs a privacy decision against L288 |
-| D7 | Signals (Stage 5 #13) | Stage 1 uses repeats only. Corrections and failure-then-fix are deferred. `muninn add` handles known lessons by hand (Z9) | Lessons from corrections and failures. Fewer lessons per repo, so the keep-rate gate may have few to judge. `inferred` lessons no longer exist in the first version | Keep the three signals and define rules for each in item 18 |
+| D7 | Signals (Stage 5 #13) | Stage 1 uses repeats only. Corrections and failure-then-fix are deferred. `crew add` handles known lessons by hand (Z9) | Lessons from corrections and failures. Fewer lessons per repo, so the keep-rate gate may have few to judge. `inferred` lessons no longer exist in the first version | Keep the three signals and define rules for each in item 18 |
 | D8 | Command sources (Stage 5 #13) | Manifests, Makefiles and commands seen to succeed. CI files and README blocks are deferred | L335's fuller index | Keep all five, and add a YAML dependency and extraction rules |
 
 **Question I can't settle from the files:** `docs/devlog.md:77` records "No delivery, UI, daemon or database yet" for the first build, while the design at L212 says the author chose a libSQL store. Item 2 in Appendix A adds a dated devlog entry saying the design supersedes that line. Tell me if that isn't what you decided.
@@ -36,7 +36,7 @@ Status: resolved
 Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B-n" refers to Appendix B.
 
 ### [Issue 1] R1 [`egm-implementation-readiness`, `egm-codebase-details`] - Severity: Blocker
-*   **Affected Scope:** [Lines 649-653](../designs/muninn.md#L649-L653) (item 18)
+*   **Affected Scope:** [Lines 649-653](../designs/crew.md#L649-L653) (item 18)
 *   **Discrepancy Description:** Trigger generation has no algorithm: window, sources, normalisation, grammar, stop words and per-lesson count are all undefined. No item writes the `triggers` table.
 *   **Rationale:** The stated rule can pick the refresh command, and keywords from the instruction fire only when the engineer repeats the reminder.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -46,7 +46,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 18-20, B-5
 
 ### [Issue 2] R2 [`egm-implementation-readiness`, `egm-codebase-details`] - Severity: Blocker
-*   **Affected Scope:** [Lines 653, 681, 686-701](../designs/muninn.md#L686-L701)
+*   **Affected Scope:** [Lines 653, 681, 686-701](../designs/crew.md#L686-L701)
 *   **Discrepancy Description:** Nothing delivers the token lesson before the run in the common case.
 *   **Rationale:** A prompt needn't contain the trigger, `PostToolUse` comes after the call, and `PreToolUse` isn't built.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -56,7 +56,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 7, 24, 26, B-3, B-6
 
 ### [Issue 3] R3 [`egm-implementation-readiness`, `egm-codebase-details`, `egm-style`] - Severity: Blocker
-*   **Affected Scope:** [Lines 686-701](../designs/muninn.md#L686-L701) (item 23)
+*   **Affected Scope:** [Lines 686-701](../designs/crew.md#L686-L701) (item 23)
 *   **Discrepancy Description:** Item 23 doesn't say which tests apply, what passes or what changes. Its test list doesn't cover the main delivery moments.
 *   **Rationale:** "The matching part of this plan changes" gives no mapping, and most tests are open questions.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -66,7 +66,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A item 7, B-9
 
 ### [Issue 4] R4 [`egm-implementation-readiness`, `egm-codebase-details`] - Severity: Blocker
-*   **Affected Scope:** [Lines 667-671, 692-712](../designs/muninn.md#L692-L712)
+*   **Affected Scope:** [Lines 667-671, 692-712](../designs/crew.md#L692-L712)
 *   **Discrepancy Description:** Hook input, hook output, install targets and hook identity are undefined.
 *   **Rationale:** An engineer has to guess. Codex can fail on a wrong output shape with an unclear message.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -76,7 +76,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 7, 26, 28
 
 ### [Issue 5] R5 [`egm-implementation-readiness`, `egm-codebase-details`] - Severity: Blocker
-*   **Affected Scope:** [Lines 602-606](../designs/muninn.md#L602-L606) (item 10)
+*   **Affected Scope:** [Lines 602-606](../designs/crew.md#L602-L606) (item 10)
 *   **Discrepancy Description:** The first migration can't be written, and needed storage is missing.
 *   **Rationale:** The standard's Zero-Decision Rule names database schema explicitly.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -86,7 +86,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A item 12, B-8
 
 ### [Issue 6] R6 [`egm-implementation-readiness`, `egm-codebase-details`] - Severity: Blocker
-*   **Affected Scope:** [Lines 596-600, 644-653, 676-678](../designs/muninn.md#L644-L653)
+*   **Affected Scope:** [Lines 596-600, 644-653, 676-678](../designs/crew.md#L644-L653)
 *   **Discrepancy Description:** Repeat and correction detection can't be coded or tested.
 *   **Rationale:** Only "3 sessions" is numeric, and no rule separates "use X" from "never use X".
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -96,17 +96,17 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 11, 18, 19, 23
 
 ### [Issue 7] R7 [`egm-implementation-readiness`, `egm-codebase-details`, `egm-style`] - Severity: Blocker
-*   **Affected Scope:** [Lines 658-659, 775-777](../designs/muninn.md#L775-L777)
+*   **Affected Scope:** [Lines 658-659, 775-777](../designs/crew.md#L775-L777)
 *   **Discrepancy Description:** The Stage 2 success measure can't be computed.
 *   **Rationale:** No baseline definition, table or window exists, and nothing counts repeats later. `concepts_brief.md:69` warns the baseline can't be rebuilt.
 *   ***AI Suggestion:*** PROPOSE FIX
-*   ***Justification:*** Valid. The fix defines the rate, stores it per lesson and tool, and adds `muninn report`.
+*   ***Justification:*** Valid. The fix defines the rate, stores it per lesson and tool, and adds `crew report`.
 *   ***Proposed Edit:***
     *   Location: item 19, L775-777, L111-113
     *   Change: Appendix A items 5, 12, 20, 30, B-2
 
 ### [Issue 8] R8 [`egm-implementation-readiness`, `egm-codebase-details`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 575-579, 586-587, 673-682, 744-749, 772](../designs/muninn.md#L575-L579)
+*   **Affected Scope:** [Lines 575-579, 586-587, 673-682, 744-749, 772](../designs/crew.md#L575-L579)
 *   **Discrepancy Description:** Generated triggers are never evaluated, and "the product's main bet" misdescribes what item 6 tests.
 *   **Rationale:** Automatic delivery uses neither keyword search nor embeddings. `concepts_brief.md:278` proposed a replay that the plan dropped.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -116,7 +116,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A item 9, Step 0 gate
 
 ### [Issue 9] R9 [`egm-implementation-readiness`, `egm-codebase-details`] - Severity: Major
-*   **Affected Scope:** [Lines 692-695](../designs/muninn.md#L692-L695)
+*   **Affected Scope:** [Lines 692-695](../designs/crew.md#L692-L695)
 *   **Discrepancy Description:** Trigger matching semantics are undefined.
 *   **Rationale:** Case, boundaries, ties and token counting are unstated.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -126,7 +126,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A item 25
 
 ### [Issue 10] R10 [`egm-implementation-readiness`, `egm-codebase-details`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 611-612, 649-665](../designs/muninn.md#L649-L665)
+*   **Affected Scope:** [Lines 611-612, 649-665](../designs/crew.md#L649-L665)
 *   **Discrepancy Description:** Approval and lesson states don't cover triggers, and "keep", "approve" and "live" have no mapping.
 *   **Rationale:** Inferred triggers could fire unreviewed, and unseen lessons could go live.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -136,7 +136,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 13, 20, 21, B-3, B-7
 
 ### [Issue 11] R11 [`egm-codebase-details`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 606, 611, 658-664](../designs/muninn.md#L658-L664)
+*   **Affected Scope:** [Lines 606, 611, 658-664](../designs/crew.md#L658-L664)
 *   **Discrepancy Description:** Nothing sets always-on, blocking or global.
 *   **Rationale:** A lesson with no route is never delivered, and nobody is told.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -146,7 +146,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 12, 20, 21
 
 ### [Issue 12] R12 [`egm-implementation-readiness`, `egm-codebase-details`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 557-573, 586-587](../designs/muninn.md#L586-L587)
+*   **Affected Scope:** [Lines 557-573, 586-587](../designs/crew.md#L586-L587)
 *   **Discrepancy Description:** The Step 0 gate is incomplete, its embedding threshold is weak and the fallback has no driver.
 *   **Rationale:** One extra hit in about 20 is noise.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -156,7 +156,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 8, 9, Step 0 gate
 
 ### [Issue 13] R13 [`egm-implementation-readiness`, `egm-codebase-details`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 680-682](../designs/muninn.md#L680-L682)
+*   **Affected Scope:** [Lines 680-682](../designs/crew.md#L680-L682)
 *   **Discrepancy Description:** The keep-rate gate is gameable, has an undefined middle band and rests on small counts.
 *   **Rationale:** Showing 2 and keeping 1 passes. Keeping 3 of 6 has an interval of about 12-88%.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -166,7 +166,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A, Gate to Stage 2
 
 ### [Issue 14] R14 [`egm-implementation-readiness`, `egm-codebase-details`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 550-555, 586-587, 681, 751-755](../designs/muninn.md#L680-L682)
+*   **Affected Scope:** [Lines 550-555, 586-587, 681, 751-755](../designs/crew.md#L680-L682)
 *   **Discrepancy Description:** The outside-engineer test is an anecdote and can't run in sequence.
 *   **Rationale:** One person decides it, and there is no package or README in time.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -176,7 +176,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 22, 32, Gate to Stage 2, B-2
 
 ### [Issue 15] R15 [`egm-implementation-readiness`, `egm-codebase-details`] - Severity: Major
-*   **Affected Scope:** [Lines 775-777](../designs/muninn.md#L775-L777)
+*   **Affected Scope:** [Lines 775-777](../designs/crew.md#L775-L777)
 *   **Discrepancy Description:** The 70% target can pass with no effect.
 *   **Rationale:** At about 1.4 repeats per two weeks, zero repeats occur about 25% of the time with no effect (recalculated, consistent). Lessons are also selected because they spiked.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -186,7 +186,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 30, 33, Gate after delivery
 
 ### [Issue 16] R16 [`egm-implementation-readiness`, `egm-codebase-details`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 775-777](../designs/muninn.md#L775-L777)
+*   **Affected Scope:** [Lines 775-777](../designs/crew.md#L775-L777)
 *   **Discrepancy Description:** The 90% check and the instruction-file comparison can't produce a result.
 *   **Rationale:** No sample, judge or procedure exists, and misses can't appear.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -196,7 +196,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 6, 30, 33, Gate after delivery
 
 ### [Issue 17] R17 [`egm-codebase-details`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 148, 536, 586, 680, 684-777](../designs/muninn.md#L684-L777)
+*   **Affected Scope:** [Lines 148, 536, 586, 680, 684-777](../designs/crew.md#L684-L777)
 *   **Discrepancy Description:** Step 2 has no real gate, and it bundles unrelated work.
 *   **Rationale:** The standard requires incremental phases.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -206,7 +206,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A Steps 2 and 3, B-1
 
 ### [Issue 18] R18 [`egm-codebase-details`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 697-701, 711-712, 773](../designs/muninn.md#L697-L701)
+*   **Affected Scope:** [Lines 697-701, 711-712, 773](../designs/crew.md#L697-L701)
 *   **Discrepancy Description:** "Codex" is treated as one target.
 *   **Rationale:** The checks record 0.133.0, the app's 0.155 build and 0.163.0 on npm, with 180 of 185 threads on the app's version.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -216,8 +216,8 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 7, 32, E2E
 
 ### [Issue 19] R19 [`egm-implementation-readiness`, `egm-codebase-details`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 158, 708-712, 754](../designs/muninn.md#L708-L712)
-*   **Discrepancy Description:** Cursor is called unsupported, but the install can make it run muninn.
+*   **Affected Scope:** [Lines 158, 708-712, 754](../designs/crew.md#L708-L712)
+*   **Discrepancy Description:** Cursor is called unsupported, but the install can make it run Tracehare Crew.
 *   **Rationale:** Cursor imports hooks from `~/.claude/settings.json` by default (`client-capabilities.md:84`).
 *   ***AI Suggestion:*** PROPOSE FIX
 *   ***Justification:*** Valid. Cursor hooks document `conversation_id` and `workspace_roots` (line 86), so the hook can log a skip and return nothing when those are present. Whether they appear on imported hooks is unverified, so matrix test 16 confirms it.
@@ -226,7 +226,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 7, 26, 28, 32
 
 ### [Issue 20] R20 [`egm-codebase-details`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 712, 729-730](../designs/muninn.md#L729-L730)
+*   **Affected Scope:** [Lines 712, 729-730](../designs/crew.md#L729-L730)
 *   **Discrepancy Description:** The Codex trust flow and "hook health" are thinner than the evidence.
 *   **Rationale:** A hook that never runs writes nothing.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -236,7 +236,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 7, 26, 28, 29
 
 ### [Issue 21] R21 [`egm-implementation-readiness`, `egm-codebase-details`] - Severity: Major
-*   **Affected Scope:** [Lines 692-706](../designs/muninn.md#L692-L706)
+*   **Affected Scope:** [Lines 692-706](../designs/crew.md#L692-L706)
 *   **Discrepancy Description:** Compaction rules are unresolved.
 *   **Rationale:** Second compactions, limits and delayed Codex delivery have no rule.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -246,7 +246,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 25, 26, B-6
 
 ### [Issue 22] R22 [`egm-implementation-readiness`, `egm-codebase-details`] - Severity: Major
-*   **Affected Scope:** [Lines 732-736](../designs/muninn.md#L732-L736)
+*   **Affected Scope:** [Lines 732-736](../designs/crew.md#L732-L736)
 *   **Discrepancy Description:** MCP project detection is untested and has no fallback.
 *   **Rationale:** Process lifetime is unknown for all clients, and a wrong answer could cross repos.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -256,7 +256,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A item 7, B-4
 
 ### [Issue 23] R23 [`egm-implementation-readiness`, `egm-codebase-details`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 572-573, 602-606, 697-701, 747](../designs/muninn.md#L697-L701)
+*   **Affected Scope:** [Lines 572-573, 602-606, 697-701, 747](../designs/crew.md#L697-L701)
 *   **Discrepancy Description:** The hook's time limit and failure logging aren't implementable as written.
 *   **Rationale:** A timer can't stop blocked native calls, the store may be what's locked, and migrations could start inside a hook.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -266,7 +266,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 8, 12, 26, 31
 
 ### [Issue 24] R24 [`egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 706, 711-712, 735-736](../designs/muninn.md#L706)
+*   **Affected Scope:** [Lines 706, 711-712, 735-736](../designs/crew.md#L706)
 *   **Discrepancy Description:** Unverified client behaviour is stated as settled.
 *   **Rationale:** Rows 3b, 5a and 5c and test 15 say otherwise.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -276,7 +276,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A Step 2
 
 ### [Issue 25] R25 [`egm-implementation-readiness`] - Severity: Major
-*   **Affected Scope:** [Lines 614-618, 644-647](../designs/muninn.md#L614-L618)
+*   **Affected Scope:** [Lines 614-618, 644-647](../designs/crew.md#L614-L618)
 *   **Discrepancy Description:** Incremental scans lose the repeat signal.
 *   **Rationale:** Earlier sentences aren't stored, so a repeat spread over scans never reaches 3 sessions.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -286,8 +286,8 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 12, 19, 20, B-8
 
 ### [Issue 26] R26 [`egm-codebase-details`, `egm-implementation-readiness`] - Severity: Major
-*   **Affected Scope:** [Lines 624, 676](../designs/muninn.md#L620-L624)
-*   **Discrepancy Description:** Readers may count muninn's own injected text.
+*   **Affected Scope:** [Lines 624, 676](../designs/crew.md#L620-L624)
+*   **Discrepancy Description:** Readers may count Tracehare Crew's own injected text.
 *   **Rationale:** Claude Code transcripts hold hook-context attachment records (`client-capabilities.md:62`).
 *   ***AI Suggestion:*** PROPOSE FIX
 *   ***Justification:*** Valid. Matrix M3 finds the record type, and readers exclude it, with a fixture and test.
@@ -296,17 +296,17 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 7, 15, 22, 23
 
 ### [Issue 27] R27 [`egm-implementation-readiness`, `egm-codebase-details`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 773-774](../designs/muninn.md#L773-L774)
+*   **Affected Scope:** [Lines 773-774](../designs/crew.md#L773-L774)
 *   **Discrepancy Description:** The E2E step can't work as written.
 *   **Rationale:** A throwaway repo has no history, and only an always-on lesson clearly passes.
 *   ***AI Suggestion:*** PROPOSE FIX
-*   ***Justification:*** Valid. The fix uses `muninn add`, one lesson per delivery route, named client builds and a separate learner check on fixtures.
+*   ***Justification:*** Valid. The fix uses `crew add`, one lesson per delivery route, named client builds and a separate learner check on fixtures.
 *   ***Proposed Edit:***
     *   Location: E2E line
     *   Change: Appendix A Verification Plan
 
 ### [Issue 28] R28 [`egm-implementation-readiness`, `egm-codebase-details`] - Severity: Major
-*   **Affected Scope:** [Lines 673-678, 744-749, 772](../designs/muninn.md#L744-L749)
+*   **Affected Scope:** [Lines 673-678, 744-749, 772](../designs/crew.md#L744-L749)
 *   **Discrepancy Description:** Listed tests leave large gaps.
 *   **Rationale:** L772 requires named tests only for what's listed.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -316,7 +316,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 23, 31, 36
 
 ### [Issue 29] R29 [`egm-codebase-details`] - Severity: Major
-*   **Affected Scope:** [Lines 717, 723](../designs/muninn.md#L717-L723)
+*   **Affected Scope:** [Lines 717, 723](../designs/crew.md#L717-L723)
 *   **Discrepancy Description:** Search and command results have no trust boundary.
 *   **Rationale:** `proposed` lessons could reach agents, and logged commands contradict L504.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -326,7 +326,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 34, 35, B-10
 
 ### [Issue 30] R30 [`egm-codebase-details`, `egm-implementation-readiness`] - Severity: Major
-*   **Affected Scope:** [Lines 717, 729](../designs/muninn.md#L717)
+*   **Affected Scope:** [Lines 717, 729](../designs/crew.md#L717)
 *   **Discrepancy Description:** Nothing runs the command index or later scans.
 *   **Rationale:** "Last capture" and the repeat measure depend on an unstated habit.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -336,7 +336,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 20, 29, 34
 
 ### [Issue 31] R31 [`egm-implementation-readiness`, `egm-codebase-details`] - Severity: Major
-*   **Affected Scope:** [Lines 550-555, 769-771](../designs/muninn.md#L550-L555)
+*   **Affected Scope:** [Lines 550-555, 769-771](../designs/crew.md#L550-L555)
 *   **Discrepancy Description:** Build and dependencies are underspecified.
 *   **Rationale:** The standard requires dependencies up front. L219 attributes Node 22 to `agents.md`, which says "Node 20+" (confirmed).
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -346,7 +346,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A item 4, Verification Plan, B-11
 
 ### [Issue 32] R32 [`egm-implementation-readiness`, `egm-style`] - Severity: Major
-*   **Affected Scope:** [Lines 632-642, 714-749](../designs/muninn.md#L632-L642)
+*   **Affected Scope:** [Lines 632-642, 714-749](../designs/crew.md#L632-L642)
 *   **Discrepancy Description:** Redaction, model verification, UI and `pause` leave design choices open.
 *   **Rationale:** They fail the Zero-Decision Rule.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -356,7 +356,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 11, 16, 17, 37, B-5
 
 ### [Issue 33] R33 [`egm-codebase-details`, `egm-style`, `egm-implementation-readiness`] - Severity: Major
-*   **Affected Scope:** [Lines 536, 757-765](../designs/muninn.md#L757-L765)
+*   **Affected Scope:** [Lines 536, 757-765](../designs/crew.md#L757-L765)
 *   **Discrepancy Description:** Tracker and devlog work is in the wrong place, and "replace the phases" doesn't fit the devlog.
 *   **Rationale:** `docs/implementation-plan.md:12` schedules this straight after review, and gate logging starts at Step 0.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -366,7 +366,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A item 2
 
 ### [Issue 34] R34 [`egm-codebase-details`] - Severity: Major
-*   **Affected Scope:** [Lines 543-548, 760](../designs/muninn.md#L543-L548)
+*   **Affected Scope:** [Lines 543-548, 760](../designs/crew.md#L543-L548)
 *   **Discrepancy Description:** Moving `agents.md` leaves references unlisted.
 *   **Rationale:** The move has a wider file boundary than stated.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -376,7 +376,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 1, 2, B-11
 
 ### [Issue 35] R35 [`egm-codebase-details`, `egm-implementation-readiness`] - Severity: Major
-*   **Affected Scope:** [Lines 667-671](../designs/muninn.md#L667-L671)
+*   **Affected Scope:** [Lines 667-671](../designs/crew.md#L667-L671)
 *   **Discrepancy Description:** Hand-written fixtures would encode guesses about formats, and their paths are directories.
 *   **Rationale:** L250 says "saved sample logs", and the check recorded structure only.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -386,7 +386,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A item 22, B-12
 
 ### [Issue 36] N1 [`egm-codebase-details`] - Severity: Nit
-*   **Affected Scope:** [Lines 762-765](../designs/muninn.md#L762-L765)
+*   **Affected Scope:** [Lines 762-765](../designs/crew.md#L762-L765)
 *   **Discrepancy Description:** The condition for deleting `design_draft.md` is already met, and the file can't be recovered through git.
 *   **Rationale:** No commits exist.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -396,7 +396,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A item 3
 
 ### [Issue 37] N2 [`egm-codebase-details`] - Severity: Nit
-*   **Affected Scope:** [Lines 635, 717-723](../designs/muninn.md#L632-L636)
+*   **Affected Scope:** [Lines 635, 717-723](../designs/crew.md#L632-L636)
 *   **Discrepancy Description:** The plan doesn't use the Memryzed read's reuse recommendations.
 *   **Rationale:** `memryzed-read.md:283` recommends them, subject to a licence check.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -406,7 +406,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 15, 16, 28, 35
 
 ### [Issue 38] N3 [`egm-codebase-details`, `egm-style`] - Severity: Nit
-*   **Affected Scope:** [Lines 664-665](../designs/muninn.md#L664-L665)
+*   **Affected Scope:** [Lines 664-665](../designs/crew.md#L664-L665)
 *   **Discrepancy Description:** `purge` leaves hooks, and `import` has no owner.
 *   **Rationale:** L86 promises one command removes everything.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -416,7 +416,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A item 21, B-8
 
 ### [Issue 39] N4 [`egm-codebase-details`, `egm-style`] - Severity: Nit
-*   **Affected Scope:** [Line 771](../designs/muninn.md#L771)
+*   **Affected Scope:** [Line 771](../designs/crew.md#L771)
 *   **Discrepancy Description:** "Static Analysis & Linting" lists only a typecheck.
 *   **Rationale:** The label overstates it.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -426,17 +426,17 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A Verification Plan
 
 ### [Issue 40] N5 [`egm-codebase-details`, `egm-implementation-readiness`, `egm-style`] - Severity: Nit
-*   **Affected Scope:** [Lines 711, 748](../designs/muninn.md#L748)
+*   **Affected Scope:** [Lines 711, 748](../designs/crew.md#L748)
 *   **Discrepancy Description:** "Uninstall restores them" is unclear, and the test must use the same event.
 *   **Rationale:** `memryzed-read.md:58` shows a different-event test missed an overwrite bug.
 *   ***AI Suggestion:*** PROPOSE FIX
-*   ***Justification:*** Uninstall removes only muninn's entries and never restores a backup.
+*   ***Justification:*** Uninstall removes only Tracehare Crew's entries and never restores a backup.
 *   ***Proposed Edit:***
     *   Location: items 27, 33
     *   Change: Appendix A items 28, 31
 
 ### [Issue 41] N6 [`egm-implementation-readiness`] - Severity: Nit
-*   **Affected Scope:** [Lines 557-584](../designs/muninn.md#L557-L584)
+*   **Affected Scope:** [Lines 557-584](../designs/crew.md#L557-L584)
 *   **Discrepancy Description:** Spike details are missing.
 *   **Rationale:** No runner, input path or cleanup is given.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -446,7 +446,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A Step 0 opening, items 4, 9, 10
 
 ### [Issue 42] N7 [`egm-style`] - Severity: Nit
-*   **Affected Scope:** [Lines 642, 653, 695](../designs/muninn.md#L642)
+*   **Affected Scope:** [Lines 642, 653, 695](../designs/crew.md#L642)
 *   **Discrepancy Description:** Trigger terms vary.
 *   **Rationale:** "Trigger" is a domain noun.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -456,7 +456,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A items 17, 25, migration 001 in item 12
 
 ### [Issue 43] N8 [`egm-style`] - Severity: Nit
-*   **Affected Scope:** [Line 561](../designs/muninn.md#L561)
+*   **Affected Scope:** [Line 561](../designs/crew.md#L561)
 *   **Discrepancy Description:** "The storage choice rests on these being unverified" reverses the meaning.
 *   **Rationale:** Plain wording error.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -466,7 +466,7 @@ Blockers come first, then Majors, then Nits. "Item" refers to Appendix A, and "B
     *   Change: Appendix A item 8
 
 ### [Issue 44] N9 [`egm-style`] - Severity: Nit
-*   **Affected Scope:** [Lines 537, 594, 641, 741-742, 781](../designs/muninn.md#L537)
+*   **Affected Scope:** [Lines 537, 594, 641, 741-742, 781](../designs/crew.md#L537)
 *   **Discrepancy Description:** Vague wording: "it", "stay fast", "verifies the file", "functional", "ready for Claude Design".
 *   **Rationale:** Unclear or unsupported.
 *   ***AI Suggestion:*** PROPOSE FIX
@@ -488,7 +488,7 @@ Work happens in order, and each step ends at a gate. Gate numbers are proposed. 
 
 ### Step 0: Clean up, baseline and spike
 
-Spike scripts are throwaway, and they run with `tsx`. Real-log inputs and copies stay in `~/.muninn-spike/`, outside the repo. Item 10 deletes the scripts once their results are recorded.
+Spike scripts are throwaway, and they run with `tsx`. Real-log inputs and copies stay in `~/.tracehare-crew-spike/`, outside the repo. Item 10 deletes the scripts once their results are recorded.
 
 #### 1. `agents.md` (Move to `docs/archive/original-build-spec.md`)
 
@@ -503,17 +503,17 @@ Spike scripts are throwaway, and they run with `tsx`. Real-log inputs and copies
 #### 3. `design_draft.md` (Delete)
 
 *   **Type / Scope**: Working file.
-*   **Proposed Changes**: Delete after the author has committed `docs/designs/muninn.md`. The two files differ only in their Status line, and neither is in git yet.
+*   **Proposed Changes**: Delete after the author has committed `docs/designs/crew.md`. The two files differ only in their Status line, and neither is in git yet.
 
 #### 4. `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `vitest.config.ts`, `.gitignore`, `scripts/copy-assets.mjs` (Create)
 
 *   **Type / Scope**: Build configuration.
-*   **Proposed Changes**: Package with the working name `muninn-preview`, which is not published. A `muninn` command at `dist/cli.js`, and Node 22 or later. Dependencies: `@libsql/client`, `@huggingface/transformers` and `zod`. Dev dependencies: `typescript`, `vitest` and `tsx`. Scripts: `build` (`tsc`, then `copy-assets.mjs` copies `src/store/migrations/*.sql` and `src/ui/public/*` into `dist/`), `test` (`vitest run`) and `typecheck` (`tsc --noEmit`). The HTTP server and prompts use `node:http` and `node:readline/promises`. Tokens are estimated as characters divided by 4. Ignore build output and any real logs. Adding another dependency needs a line in the devlog.
+*   **Proposed Changes**: Package with the working name `crew-preview`, which is not published. A `crew` command at `dist/cli.js`, and Node 22 or later. Dependencies: `@libsql/client`, `@huggingface/transformers` and `zod`. Dev dependencies: `typescript`, `vitest` and `tsx`. Scripts: `build` (`tsc`, then `copy-assets.mjs` copies `src/store/migrations/*.sql` and `src/ui/public/*` into `dist/`), `test` (`vitest run`) and `typecheck` (`tsc --noEmit`). The HTTP server and prompts use `node:http` and `node:readline/promises`. Tokens are estimated as characters divided by 4. Ignore build output and any real logs. Adding another dependency needs a line in the devlog.
 
 #### 5. `scripts/spike/baseline.ts` (Create)
 
 *   **Type / Scope**: Throwaway script.
-*   **Proposed Changes**: Before anything else changes, the author raises `cleanupPeriodDays` in Claude Code, and this script copies the token repo's logs to `~/.muninn-spike/logs/`. It records, per tool, the available window, total sessions and sessions containing the token reminder, as sessions with a repeat per 10 sessions. Only counts go in `docs/spike.md`. Reminders may stop during the next item, so this is the evidence the learner is later tested on.
+*   **Proposed Changes**: Before anything else changes, the author raises `cleanupPeriodDays` in Claude Code, and this script copies the token repo's logs to `~/.tracehare-crew-spike/logs/`. It records, per tool, the available window, total sessions and sessions containing the token reminder, as sessions with a repeat per 10 sessions. Only counts go in `docs/spike.md`. Reminders may stop during the next item, so this is the evidence the learner is later tested on.
 
 #### 6. Instruction-line trial (result recorded in `docs/spike.md`)
 
@@ -530,7 +530,7 @@ Spike scripts are throwaway, and they run with `tsx`. Real-log inputs and copies
 | M1: `SessionStart` at session start | The model repeats the fact on the first turn | That client or build gets no session-start delivery. If Codex has none on any build, the Stage 2 goal narrows to Claude Code and the author is told |
 | M2: `UserPromptSubmit` | The model repeats the fact in that turn | That client gets no keyword delivery |
 | M3: where hook text appears | The record type holding the fact is found in the transcript | Readers cannot exclude it, so the learner reports the tool as unsupported until solved |
-| M4: agent shell call | An agent runs a local command from the project directory under default settings, gets its output, and the command writes a file under `MUNINN_HOME` | `muninn ask` cannot serve agents there. Agent search returns in a design pass with tests 9 and 10 |
+| M4: agent shell call | An agent runs a local command from the project directory under default settings, gets its output, and the command writes a file under `TRACEHARE_CREW_HOME` | `crew ask` cannot serve agents there. Agent search returns in a design pass with tests 9 and 10 |
 | Test 6: `SessionStart` with `compact` | The model repeats the fact after forced compaction. Record which turn | Restore is not promised for that client, and the README says so |
 | Test 15: Codex trust | Record what the user sees when a hook is added and changed, and whether an untrusted hook is silent | `install` and `status` state the observed behaviour |
 | Test 16: Cursor import | Record whether a hook in `~/.claude/settings.json` runs in Cursor, and whether its input holds `conversation_id` or `workspace_roots` | If neither field appears, find another signal in the recorded input before item 26 is built |
@@ -538,7 +538,7 @@ Spike scripts are throwaway, and they run with `tsx`. Real-log inputs and copies
 | Test 3: pre-tool timing, two clients | Record the timing and whether deny-with-reason stops a call | No build follows either way. Any refusal path needs its own design pass |
 | Test 5: subagents | Record whether text reaches subagents | Recorded as a limitation |
 
-Tests 1, 2, 7, 8, 11 and 19 wait for Cursor support. Test 4 does not apply at a 300-token limit. Tests 9 and 10 wait for MCP. Tests 12, 13 and 14 do not apply, because muninn starts no client. Test 18 is covered by unknown-structure counts until a release.
+Tests 1, 2, 7, 8, 11 and 19 wait for Cursor support. Test 4 does not apply at a 300-token limit. Tests 9 and 10 wait for MCP. Tests 12, 13 and 14 do not apply, because Tracehare Crew starts no client. Test 18 is covered by unknown-structure counts until a release.
 
 Save the observed hook input and accepted output per client and event as `test/fixtures/hooks/claude-code-session-start.json`, `claude-code-user-prompt.json`, `codex-session-start.json` and `codex-user-prompt.json`. Expected input fields, to be confirmed here: `session_id`, `cwd`, `hook_event_name`, `transcript_path`, plus `prompt` on `UserPromptSubmit` and `source` on `SessionStart`. Expected output: `{"hookSpecificOutput":{"hookEventName":"<event>","additionalContext":"<text>"}}`.
 
@@ -550,7 +550,7 @@ Save the observed hook input and accepted output per client and event as `test/f
 #### 9. `scripts/spike/embed-check.ts`, `scripts/spike/match-check.ts` (Create)
 
 *   **Type / Scope**: Throwaway scripts.
-*   **Proposed Changes**: `embed-check` measures `Xenova/bge-small-en-v1.5` size, load time, time per embedding and time to embed one real repo's logs. `match-check` reads `~/.muninn-spike/instructions.jsonl`, which holds about 20 real repeated instructions and 20 vague questions, with answers labelled before the run. It reports:
+*   **Proposed Changes**: `embed-check` measures `Xenova/bge-small-en-v1.5` size, load time, time per embedding and time to embed one real repo's logs. `match-check` reads `~/.tracehare-crew-spike/instructions.jsonl`, which holds about 20 real repeated instructions and 20 vague questions, with answers labelled before the run. It reports:
     *   what keyword search and embeddings each find, with a shortlist of 5, and the similarity cutoff that works best
     *   for each instruction, whether always-on is enough or it needs a specific moment, judged by the author before seeing results
     *   a replay of hand-picked literal triggers against other real transcripts, counting correct, missed and wrong firings
@@ -566,7 +566,7 @@ Save the observed hook input and accepted output per client and event as `test/f
 
 | Result | Action |
 |---|---|
-| The instruction line gets at least 4 of 5 runs right in a client | Stop and bring this to the author before any build: muninn must then justify itself on learning and sharing, not delivery |
+| The instruction line gets at least 4 of 5 runs right in a client | Stop and bring this to the author before any build: Tracehare Crew must then justify itself on learning and sharing, not delivery |
 | FTS5, concurrent writes or installs fail on libSQL | Use the fallback if it passes, and tell the author. If it also fails, stop |
 | Vector columns fail, FTS5 and writes pass | Store vectors as blobs with a full scan in libSQL |
 | Full hook run p95 is over 500 ms | Stop and bring this to the author: hook delivery cannot meet its limit |
@@ -582,7 +582,7 @@ Save the observed hook input and accepted output per client and event as `test/f
 #### 11. `src/cli.ts`, `src/config.ts` (Create)
 
 *   **Type / Scope**: Entry point and settings.
-*   **Proposed Changes**: `cli.ts` routes commands, and imports the model and learner only for commands that use them, so hook runs do not load them. `config.ts` finds `~/.muninn` or `MUNINN_HOME` and reads `config.json`, with these defaults: `minSessions` 3, `similarityCutoff` from the spike, `shownPerRun` 10, `autoLiveOwnWords` true, `maxPerDelivery` 3, `tokensPerDelivery` 300, `tokensPerSession` 1000, `hookLimitMs` 500. `muninn pause` creates the file `~/.muninn/paused`.
+*   **Proposed Changes**: `cli.ts` routes commands, and imports the model and learner only for commands that use them, so hook runs do not load them. `config.ts` finds `~/.tracehare-crew` or `TRACEHARE_CREW_HOME` and reads `config.json`, with these defaults: `minSessions` 3, `similarityCutoff` from the spike, `shownPerRun` 10, `autoLiveOwnWords` true, `maxPerDelivery` 3, `tokensPerDelivery` 300, `tokensPerSession` 1000, `hookLimitMs` 500. `crew pause` creates the file `~/.tracehare-crew/paused`.
 
 #### 12. `src/store/db.ts`, `src/store/migrations/001_initial.sql` (Create)
 
@@ -627,9 +627,9 @@ CREATE VIRTUAL TABLE commands_fts USING fts5(command, source, content='commands'
 | `proposed` | Shown and left undecided, with `autoLiveOwnWords` on | `live` | No, and shown as not yet reviewed |
 | `proposed` | Shown and left undecided, with the setting off, or never shown | `proposed` | No |
 | `proposed` | Rejected | `rejected` | Yes |
-| none | `muninn add` | `live` | Yes |
-| `live` | `muninn approve` | `live` | Yes |
-| `live` | `muninn retire` | `retired` | Yes |
+| none | `crew add` | `live` | Yes |
+| `live` | `Tracehare Crew approve` | `live` | Yes |
+| `live` | `crew retire` | `retired` | Yes |
 
 #### 14. `src/repo/identity.ts` (Create)
 
@@ -639,7 +639,7 @@ CREATE VIRTUAL TABLE commands_fts USING fts5(command, source, content='commands'
 #### 15. `src/logs/types.ts`, `src/logs/discover.ts`, `src/logs/claude-code.ts`, `src/logs/codex.ts` (Create)
 
 *   **Type / Scope**: Log readers.
-*   **Proposed Changes**: The common event type (session, time, working directory, typed text) and finding logs for a repo under `~/.claude/projects/` and `~/.codex/sessions/`, or `MUNINN_LOG_ROOT` in tests. One reader per tool. A reader returns only text the engineer typed. It excludes tool output, agent text and the hook record type found by M3, skips sessions the logs mark as non-interactive if the spike finds a marker, and counts anything it does not recognise. Use the Memryzed read's notes on transcript line formats as a reference, checking the licence before copying any code.
+*   **Proposed Changes**: The common event type (session, time, working directory, typed text) and finding logs for a repo under `~/.claude/projects/` and `~/.codex/sessions/`, or `TRACEHARE_CREW_LOG_ROOT` in tests. One reader per tool. A reader returns only text the engineer typed. It excludes tool output, agent text and the hook record type found by M3, skips sessions the logs mark as non-interactive if the spike finds a marker, and counts anything it does not recognise. Use the Memryzed read's notes on transcript line formats as a reference, checking the licence before copying any code.
 
 #### 16. `src/privacy/redact.ts` (Create)
 
@@ -649,7 +649,7 @@ CREATE VIRTUAL TABLE commands_fts USING fts5(command, source, content='commands'
 #### 17. `src/embed/model.ts` (Create)
 
 *   **Type / Scope**: Embeddings.
-*   **Proposed Changes**: Loads the model on first use, following the spike's decision. If a download is needed, it asks first, stores the file under `MUNINN_HOME` and checks it against a SHA-256 value recorded in this file. If consent is refused, `learn` stops with a message saying what the model is for. Stores the model name in `meta`, so a later model change can start re-embedding.
+*   **Proposed Changes**: Loads the model on first use, following the spike's decision. If a download is needed, it asks first, stores the file under `TRACEHARE_CREW_HOME` and checks it against a SHA-256 value recorded in this file. If consent is refused, `learn` stops with a message saying what the model is for. Stores the model name in `meta`, so a later model change can start re-embedding.
 
 #### 18. `src/learn/repeats.ts` (Create)
 
@@ -664,12 +664,12 @@ CREATE VIRTUAL TABLE commands_fts USING fts5(command, source, content='commands'
 #### 20. `src/commands/learn.ts` (Create)
 
 *   **Type / Scope**: CLI.
-*   **Proposed Changes**: `muninn learn` says what it found and will read, then re-reads all available logs for the repo. It shows the top `shownPerRun` candidates and asks keep, edit, reject or later. A kept lesson also asks whether to mark it always-on, and for an optional literal trigger. If neither is set, it warns that the lesson is searchable but will never be delivered automatically. It records `first_shown_at` and a baseline row per lesson and tool, using sessions with a repeat per 10 sessions, unless one exists. It builds the command index once Step 3 exists. It gives clear messages for too few sessions or unknown formats.
+*   **Proposed Changes**: `crew learn` says what it found and will read, then re-reads all available logs for the repo. It shows the top `shownPerRun` candidates and asks keep, edit, reject or later. A kept lesson also asks whether to mark it always-on, and for an optional literal trigger. If neither is set, it warns that the lesson is searchable but will never be delivered automatically. It records `first_shown_at` and a baseline row per lesson and tool, using sessions with a repeat per 10 sessions, unless one exists. It builds the command index once Step 3 exists. It gives clear messages for too few sessions or unknown formats.
 
 #### 21. `src/commands/lessons.ts`, `src/commands/export.ts`, `src/commands/purge.ts` (Create)
 
 *   **Type / Scope**: CLI.
-*   **Proposed Changes**: `add`, `list`, `show`, `approve`, `edit` (text, triggers, always-on, global), `retire`, `export` (all lessons to JSONL) and `purge`. `purge` removes muninn's hook entries if present, then the store, backups, model and settings. A lesson is repo-scoped unless the engineer marks it global.
+*   **Proposed Changes**: `add`, `list`, `show`, `approve`, `edit` (text, triggers, always-on, global), `retire`, `export` (all lessons to JSONL) and `purge`. `purge` removes Tracehare Crew's hook entries if present, then the store, backups, model and settings. A lesson is repo-scoped unless the engineer marks it global.
 
 #### 22. `test/fixtures/claude-code/2.1.317.jsonl`, `test/fixtures/codex/0.133.0.jsonl`, `test/fixtures/codex/0.155.0-alpha.2.6.jsonl`, `README.md` (Create)
 
@@ -719,17 +719,17 @@ Items here depend on the results in `docs/checks/client-live-tests.md`. A client
 #### 26. `src/deliver/hook.ts`, `src/deliver/clients/claude-code.ts`, `src/deliver/clients/codex.ts`, `src/store/deliveries.ts` (Create)
 
 *   **Type / Scope**: Delivery.
-*   **Proposed Changes**: `muninn hook --client <name>` parses stdin with zod against the fixtures from item 7. If the input has Cursor's signal from test 16, it logs `unsupported_client` and returns nothing. Otherwise, it checks `paused`, selects, returns the shape from item 7 and writes one `deliveries` row per invocation or lesson, including `no_match`. An internal timer ends the run at `hookLimitMs` with outcome `timeout`. The client's hook timeout, set by `install`, is the hard stop if a native call blocks. If the store cannot be reached, it appends a line to `~/.muninn/hook-errors.log`. It exits 0 in every case.
+*   **Proposed Changes**: `crew hook --client <name>` parses stdin with zod against the fixtures from item 7. If the input has Cursor's signal from test 16, it logs `unsupported_client` and returns nothing. Otherwise, it checks `paused`, selects, returns the shape from item 7 and writes one `deliveries` row per invocation or lesson, including `no_match`. An internal timer ends the run at `hookLimitMs` with outcome `timeout`. The client's hook timeout, set by `install`, is the hard stop if a native call blocks. If the store cannot be reached, it appends a line to `~/.tracehare-crew/hook-errors.log`. It exits 0 in every case.
 
 #### 27. `src/commands/pause.ts` (Create)
 
 *   **Type / Scope**: CLI.
-*   **Proposed Changes**: `pause` creates `~/.muninn/paused`, and `resume` removes it.
+*   **Proposed Changes**: `pause` creates `~/.tracehare-crew/paused`, and `resume` removes it.
 
 #### 28. `src/commands/install.ts` (Create)
 
 *   **Type / Scope**: CLI.
-*   **Proposed Changes**: `install` and `uninstall`. Adds entries for `SessionStart` and `UserPromptSubmit` to `~/.claude/settings.json` and `~/.codex/hooks.json`, unless item 7 recorded a different location. The command is the absolute path to `muninn` plus `hook --client <name>`, so upgrades do not change it. It sets a hook timeout of 1 second, or the client's minimum. It appends to each event's list and never replaces entries. It backs up the file first and shows the changes. It prints the observed Codex trust step from test 15. It says hooks in `~/.claude/settings.json` may also run in Cursor, where muninn returns nothing. It lists any live lessons not yet reviewed. `uninstall` removes only muninn's entries and does not restore a backup. Use the Memryzed read's installer notes as a reference, including its overwrite bug.
+*   **Proposed Changes**: `install` and `uninstall`. Adds entries for `SessionStart` and `UserPromptSubmit` to `~/.claude/settings.json` and `~/.codex/hooks.json`, unless item 7 recorded a different location. The command is the absolute path to `crew` plus `hook --client <name>`, so upgrades do not change it. It sets a hook timeout of 1 second, or the client's minimum. It appends to each event's list and never replaces entries. It backs up the file first and shows the changes. It prints the observed Codex trust step from test 15. It says hooks in `~/.claude/settings.json` may also run in Cursor, where Tracehare Crew returns nothing. It lists any live lessons not yet reviewed. `uninstall` removes only Tracehare Crew's entries and does not restore a backup. Use the Memryzed read's installer notes as a reference, including its overwrite bug.
 
 #### 29. `src/commands/status.ts` (Create)
 
@@ -739,7 +739,7 @@ Items here depend on the results in `docs/checks/client-live-tests.md`. A client
 #### 30. `src/commands/report.ts` (Create)
 
 *   **Type / Scope**: CLI.
-*   **Proposed Changes**: `muninn report` re-reads logs since delivery started and prints, per lesson and tool, sessions with a repeat per 10 sessions, against the baseline, with raw counts. It lists every delivery for the author to judge. It computes nothing about relevance by itself. These numbers are reported, not gates: lessons were chosen because they repeated often, so some fall is expected anyway, and small counts swing widely.
+*   **Proposed Changes**: `crew report` re-reads logs since delivery started and prints, per lesson and tool, sessions with a repeat per 10 sessions, against the baseline, with raw counts. It lists every delivery for the author to judge. It computes nothing about relevance by itself. These numbers are reported, not gates: lessons were chosen because they repeated often, so some fall is expected anyway, and small counts swing widely.
 
 #### 31. `test/deliver.test.ts`, `test/install.test.ts`, `test/concurrency.test.ts` (Create)
 
@@ -750,7 +750,7 @@ Items here depend on the results in `docs/checks/client-live-tests.md`. A client
     *   Each event selects as item 24 says, including compaction, against the hook fixtures.
     *   Output has the recorded shape per client. Cursor's signal returns nothing and logs it. `paused` delivers nothing.
     *   The hook exits 0 within the limit on a locked store, a schema mismatch and malformed input, and writes to `hook-errors.log`. Hooks never migrate.
-    *   Install keeps another tool's hook on the same event. Uninstall removes only muninn's entries and keeps later edits by other tools.
+    *   Install keeps another tool's hook on the same event. Uninstall removes only Tracehare Crew's entries and keeps later edits by other tools.
     *   Several processes write without losing rows.
     *   `status` warns on silence and on an overdue `learn`. `report` calculates rates against a fixed baseline.
 
@@ -767,12 +767,12 @@ Items here depend on the results in `docs/checks/client-live-tests.md`. A client
 #### 32. `README.md` (Modify)
 
 *   **Type / Scope**: Documentation.
-*   **Proposed Changes**: Add what each tool and build supports, based on `client-live-tests.md`. Cursor is not supported, and imported hooks return nothing there. Add pausing, uninstalling, troubleshooting, and a line agents can be given about `muninn ask`.
+*   **Proposed Changes**: Add what each tool and build supports, based on `client-live-tests.md`. Cursor is not supported, and imported hooks return nothing there. Add pausing, uninstalling, troubleshooting, and a line agents can be given about `crew ask`.
 
 #### 33. Reported measures (recorded in `docs/devlog.md`)
 
 *   **Type / Scope**: Manual check.
-*   **Proposed Changes**: Over 2 weeks of the author's use, record `muninn report`. The author judges every delivery as relevant or not, and correct or not, and says the check is self-graded. Starting points to compare with are a 70% drop and 90% relevant, which decide nothing by themselves. Record any missed firing the author notices, because the log cannot show those.
+*   **Proposed Changes**: Over 2 weeks of the author's use, record `crew report`. The author judges every delivery as relevant or not, and correct or not, and says the check is self-graded. Starting points to compare with are a 70% drop and 90% relevant, which decide nothing by themselves. Record any missed firing the author notices, because the log cannot show those.
 
 #### 34. `src/index/commands.ts` (Create)
 
@@ -792,7 +792,7 @@ Items here depend on the results in `docs/checks/client-live-tests.md`. A client
 #### 37. `src/ui/server.ts`, `src/ui/public/index.html`, `src/ui/public/app.js`, `src/ui/public/style.css`, `test/ui.test.ts` (Create)
 
 *   **Type / Scope**: Local web UI.
-*   **Proposed Changes**: `muninn ui` starts `node:http` on `127.0.0.1` at a free port and opens a URL with a random token. It checks the token and `Host` on every request. Routes: `GET /api/lessons`, `GET /api/lessons/:id`, `POST /api/lessons/:id` (edit text and triggers, approve, retire), `GET /api/deliveries`, `GET /api/status`. Plain HTML and minimal client-side JavaScript. Tests: refuses requests without the token or with the wrong `Host`, and escapes lesson text.
+*   **Proposed Changes**: `crew ui` starts `node:http` on `127.0.0.1` at a free port and opens a URL with a random token. It checks the token and `Host` on every request. Routes: `GET /api/lessons`, `GET /api/lessons/:id`, `POST /api/lessons/:id` (edit text and triggers, approve, retire), `GET /api/deliveries`, `GET /api/status`. Plain HTML and minimal client-side JavaScript. Tests: refuses requests without the token or with the wrong `Host`, and escapes lesson text.
 
 ### Verification Plan
 
@@ -800,7 +800,7 @@ Items here depend on the results in `docs/checks/client-live-tests.md`. A client
 *   **Unit Tests**: `pnpm test`
 *   **Typecheck**: `pnpm typecheck` (`tsc --noEmit`). No linter in the first version.
 *   **Test Coverage Requirement**: No coverage number. Every item under "Proposed Changes" for test files must exist as a named test.
-*   **E2E/Integration**: On a throwaway repo with `MUNINN_HOME` set, in Claude Code and the supported Codex builds. `muninn add` two lessons with made-up facts: one always-on, and one with a keyword trigger. Start a new session and ask for the first fact. Then use the keyword in a prompt and ask for the second fact. Force compaction and ask for the first fact again, on the turn recorded by test 6. Check that `status` and the UI show the deliveries. Separately, run `learn` with `MUNINN_LOG_ROOT` pointing at the fixtures, and keep a lesson from them.
+*   **E2E/Integration**: On a throwaway repo with `TRACEHARE_CREW_HOME` set, in Claude Code and the supported Codex builds. `crew add` two lessons with made-up facts: one always-on, and one with a keyword trigger. Start a new session and ask for the first fact. Then use the keyword in a prompt and ask for the second fact. Force compaction and ask for the first fact again, on the turn recorded by test 6. Check that `status` and the UI show the deliveries. Separately, run `learn` with `TRACEHARE_CREW_LOG_ROOT` pointing at the fixtures, and keep a lesson from them.
 
 --------------------------------------------------------------------------------
 
@@ -815,9 +815,9 @@ These keep lines 1-533 consistent with Appendix A. They are limited to what Appe
 |---|---|---|
 | B-1 | 536 (handled in A), 148-150 | Replace with: "**Target numbers:** The gates in the Detailed Implementation Plan use proposed numbers with no evidence behind them yet. They are written down before the run they judge, and any change is logged with its reason." |
 | B-2 | 110-118 | Replace "Repeats" with "sessions with a repeat per 10 sessions, per lesson and tool, compared with a baseline from before delivery". Replace "Wrong or irrelevant lessons" with "the share of delivered lessons the author judges relevant, and correct, reviewing all of them". Replace "Adoption" with "what a few other engineers report after running it". Add: "An agent refreshing the token unprompted, compared with an instruction line, is the deciding check. See the gates." Remove "The target numbers are open. See Open Questions." |
-| B-3 | 92-99 | Line 92-93: unchanged. Lines 94-96: "A lesson made from the engineer's own repeated words goes live after it has been shown at review and not rejected, and is shown as not yet reviewed. This can be turned off." Lines 97-99: "**Delivery.** A live lesson reaches the agent at session start if marked always-on, or on a prompt containing a keyword the engineer chose. It returns after compaction where the tool allows it. Where a tool cannot do this, the README and `muninn status` say so." |
-| B-4 | 188, 224-225, 325-326, 339-341, 237-241 | Remove the MCP server from the overview, text and diagram. L188 becomes "or their agent runs `muninn ask`". L326: "`muninn ask` loads the model each time, which the spike measures." Delete L339-341 and add to Future Improvements: "**MCP server:** add if `muninn ask` proves too slow or agents do not use it." Add to Alternatives Considered, Not chosen: an MCP server entry with those pros and cons |
-| B-5 | 257-290 | Lines 257-268: keep only "Repeated instructions". Lines 270-271: remove "suggested triggers" and the operating-system note. Replace lines 277-281 with "**Triggers.** A lesson reaches agents automatically if the engineer marks it always-on or gives it a literal keyword. muninn does not generate triggers in the first version, because no example needs one and one proposed rule picked the wrong command. The spike measures whether richer triggers are worth a later design." Line 284: "limited to the top 10". Lines 287-288: "using known key patterns" and "best effort". Add to Alternatives Considered, Not chosen: generated triggers, with these reasons. Add corrections and failure-then-fix to Future Improvements |
+| B-3 | 92-99 | Line 92-93: unchanged. Lines 94-96: "A lesson made from the engineer's own repeated words goes live after it has been shown at review and not rejected, and is shown as not yet reviewed. This can be turned off." Lines 97-99: "**Delivery.** A live lesson reaches the agent at session start if marked always-on, or on a prompt containing a keyword the engineer chose. It returns after compaction where the tool allows it. Where a tool cannot do this, the README and `crew status` say so." |
+| B-4 | 188, 224-225, 325-326, 339-341, 237-241 | Remove the MCP server from the overview, text and diagram. L188 becomes "or their agent runs `crew ask`". L326: "`crew ask` loads the model each time, which the spike measures." Delete L339-341 and add to Future Improvements: "**MCP server:** add if `crew ask` proves too slow or agents do not use it." Add to Alternatives Considered, Not chosen: an MCP server entry with those pros and cons |
+| B-5 | 257-290 | Lines 257-268: keep only "Repeated instructions". Lines 270-271: remove "suggested triggers" and the operating-system note. Replace lines 277-281 with "**Triggers.** A lesson reaches agents automatically if the engineer marks it always-on or gives it a literal keyword. Tracehare Crew does not generate triggers in the first version, because no example needs one and one proposed rule picked the wrong command. The spike measures whether richer triggers are worth a later design." Line 284: "limited to the top 10". Lines 287-288: "using known key patterns" and "best effort". Add to Alternatives Considered, Not chosen: generated triggers, with these reasons. Add corrections and failure-then-fix to Future Improvements |
 | B-6 | 298-311 | Delete the `PostToolUse` row, and in the compaction row change to "Always-on lessons. Triggered lessons fire again on their next match". Line 305-308: "...This plan does not build it. The spike records the behaviour, and any refusal path gets its own design pass." Line 311: "each lesson once per session, reset by compaction". Line 312: "and logs that it did, if the store can be reached" |
 | B-7 | 319-322, 215 | L319-320: "An `own_words` lesson goes live after being shown at review and not rejected, marked as not yet reviewed, and this can be turned off. Lessons never shown stay proposed." Remove "Agent saves count as `inferred`...". L215: "Own repeated words go live after being shown; nothing goes live unseen", status "Author, narrowed in review". Lines 94-96 are in B-3 |
 | B-8 | 355-374 | Replace the table with a pointer to migration 001 in item 12, keeping the status list. L367-369: `purge` also removes hooks and the model. L373-374: `learn` · `add` · `ask` · `list` · `show` · `approve` · `edit` · `retire` · `report` · `ui` · `hook` · `install` · `uninstall` · `pause` / `resume` · `status` · `export` · `purge` |

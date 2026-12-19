@@ -20,7 +20,7 @@ async function setup() {
   return { db, lesson, told };
 }
 
-describe("what secondnature told agents", () => {
+describe("what Tracehare Crew told agents", () => {
   it("groups each session's deliveries, says why each lesson went, and which were held back", async () => {
     const { db, lesson, told } = await setup();
     await lesson("A", { always: 1 }); await lesson("B", { kw: "deploy" }); await lesson("C", { always: 1 });

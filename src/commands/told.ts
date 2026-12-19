@@ -2,7 +2,7 @@ import type { Client } from "@libsql/client";
 import { settings } from "../config.js";
 
 /**
- * What secondnature told agents through its hooks: each recent session, what it got, and when nothing was sent, why.
+ * What Tracehare Crew told agents through its hooks: each recent session, what it got, and when nothing was sent, why.
  * Each delivery names the session's repo. Older rows (before 21 Nov 2026) don't, so those sessions are tied to one through
  * what else is known about them: their stored log, the handoff they were given, a loop they hit, or a single-repo lesson.
  */
@@ -14,7 +14,7 @@ export type ToldSession = {
 };
 export type NeverTold = { id: string; text: string; role: string | null; kept: string; sessionsSince: number; tooEarly: boolean; how: "always" | "keyword" | "lookup"; keywords: string[] };
 export type ToldData = { days: number; sessions: ToldSession[]; outcomes: Record<string, number>; unplaced: number; minSessions: number; neverTold: NeverTold[];
-  /** How much muninn may add to an agent: lessons and tokens per message, tokens per session. Past these, lessons are held back. */
+  /** How much Tracehare Crew may add to an agent: lessons and tokens per message, tokens per session. Past these, lessons are held back. */
   room: { lessons: number; tokens: number; sessionTokens: number } };
 
 type Row = Record<string, unknown>;

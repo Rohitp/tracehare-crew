@@ -2,14 +2,14 @@
 
 Use these words everywhere, in the UI, docs and messages. The explanation is the one sentence a PlainWord opens: pressed, never hovered, written once and shown the same way everywhere.
 
-## Muninn words (PlainWord)
+## Tracehare Crew words (PlainWord)
 
 | Word | Explanation |
 |---|---|
 | every session | Told at the start of each session, before the agent does anything. Up to 10 per repo and 5 shared by every repo, so the start stays short. |
 | when a word comes up | Told only when you or the agent use one of the lesson's words, such as "push". |
-| only when searched | Never told on its own. Agents find it when they ask muninn, and Ask uses it in answers. |
-| as a setting or a file | muninn changes the tool's settings, CLAUDE.md or AGENTS.md, so agents using the tool follow it without being told. |
+| only when searched | Never told on its own. Agents find it when they ask Tracehare Crew, and Ask uses it in answers. |
+| as a setting or a file | crew changes the tool's settings, CLAUDE.md or AGENTS.md, so agents using the tool follow it without being told. |
 | subagent | An agent another agent started for one small job. It ends when the job is done. |
 | sent back | The review agent returned work to the agent that made it, with a reason, instead of approving it. |
 | claim | An agent marks a task as its own, so no other agent starts it. The mark lasts 30 min unless the agent posts a note. |

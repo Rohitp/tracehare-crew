@@ -20,7 +20,7 @@ Built from research into trace viewers and memory-review screens (30 Nov 2026); 
       apart; unknown cost says unknown.
 - [ ] **"This went wrong" is one click (or one key) on any step**, and the run opens scrolled to
       the step it was linked from.
-- [ ] **muninn's own acts are visible in the run**: "muninn told", "check", "lesson came from
+- [ ] **Tracehare Crew's own acts are visible in the run**: "Tracehare Crew told", "check", "lesson came from
       here".
 
 ## Review (lessons)
@@ -31,7 +31,7 @@ Built from research into trace viewers and memory-review screens (30 Nov 2026); 
 - [ ] **Never more than 5 at a time**, and a way to keep several at once.
 - [ ] **Nothing waits forever or vanishes silently**: a suggestion not reviewed stays in order;
       a "remember that…" from chat always lands in Review, never dropped.
-- [ ] **Where each lesson came from is labelled**: you wrote it, you said it in chat, muninn
+- [ ] **Where each lesson came from is labelled**: you wrote it, you said it in chat, Tracehare Crew
       learned it, a teammate shared it.
 
 ## Lessons (did it work)
@@ -44,7 +44,7 @@ Built from research into trace viewers and memory-review screens (30 Nov 2026); 
 
 ## Avoid
 
-- [ ] No silent saving: everything muninn adds or changes leaves a visible record.
+- [ ] No silent saving: everything Tracehare Crew adds or changes leaves a visible record.
 - [ ] No expanded-by-default loops or retries.
 - [ ] No errors only reachable by opening each step.
 

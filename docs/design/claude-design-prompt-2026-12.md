@@ -1,4 +1,4 @@
-# Prompt for Claude Design: secondnature, December redesign
+# Prompt for Claude Design: Tracehare Crew, December redesign
 
 Status: **ready to send** (18 Dec 2026). Replaces `claude-design-brief.md` (30 Nov), which split
 the product into Lite and Full. That split is dropped: there is one product, the full one.
@@ -15,7 +15,7 @@ Paste everything below the line.
 
 ---
 
-You are redesigning **secondnature** (its command is `muninn`), a local web page a developer
+You are redesigning **Tracehare Crew** (its command is `crew`), a local web page a developer
 opens beside their coding agents (Claude Code, Codex, Cursor, Antigravity). It reads their past
 agent sessions, finds what they keep teaching their agents, and turns that into short **lessons**
 it tells agents at the right moment. It also records how teams of agents worked together, and
@@ -28,7 +28,7 @@ Start from the flows below, not from today's layout.
 
 ## 1. Look: use Tracehare's design system, as is
 
-Tracehare is the developer's other product, for watching what agents did. secondnature must look
+Tracehare is the developer's other product, for watching what agents did. Tracehare Crew must look
 like its sibling. Use the attached `tokens.css`, the fonts (Barlow, Barlow Condensed, B612 Mono)
 and the rules in Tracehare's `README.md`: plain paper and ink, one meaning per colour, **passed
 is not green**, numbers in sentences with tabular digits, mono only for ids and commands, nothing
@@ -106,10 +106,10 @@ Design:
 
 - **A Connections view:** one row per tool, with what it gets ("Told by hooks at session start and
   when a word comes up"), whether that is working ("Last told something 2 hours ago"), and one fix
-  when it isn't ("In Codex, open Settings → Hooks and approve muninn's entries").
+  when it isn't ("In Codex, open Settings → Hooks and approve Tracehare Crew's entries").
 - **Per lesson:** which tools were told it, and where it worked: "Told in 40 Claude Code
   sessions and 6 Codex sessions. Came back once, in Codex, before Codex was connected."
-- **Which AI does muninn's own writing** (summaries, lessons): Claude or Codex, with what it cost
+- **Which AI does Tracehare Crew's own writing** (summaries, lessons): Claude or Codex, with what it cost
   this month, and a one-click switch when one is out of usage or signed out.
 - In lists and runs, a small tool mark beside each session (Claude Code, Codex, Cursor,
   Antigravity) that reads in both light and dark, and in High contrast without colour.
@@ -119,25 +119,25 @@ Design:
 Most work now runs in **teams of agents** that start each other: a coordinator starts builders,
 reviewers, fixers, sometimes across Claude Code and Codex. Nobody types into most of those
 sessions. Today the Activity tab (screenshot 05) is a table of runs with tokens, plus a raw log
-of agent lookups with internal names like `local-agent-mode-muninn`.
+of agent lookups with internal names like `local-agent-mode-Tracehare Crew`.
 
 Design two things:
 
 1. **The agent board.** A live view of the agents working right now, and in the last day, across
    repos. One card or lane per agent: its role, its tool, the task in one line, its state
    (working / waiting for you / blocked / done), and its latest note ("builder: tests pass,
-   handing to reviewer"). Agents post these notes themselves, through muninn. Lines between cards
+   handing to reviewer"). Agents post these notes themselves, through Tracehare Crew. Lines between cards
    show who started whom. Whatever is waiting for the developer comes first. This is where the
    developer looks when 6 agents are running and they want to know if any of them need them.
 2. **A run, afterwards.** Open a run and read what happened as a story: a header sentence
    ("Coordinator, builder and reviewer worked 74 min on feat/refunds. The reviewer sent work back
    once. About $11.40."), what went wrong (send-backs, fixes after approval, corrections), lanes
-   per role side by side in time, and **what muninn told each agent** in that run, with whether
+   per role side by side in time, and **what Tracehare Crew told each agent** in that run, with whether
    it helped. Long waits folded. Steps grouped ("ran `pnpm test` 6 times, 5 failed"). Use
-   Tracehare's run viewer patterns: this is the same idea at a smaller scale, and muninn can hand
+   Tracehare's run viewer patterns: this is the same idea at a smaller scale, and Tracehare Crew can hand
    a run over to Tracehare to open step by step.
 
-Also show **what agents asked muninn** (lookups), in plain words: "The coordinator looked up 'how
+Also show **what agents asked crew** (lookups), in plain words: "The coordinator looked up 'how
 we split work between Claude and Codex' and found 10 matches." Never internal tool names.
 
 ### E. Explanations
@@ -147,14 +147,14 @@ config name or UI label is before using it". The page must follow that itself.
 
 - Every lesson shows **why it exists** in one sentence with a number: "You asked what something
   meant 35 times, including 'what is only when searched?'".
-- Every label that names a muninn idea (every session, when a word comes up, only when searched,
+- Every label that names a Tracehare Crew idea (every session, when a word comes up, only when searched,
   told, came back, run, role, handoff, sent back) has a plain explanation one hover or tap away,
   written once and used everywhere.
 - Every number says what it counts: not "1796.8M", but "1.8 billion tokens across 30 runs, mostly
   context agents read".
 - "Did it work?" is a sentence, never a bare score: "Told in 9 sessions since you kept it on
   21 Nov. The problem came back once, on 3 Dec, in Codex."
-- Unknown is unknown: never a 0 or a pass when muninn can't tell. Say why it can't tell.
+- Unknown is unknown: never a 0 or a pass when Tracehare Crew can't tell. Say why it can't tell.
 
 ## 4. Demo data
 

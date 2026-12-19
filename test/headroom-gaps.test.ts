@@ -94,7 +94,7 @@ describe("skimmed answers", () => {
   });
 });
 
-describe("muninn's part of CLAUDE.local.md", () => {
+describe("Tracehare Crew's part of CLAUDE.local.md", () => {
   it("adds, replaces and removes only its own part, and ignores markers in code examples", () => {
     const block = `${START}\n- one\n${END}`;
     const own = "# My notes\n\nKeep this.\n";
@@ -138,7 +138,7 @@ describe("the lesson file setting", () => {
     await setLessonFile(db, repo, "off");
     expect(readFileSync(join(root, "CLAUDE.local.md"), "utf8")).toBe("# Mine\n");
   });
-  it("removes the file when muninn's part was all it held, and writes nothing while off", async () => {
+  it("removes the file when Tracehare Crew's part was all it held, and writes nothing while off", async () => {
     const db = await openDb();
     await syncLessonFiles(db);
     expect(existsSync(join(root, "CLAUDE.local.md"))).toBe(false);

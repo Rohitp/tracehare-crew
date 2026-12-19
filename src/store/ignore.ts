@@ -1,7 +1,7 @@
 import type { Client } from "@libsql/client";
 
 /**
- * Repos you told muninn to leave alone: not listed, not scanned, and agents there aren't told anything.
+ * Repos you told Tracehare Crew to leave alone: not listed, not scanned, and agents there aren't told anything.
  * A list rather than just deleting, because the repo's sessions are still in the logs and would bring it back.
  */
 export async function ignoredRepos(db: Client): Promise<Set<string>> {
@@ -10,7 +10,7 @@ export async function ignoredRepos(db: Client): Promise<Set<string>> {
 }
 const save = (db: Client, s: Set<string>) => db.execute({ sql: "INSERT OR REPLACE INTO meta (key,value) VALUES ('ignored_repos',?)", args: [JSON.stringify([...s].sort())] });
 
-/** Ignores a repo and removes what muninn kept for it. Returns how many lessons were removed. */
+/** Ignores a repo and removes what Tracehare Crew kept for it. Returns how many lessons were removed. */
 export async function ignoreRepo(db: Client, id: string): Promise<number> {
   const s = await ignoredRepos(db); s.add(id); await save(db, s);
   const lessons = (await db.execute({ sql: "SELECT id FROM lessons WHERE repo_id=?", args: [id] })).rows.map((r) => String(r.id));

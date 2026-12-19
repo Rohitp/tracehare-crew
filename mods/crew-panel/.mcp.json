@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "tracehare-crew": { "command": "muninn", "args": ["mcp"] }
+  }
+}

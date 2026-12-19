@@ -2,7 +2,14 @@ import { existsSync, mkdirSync, chmodSync, readFileSync, writeFileSync } from "n
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export const home = () => process.env.MUNINN_HOME ?? join(homedir(), ".muninn");
+export const crewEnv = (key: string) => process.env[`TRACEHARE_CREW_${key}`] ?? process.env[`MUNINN_${key}`];
+export const homePaths = () => ({ old: join(homedir(), ".muninn"), current: join(homedir(), ".tracehare-crew") });
+export function home() {
+  const override = crewEnv("HOME");
+  if (override !== undefined) return override;
+  const { old, current } = homePaths();
+  return !existsSync(current) && existsSync(old) ? old : current;
+}
 export function ensureHome(): string {
   const h = home();
   mkdirSync(h, { recursive: true });
@@ -36,7 +43,7 @@ export const DEFAULTS = {
   backgroundModel: "haiku",
   /** Model for deciding what is worth a lesson. "" uses the client default. */
   judgeModel: "",
-  /** Your own prices per million tokens, for models muninn doesn't know (Gemini, a discount): {"gemini-4-neon-high": {"input": 1.25, "output": 10, "cacheRead": 0.31}}. Matched by name prefix. */
+  /** Your own prices per million tokens, for models Tracehare Crew doesn't know (Gemini, a discount): {"gemini-4-neon-high": {"input": 1.25, "output": 10, "cacheRead": 0.31}}. Matched by name prefix. */
   prices: {} as Record<string, { input: number; output: number; cacheRead?: number }>,
   /** Coding tools you unticked in setup: no hooks or rules files for them, and their logs aren't read. */
   leaveAlone: [] as ("claude-code" | "codex" | "cursor" | "antigravity")[],
@@ -44,7 +51,7 @@ export const DEFAULTS = {
   handOver: true,
   /** Mid-task, tell a kept lesson whose word turns up in a failed command's output. */
   warnFails: true,
-  /** Which of your tools writes lessons and answers: "claude", "codex", or "" for whichever is found. MUNINN_WRITER overrides. */
+  /** Which of your tools writes lessons and answers: "claude", "codex", or "" for whichever is found. TRACEHARE_CREW_WRITER overrides. */
   writer: "" as "" | "claude" | "codex" | "api" | "none",
   writers: [] as string[],
   /** An empty provider means Anthropic, which can use the job's model. */
@@ -57,7 +64,7 @@ export function settings(): Settings {
   return existsSync(f) ? { ...DEFAULTS, ...JSON.parse(readFileSync(f, "utf8")) } : { ...DEFAULTS };
 }
 export const logRoots = () => {
-  const r = process.env.MUNINN_LOG_ROOT;
+  const r = crewEnv("LOG_ROOT");
   return {
     claude: r ? join(r, "claude", "projects") : join(homedir(), ".claude", "projects"),
     codex: r ? join(r, "codex", "sessions") : join(homedir(), ".codex", "sessions"),
@@ -66,7 +73,7 @@ export const logRoots = () => {
     antigravity: r ? join(r, "antigravity") : join(homedir(), ".gemini"),
   };
 };
-/** Saves some settings to ~/.muninn/config.json, keeping the others as they are. */
+/** Saves some settings to ~/.tracehare-crew/config.json, keeping the others as they are. */
 export function saveSettings(change: Partial<Settings>) {
   const f = join(ensureHome(), "config.json");
   const now = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {};

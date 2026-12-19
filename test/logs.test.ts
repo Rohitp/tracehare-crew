@@ -47,7 +47,7 @@ describe("Codex reader", () => {
   });
 });
 describe("scanLogs", () => {
-  it("groups by repo, and skips muninn's own runs and missing folders", () => {
+  it("groups by repo, and skips Tracehare Crew's own runs and missing folders", () => {
     useHome();
     const root = tmp(); process.env.MUNINN_LOG_ROOT = root;
     const repo = join(tmp(), "repo"); mkdirSync(repo);

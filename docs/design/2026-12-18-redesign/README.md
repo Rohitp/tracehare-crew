@@ -1,12 +1,12 @@
-# secondnature: December redesign, design handoff
+# Tracehare Crew: December redesign, design handoff
 
-Design for secondnature (command `muninn`), made from the brief `claude-design-prompt-2026-12.md` (18 Dec 2026) and two review rounds. Build the UI from this folder. Each screen is one HTML file you can read as text.
+Design for Tracehare Crew (command `crew`), made from the brief `claude-design-prompt-2026-12.md` (18 Dec 2026) and two review rounds. Build the UI from this folder. Each screen is one HTML file you can read as text.
 
 Read in this order:
 
 1. This page: structure, the design system, how the files work.
 2. `SCREENS.md`: every screen, what it's for, its sections, states and actions, in order of the user's day.
-3. `words.md`: the words the UI uses, and the one-sentence explanation for each muninn word.
+3. `words.md`: the words the UI uses, and the one-sentence explanation for each Tracehare Crew word.
 4. `animations.md`: every motion. There are few.
 5. `assets.md`: icons, marks and fonts. Nothing new to draw.
 6. `Notes.dc.html`: decisions, what changed from Tracehare's rules and why, and open questions.
@@ -23,7 +23,7 @@ One product, no Lite/Full switch. The nav, in order:
 | Review | Suggestions to keep, best first, at most 5 | the count, only above 0 |
 | Lessons | What agents are told, grouped by how, with "did it work" | |
 | Branches | Read-only plans, and worktrees | |
-| Connections (foot) | Each tool, and who writes muninn's notes | "Claude signed out" when broken |
+| Connections (foot) | Each tool, and who writes Tracehare Crew's notes | "Claude signed out" when broken |
 | Settings (foot) | Budget, repos, privacy | |
 
 Ask is the top-bar box and ⌘K, and has its own page. It is not in the nav.
@@ -45,7 +45,7 @@ Tracehare's, as is: `agent-workbench/design/system/` (`tokens.css`, `components/
 - Each screen's states (loading, empty, error, signed out and so on) live in its script, switched by the floating "Prototype only" panel (`parts/Proto.dc.html`). Drop that panel in the build. It takes no layout space, so nothing moves.
 - `flows/` are the five storyboards (A to E): real screens, scaled, in the right state. `looks/` wraps screens in dark, high contrast and phone width. Neither needs building.
 - `canvas.json` is the canvas layout and can be ignored.
-- The live canvas, with comments, is in Claude: "secondnature, December redesign".
+- The live canvas, with comments, is in Claude: "Tracehare Crew, December redesign".
 
 ## Demo data
 

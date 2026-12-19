@@ -39,7 +39,7 @@ export type Session = {
   parent?: string; agentType?: string; task?: string;
   /** In a team of agents: the subagent's type, the worktree's name, or "main". Set by scans. */
   role?: string;
-  /** A Claude Code agent-team teammate's name ("researcher"), from muninn's team hooks. */
+  /** A Claude Code agent-team teammate's name ("researcher"), from Tracehare Crew's team hooks. */
   teammate?: string;
   /** Messages between agents in a swarm: posted to the shared board ("out"), or sent to this agent ("in", with the sender's session id). */
   messages?: AgentMessage[];
@@ -61,14 +61,14 @@ export const spanOf = (s: Session): { start: string; end: string } => {
   const ts = s.events.map((e) => e.ts).filter(Boolean).sort();
   return { start: ts[0] ?? "", end: ts.at(-1) ?? "" };
 };
-/** First text of every LLM run muninn starts, so readers can skip those sessions. */
+/** First text of every LLM run Tracehare Crew starts, so readers can skip those sessions. */
 export const OWN_RUN_MARK = "[muninn-lesson-writer]";
 /** Text the engineer wraps in <private>…</private> is never learned from, stored or summarised. An unclosed tag hides the rest. */
 export const PRIVATE = /<private>[\s\S]*?(<\/private>|$)/gi;
 export const stripPrivate = (t: string) => t.replace(PRIVATE, "[private]");
-/** A log file's text, unpacking muninn's compressed copies (.gz) of logs the tool has since deleted. */
+/** A log file's text, unpacking Tracehare Crew's compressed copies (.gz) of logs the tool has since deleted. */
 export const readText = (f: string): string => f.endsWith(".gz") ? gunzipSync(readFileSync(f)).toString("utf8") : readFileSync(f, "utf8");
-/** A session's id from its log file name, with or without muninn's .gz. */
+/** A session's id from its log file name, with or without Tracehare Crew's .gz. */
 export const sessionIdOf = (f: string, ext = ".jsonl") => basename(f).replace(/\.gz$/, "").replace(new RegExp(`${ext.replace(".", "\\.")}$`), "");
 export const parseLines = (f: string, read: (f: string) => string): any[] =>
   read(f).split("\n").filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });

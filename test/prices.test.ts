@@ -15,7 +15,7 @@ describe("what a run cost", () => {
     expect(costOf("claude-opus-5-5", { input: 1_000_000, output: 100_000, cacheRead: 2_000_000 })).toBeCloseTo(4 + 2 + 0.4);
     expect(costOf("gemini-4-neon-high", { input: 1, output: 1, cacheRead: 0 })).toBeNull();
   });
-  it("takes your own prices for models muninn doesn't know", () => {
+  it("takes your own prices for models Tracehare Crew doesn't know", () => {
     mkdirSync(home(), { recursive: true });
     writeFileSync(join(home(), "config.json"), JSON.stringify({ prices: { "gemini-4-neon": { input: 1.25, output: 10 } } }));
     expect(costOf("gemini-4-neon-high", { input: 1_000_000, output: 0, cacheRead: 1_000_000 })).toBeCloseTo(1.25 + 0.125);

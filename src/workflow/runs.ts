@@ -128,7 +128,7 @@ export function linkLaunched(sessions: Session[]) {
   }
 }
 
-/** Claude Code agent teams: names teammates' sessions from muninn's team hooks, and adds the tasks they finished as handoffs. */
+/** Claude Code agent teams: names teammates' sessions from Tracehare Crew's team hooks, and adds the tasks they finished as handoffs. */
 export async function teamFacts(db: Client): Promise<{ names: Map<string, string>; done: { session: string; teammate: string | null; subject: string; ts: string }[] }> {
   const rows = (await db.execute("SELECT session, event, teammate, agent_type, subject, ts FROM team_events WHERE session IS NOT NULL ORDER BY ts").catch(() => ({ rows: [] }))).rows;
   const names = new Map<string, string>();
@@ -330,8 +330,8 @@ export async function listRuns(db: Client, o: { repo?: string | null; teamOnly?:
   return rows.map((r) => JSON.parse(String(r.data)) as Run);
 }
 
-/** muninn runs: recent workflow runs in this repo (or all repos), most recent first. */
-/** "about $4.20", or "price unknown" for roles whose model muninn has no price for. */
+/** crew runs: recent workflow runs in this repo (or all repos), most recent first. */
+/** "about $4.20", or "price unknown" for roles whose model Tracehare Crew has no price for. */
 export function dollars(ss: { cost_usd: number | null; tokens_in: number; tokens_out: number }[]): string {
   const priced = ss.filter((s) => s.cost_usd !== null), sum = priced.reduce((n, s) => n + (s.cost_usd ?? 0), 0);
   const unknown = ss.some((s) => s.cost_usd === null && (s.tokens_in || s.tokens_out));
@@ -340,7 +340,7 @@ export function dollars(ss: { cost_usd: number | null; tokens_in: number; tokens
 }
 export async function runsCmd(db: Client, repo: string | null, opts: { all?: boolean } = {}) {
   const runs = await listRuns(db, { repo, teamOnly: !opts.all, limit: 15 });
-  if (!runs.length) { console.log(opts.all ? "No runs yet. muninn groups sessions into runs when it scans." : "No runs with more than one role yet: a run needs subagents, or sessions in different worktrees. \"muninn runs --all\" shows single sessions too."); return; }
+  if (!runs.length) { console.log(opts.all ? "No runs yet. Tracehare Crew groups sessions into runs when it scans." : "No runs with more than one role yet: a run needs subagents, or sessions in different worktrees. \"crew runs --all\" shows single sessions too."); return; }
   const k = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
   for (const r of runs) {
     const mins = Math.round((Date.parse(r.ended_at) - Date.parse(r.started_at)) / 60_000);

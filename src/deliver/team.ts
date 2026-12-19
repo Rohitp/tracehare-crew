@@ -8,7 +8,7 @@ import { clean, repoRoot, withBlock } from "./local-file.js";
 
 /**
  * Team lessons: a repo's kept lessons, written into the repo so they're reviewed like code and reach every coding
- * tool the team uses. `.muninn/lessons.md` is the shared copy muninn reads back; each tool gets the same lessons in
+ * tool the team uses. `.tracehare-crew/lessons.md` is the shared copy Tracehare Crew reads back; each tool gets the same lessons in
  * the file it reads:
  *   claude       a marked part of CLAUDE.md          (Claude Code)
  *   agents       a marked part of AGENTS.md          (Codex and others that read AGENTS.md)
@@ -18,9 +18,9 @@ import { clean, repoRoot, withBlock } from "./local-file.js";
  * Only lessons for this repo and every agent are shared: lessons kept for all your repos, or for one role, stay yours.
  * Kept short on purpose: agents read these files every session, and long generated files cost more than they help.
  */
-export const TEAM_FILE = ".muninn/lessons.md";
-export const TEAM_START = "<!-- muninn:team:start -->";
-export const TEAM_END = "<!-- muninn:team:end -->";
+export const TEAM_FILE = ".tracehare-crew/lessons.md";
+export const TEAM_START = "<!-- crew:team:start -->";
+export const TEAM_END = "<!-- crew:team:end -->";
 export type Target = "claude" | "agents" | "copilot" | "cursor" | "antigravity";
 export const TARGETS: Target[] = ["claude", "agents", "copilot", "cursor", "antigravity"];
 const PATHS: Record<Target, string> = {
@@ -49,13 +49,13 @@ export async function teamLessons(db: Client, repo: string): Promise<TeamLesson[
 }
 
 const line = (l: TeamLesson) => (l.keyword ? `- When the task involves "${l.keyword}": ${l.text}` : `- ${l.text}`);
-const HEADER = "Kept with muninn from this team's coding sessions. Change them by editing .muninn/lessons.md in a pull request, or with muninn; this part is rewritten by `muninn share`.";
+const HEADER = "Kept with Tracehare Crew from this team's coding sessions. Change them by editing .tracehare-crew/lessons.md in a pull request, or with Tracehare Crew; this part is rewritten by `crew share`.";
 export function markdownBlock(ls: TeamLesson[]): string {
   return [TEAM_START, "## Team lessons", "", HEADER, "", ...ls.map(line), TEAM_END].join("\n");
 }
-/** The shared copy: one lesson per line, keyword lessons marked, so a teammate's muninn can read them back. */
+/** The shared copy: one lesson per line, keyword lessons marked, so a teammate's Tracehare Crew can read them back. */
 export function teamFile(ls: TeamLesson[]): string {
-  return ["# Team lessons", "", "Kept with muninn (secondnature) from this team's coding sessions. One lesson per line. Edit in a pull request like any code; run `muninn share` to copy changes into each tool's file.", "", ...ls.map(line), ""].join("\n");
+  return ["# Team lessons", "", "Kept with Tracehare Crew from this team's coding sessions. One lesson per line. Edit in a pull request like any code; run `crew share` to copy changes into each tool's file.", "", ...ls.map(line), ""].join("\n");
 }
 /** Lessons in a shared copy, as written by teamFile (or edited by hand in the same shape). */
 export function parseTeamFile(text: string): { text: string; keyword: string | null }[] {
@@ -66,12 +66,12 @@ export function parseTeamFile(text: string): { text: string; keyword: string | n
   });
 }
 function cursorFile(ls: TeamLesson[]): string {
-  return `---\ndescription: Team lessons kept with muninn for this repo\nalwaysApply: true\n---\n\n# Team lessons\n\n${HEADER}\n\n${ls.map(line).join("\n")}\n`;
+  return `---\ndescription: Team lessons kept with Tracehare Crew for this repo\nalwaysApply: true\n---\n\n# Team lessons\n\n${HEADER}\n\n${ls.map(line).join("\n")}\n`;
 }
 
 /**
- * Whether git ignores a file in the repo, and the rule that does it ("/repo/.gitignore", line 7, ".muninn/"),
- * so muninn can say why the shared copy won't be committed and how to let it through.
+ * Whether git ignores a file in the repo, and the rule that does it ("/repo/.gitignore", line 7, ".tracehare-crew/"),
+ * so Tracehare Crew can say why the shared copy won't be committed and how to let it through.
  */
 export function ignoredBy(root: string, rel: string): { file: string; line: number; pattern: string } | null {
   try {
@@ -84,8 +84,8 @@ export function ignoredBy(root: string, rel: string): { file: string; line: numb
 /** What to put in .gitignore so git keeps the shared copy, given the rule that ignores it. */
 export function letThrough(pattern: string): string[] {
   const dir = pattern.replace(/^\//, "").replace(/\/$/, "");
-  // A whole folder ignored (".muninn/") hides everything in it, even files a later "!" line names: ignore what's in it instead.
-  if (dir === ".muninn" || dir === ".muninn/*") return [`${pattern.startsWith("/") ? "/" : ""}.muninn/*`, `!${TEAM_FILE}`];
+  // A whole folder ignored (".tracehare-crew/") hides everything in it, even files a later "!" line names: ignore what's in it instead.
+  if (dir === ".tracehare-crew" || dir === ".tracehare-crew/*") return [`${pattern.startsWith("/") ? "/" : ""}.tracehare-crew/*`, `!${TEAM_FILE}`];
   return [`!${TEAM_FILE}`];
 }
 
@@ -112,7 +112,7 @@ export async function share(db: Client, repo: string, targets: Target[] = TARGET
   return { root, files: changed, lessons: ls.length, ignored: ignoredBy(root, TEAM_FILE) };
 }
 
-/** Takes muninn's parts out of every file again, and forgets the repo is shared. The shared copy is left for git to remove. */
+/** Takes Tracehare Crew's parts out of every file again, and forgets the repo is shared. The shared copy is left for git to remove. */
 export async function unshare(db: Client, repo: string): Promise<string[]> {
   const root = await repoRoot(db, repo);
   if (!root) return [];
@@ -128,10 +128,10 @@ export async function unshare(db: Client, repo: string): Promise<string[]> {
   return changed;
 }
 
-/** Lessons in the shared copy that this muninn doesn't have yet (a teammate's), kept as live lessons so they're measured too. */
+/** Lessons in the shared copy that this Tracehare Crew doesn't have yet (a teammate's), kept as live lessons so they're measured too. */
 export async function importTeam(db: Client, repo: string): Promise<number> {
   const root = await repoRoot(db, repo);
-  const f = root ? join(root, TEAM_FILE) : null;
+  const f = root ? join(root, existsSync(join(root, TEAM_FILE)) ? TEAM_FILE : ".muninn/lessons.md") : null;
   if (!f || !existsSync(f)) return 0;
   const norm = (t: string) => t.toLowerCase().replace(/\s+/g, " ").trim();
   const have = new Set((await db.execute({ sql: "SELECT text FROM lessons WHERE repo_id=? AND status IN ('live','proposed','retired','rejected')", args: [repo] })).rows.map((r) => norm(clean(String(r.text)))));

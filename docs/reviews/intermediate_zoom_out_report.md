@@ -1,4 +1,4 @@
-# Stage 8 Intermediate Zoom-Out: `docs/designs/muninn.md`
+# Stage 8 Intermediate Zoom-Out: `docs/designs/crew.md`
 
 > **Elephant note on the count:** the reviewer's verdict line below says 1 Blocker, 10 Majors and 3 Nits. The findings as labelled add up to 1 Blocker (Z1), 11 Majors (Z2-Z12) and 2 Nits (Z13-Z14). The reviewer's text is otherwise unchanged.
 
@@ -18,7 +18,7 @@ The objective is clear, so the context check passes. The later stages found real
   - **Replacement:**
     - A repeated setup lesson can be marked always-on at review.
     - The engineer can optionally type a keyword or command as a literal, case-insensitive match against the prompt.
-    - Triggers need no generation step, regex or separate approval path. `muninn edit` changes them.
+    - Triggers need no generation step, regex or separate approval path. `crew edit` changes them.
   - **Consequence for the author:** always-on delivery is close to an instruction line (L63-65). The first version may therefore not prove "moment of use" (L13, L97), and the design should say so.
   - Stage 5 #1's classification of the 20 instructions then decides whether richer triggers are worth a later design. The author should set that threshold before looking at the results.
 
@@ -86,23 +86,23 @@ The objective is clear, so the context check passes. The later stages found real
 | 9, 10 | Only if MCP stays (see Z6) |
 | 1, 2, 7, 8, 11, 19 | Defer with Cursor |
 | 4 | Drop while the limit is 300 tokens |
-| 12, 13, 14 | Drop or defer, because muninn does not spawn clients |
+| 12, 13, 14 | Drop or defer, because Tracehare Crew does not spawn clients |
 | 18 | Covered by unknown-structure counts until a release |
 
 - Stage 5 #13 is right to cut the `blocking` flag, but test 3 should stay. It is the one cheap test of whether a call can be intercepted before it runs. C17's questions wait for that result.
 - State the minimum supported Codex build once, after testing. 180 of 185 threads are on the desktop build (client-capabilities L15), so that is the first target.
 
-### Z6. `muninn ask` may replace the MCP server for the first version
+### Z6. `crew ask` may replace the MCP server for the first version
 - **Severity:** Major (missed by all stages; Stage 5 only deferred MCP)
 - **Affected Scope:** L188, L224-225, L325-326, L339-341, L732-736
 - **Simplicity Rationale:**
-  - The MCP server is not in the decisions table (L210-219), and `muninn ask` already exists.
-  - An agent running `muninn ask` from the shell gets its current directory directly.
+  - The MCP server is not in the decisions table (L210-219), and `crew ask` already exists.
+  - An agent running `crew ask` from the shell gets its current directory directly.
   - That removes Stage 5 #10, C12, tests 9-10, the model-holding claim, and the `save_lesson` risk.
   - **Costs:**
     - Model load on every call (L326), which spike item 2 can measure.
     - Agents must be told the command exists. One always-on line can do that.
-    - Shell approval prompts and sandbox write limits are unverified. They could affect logging from `muninn ask`.
+    - Shell approval prompts and sandbox write limits are unverified. They could affect logging from `crew ask`.
   - Add MCP back if those costs are measured and prove too high.
   - If MCP stays, keep only C12's fail-closed rule.
 
@@ -133,7 +133,7 @@ The objective is clear, so the context check passes. The later stages found real
 - **Affected Scope:** L373-374, L664, L735
 - **Simplicity Rationale:**
   - The token lesson is already known, yet it can only arrive through 3 sessions of log evidence, `import`, or an agent's `save_lesson`.
-  - `muninn add` is one small command, and a hand-added lesson goes through the same review, delivery and retire paths.
+  - `crew add` is one small command, and a hand-added lesson goes through the same review, delivery and retire paths.
   - It lets Stage 2 run even when the learner has not produced a lesson, and it replaces `import` for the first version.
 
 ### Z10. Delivered text may be learned from or counted as a repeat
@@ -257,6 +257,6 @@ Time-box the OpenMemory and agentmemory read (Stage 5 #14), and do not let it bl
   - How the logs mark pasted text.
   - How Codex records hook text.
   - Whether hooks run in the desktop build.
-  - Whether `muninn ask` works under agent shell and sandbox rules.
+  - Whether `crew ask` works under agent shell and sandbox rules.
   - The `node:sqlite` and transformers install points.
 - The intervals in Z3 are illustrative calculations, using my own sample sizes.

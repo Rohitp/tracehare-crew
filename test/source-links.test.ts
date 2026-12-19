@@ -3,8 +3,8 @@ import { githubUrl, refsIn } from "../src/commands/source-links.js";
 
 describe("source links", () => {
   it("turns a GitHub repo id into its page", () => {
-    expect(githubUrl("github.com/rohitp/secondnature")).toBe("https://github.com/rohitp/secondnature");
-    expect(githubUrl("github.com/rohitp/secondnature.git")).toBe("https://github.com/rohitp/secondnature");
+    expect(githubUrl("github.com/rohitp/tracehare-crew")).toBe("https://github.com/rohitp/tracehare-crew");
+    expect(githubUrl("github.com/rohitp/tracehare-crew.git")).toBe("https://github.com/rohitp/tracehare-crew");
     expect(githubUrl("/Users/me/scratch")).toBeNull();
     expect(githubUrl(null)).toBeNull();
   });

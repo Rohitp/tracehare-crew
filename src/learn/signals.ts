@@ -469,7 +469,7 @@ export const STEP_MIN = 6;
 const WRITES = /^(edit|multiedit|write|notebookedit|str_replace|create)/;
 
 /**
- * Token waste that SoL-Pi and Anthropic's code-execution work point at, read from muninn's own session logs:
+ * Token waste that SoL-Pi and Anthropic's code-execution work point at, read from Tracehare Crew's own session logs:
  * commands that print far more than anyone reads (narrow them, or keep the tail), files read again and again
  * without changing (remember them, or search them), and the same step done on one thing after another
  * (a short script does them all in one turn, and each turn re-reads the whole conversation).

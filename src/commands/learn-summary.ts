@@ -14,8 +14,8 @@ export const repoLabel = (repo: string) => repo.replace(/^[^/]+\.[^/]+\//, "");
 const byTool = (sessions: Session[]) => list(ORDER.map((t) => [t, sessions.filter((s) => s.tool === t).length] as const).filter(([, n]) => n).map(([t, n]) => `${n} ${TOOL[t]}`));
 
 /**
- * What muninn learn says before it starts: sessions in this repo first, then a line about the rest of the machine.
- * A log file is one conversation file from an agent; a session is one muninn can learn from: you typed in it and it ran in a git repo.
+ * What crew learn says before it starts: sessions in this repo first, then a line about the rest of the machine.
+ * A log file is one conversation file from an agent; a session is one Tracehare Crew can learn from: you typed in it and it ran in a git repo.
  */
 export function scanSummary(scan: Scan, here: string | null, ignored: Set<string>): string[] {
   const lines: string[] = [];
@@ -24,12 +24,12 @@ export function scanSummary(scan: Scan, here: string | null, ignored: Set<string
   const noRepo = scan.missingFolder ? ` ${plural(scan.missingFolder, "session")} you typed in ran outside a git repo, such as a question asked with no project open, so there's no repo to learn them for.` : "";
   if (here) {
     const mine = ignored.has(here) ? [] : scan.byRepo.get(here) ?? [];
-    if (ignored.has(here)) lines.push(`This repo, ${repoLabel(here)}: you told muninn to ignore it, so nothing here is read. Undo with "muninn ignore-repo --undo".`);
+    if (ignored.has(here)) lines.push(`This repo, ${repoLabel(here)}: you told Tracehare Crew to ignore it, so nothing here is read. Undo with "crew ignore-repo --undo".`);
     else if (mine.length) lines.push(`This repo, ${repoLabel(here)}: reading ${plural(mine.length, "session")} (${byTool(mine)}).`);
-    else lines.push(`This repo, ${repoLabel(here)}: no sessions yet. muninn looked through ${looked || "no"} conversation logs on this machine and none of them ran here.`);
+    else lines.push(`This repo, ${repoLabel(here)}: no sessions yet. Tracehare Crew looked through ${looked || "no"} conversation logs on this machine and none of them ran here.`);
     const others = repos.filter((r) => r !== here);
     const n = others.reduce((a, r) => a + scan.byRepo.get(r)!.length, 0);
-    if (n || noRepo) lines.push(`Elsewhere on this machine:${n ? ` ${plural(n, "session")} in ${plural(others.length, "other repo")}, learned from on their own as you work there or with "muninn learn --all-repos".` : ""}${noRepo}`);
+    if (n || noRepo) lines.push(`Elsewhere on this machine:${n ? ` ${plural(n, "session")} in ${plural(others.length, "other repo")}, learned from on their own as you work there or with "crew learn --all-repos".` : ""}${noRepo}`);
     return lines;
   }
   const n = repos.reduce((a, r) => a + scan.byRepo.get(r)!.length, 0);
@@ -54,7 +54,7 @@ const matched = (n: number) => (n === 1 ? "1 matched a lesson you already have" 
 /** One repo's block: what's new first, then how it was found, then anything to look at. */
 export function repoBlock(r: RepoReport): string[] {
   const added = r.newLessons + (r.review?.added ?? 0);
-  const lines = [`${repoLabel(r.repo)} (${plural(r.sessions, "session")}): ${added ? `${plural(added, "new suggestion")}, waiting in muninn ui.` : "nothing new."}`];
+  const lines = [`${repoLabel(r.repo)} (${plural(r.sessions, "session")}): ${added ? `${plural(added, "new suggestion")}, waiting in crew ui.` : "nothing new."}`];
   if (r.moments) lines.push(`  Spotted ${plural(r.moments, "moment")}: ${list([matched(r.known), `${r.newLessons} new`, r.noise ? `${r.noise} judged noise by the LLM` : ""].filter(Boolean))}.`);
   if (r.review?.calls) lines.push(`  Read ${plural(r.review.calls, "part")} of ${plural(r.review.sessions, "long session")}: ${plural(r.review.added, "new suggestion")}${r.review.known ? `, ${matched(r.review.known)}` : ""}.`);
   if (r.sessions < r.minSessions) lines.push(`  Only ${plural(r.sessions, "session")} so far. Something you say again counts once it's in ${r.minSessions} sessions.`);

@@ -171,8 +171,8 @@ describe("ui", () => {
     expect((await fetch(`${base}/`)).status).toBe(403);
     expect((await fetch(link)).status).toBe(200);
     expect((await fetch(`${base}/api/repos`)).status).toBe(403);
-    expect((await fetch(`${base}/api/repos`, { headers: { "x-muninn-token": token } })).status).toBe(200);
-    expect((await fetch(`${base}/api/decide`, { method: "POST", headers: { "x-muninn-token": token }, body: JSON.stringify({ id: "nope", action: "keep" }) })).status).toBe(400);
+    expect((await fetch(`${base}/api/repos`, { headers: { "x-crew-token": token } })).status).toBe(200);
+    expect((await fetch(`${base}/api/decide`, { method: "POST", headers: { "x-crew-token": token }, body: JSON.stringify({ id: "nope", action: "keep" }) })).status).toBe(400);
   });
 });
 describe("handoff length", () => {
@@ -226,7 +226,7 @@ describe("plain lines and questions", () => {
   });
 });
 
-describe("muninn's own AI calls", () => {
+describe("Tracehare Crew's own AI calls", () => {
   beforeEach(useHome);
   it("runs claude lean: no MCP servers, a short system prompt, JSON out, and Haiku for background jobs", async () => {
     const { command } = await import("../src/learn/writer.js");
@@ -389,7 +389,7 @@ describe("the on/off switch", () => {
   });
 });
 
-describe("is muninn working?", () => {
+describe("is Tracehare Crew working?", () => {
   beforeEach(useHome);
   it("answers in one line: not set up, paused, waiting, working, or a problem since the last good call", async () => {
     const { health } = await import("../src/commands/status.js");

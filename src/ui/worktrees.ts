@@ -110,6 +110,6 @@ export async function mergeOrder(db: Client, repo: string, id: string) {
     kind:"decision", who:"the engineer", roles:["coordinator"],
     text:orderText(c),
     why:`Both changed ${c.file.slice(0,900)}. Merging both may clash.`,
-  },"muninn",null);
+  },"crew",null);
   return { sent: true, branch: c.branch };
 }

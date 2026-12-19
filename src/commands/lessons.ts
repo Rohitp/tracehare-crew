@@ -27,7 +27,7 @@ const need = async (id: string | undefined) => {
 export async function add(args: string[]) {
   const { f, rest } = flags(args);
   const text = rest.join(" ").trim();
-  if (!text) { console.error('Usage: muninn add "lesson text" [--always-on] [--trigger word] [--global]'); process.exitCode = 1; return; }
+  if (!text) { console.error('Usage: crew add "lesson text" [--always-on] [--trigger word] [--global]'); process.exitCode = 1; return; }
   const db = await openDb();
   const repo = f.global ? null : repoIdentity(process.cwd());
   if (repo) await ensureRepo(db, repo, process.cwd());
@@ -86,9 +86,9 @@ export async function exportLessons(args: string[]) {
   console.log(`Wrote ${rows.length} lesson(s) to ${out}.`);
 }
 export async function purge(args: string[]) {
-  if (!args.includes("--yes")) { console.error(`This removes muninn's hooks and deletes ${home()}, including all lessons, the model and backups. Run again with --yes.`); process.exitCode = 1; return; }
+  if (!args.includes("--yes")) { console.error(`This removes Tracehare Crew's hooks and deletes ${home()}, including all lessons, the model and backups. Run again with --yes.`); process.exitCode = 1; return; }
   removeLearnHook();
   try { const { disableCursor } = await import("../deliver/cursor.js"); await disableCursor(await openDb(), null); } catch { /* the store may already be gone */ }
   if (existsSync(home())) rmSync(home(), { recursive: true, force: true });
-  console.log("Removed muninn's hooks and data.");
+  console.log("Removed Tracehare Crew's hooks and data.");
 }

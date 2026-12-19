@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { errorLine, normCommand } from "../learn/signals.js";
-import { isPaused, settings } from "../config.js";
+import { crewEnv, isPaused, settings } from "../config.js";
 import { repoIdentity } from "../repo/identity.js";
 import { currentBranch, handoffText, latestHandoff } from "../handoff/handoff.js";
 import { decisions } from "../store/records.js";
@@ -45,13 +45,13 @@ export function codexFailed(resp: unknown): boolean {
 const responseText = (r: unknown) => (typeof r === "string" ? r : JSON.stringify(r ?? "")).slice(-2000);
 
 /**
- * Whether Claude Code has muninn's MCP server: in its user MCP settings (~/.claude.json), or through the muninn-panel
+ * Whether Claude Code has Tracehare Crew's MCP server: in its user MCP settings (~/.claude.json), or through the crew-panel
  * plugin, which carries the server and isn't lost when a running session rewrites ~/.claude.json. File reads only,
  * fast enough for a hook.
  */
-export function hasMcp(file = process.env.MUNINN_CLAUDE_JSON ?? join(homedir(), ".claude.json"), settingsFile = process.env.MUNINN_CLAUDE_SETTINGS ?? join(homedir(), ".claude", "settings.json")): boolean {
-  try { if (JSON.parse(readFileSync(file, "utf8")).mcpServers?.muninn) return true; } catch { /* no file */ }
-  try { return Object.entries(JSON.parse(readFileSync(settingsFile, "utf8")).enabledPlugins ?? {}).some(([k, on]) => on === true && k.startsWith("muninn-panel@")); } catch { return false; }
+export function hasMcp(file = crewEnv("CLAUDE_JSON") ?? join(homedir(), ".claude.json"), settingsFile = crewEnv("CLAUDE_SETTINGS") ?? join(homedir(), ".claude", "settings.json")): boolean {
+  try { const servers = JSON.parse(readFileSync(file, "utf8")).mcpServers; if (servers?.["tracehare-crew"] || servers?.muninn) return true; } catch { /* no file */ }
+  try { return Object.entries(JSON.parse(readFileSync(settingsFile, "utf8")).enabledPlugins ?? {}).some(([k, on]) => on === true && (k.startsWith("crew-panel@") || k === "muninn-panel@muninn")); } catch { return false; }
 }
 
 /** A hook and an explicit check can race. Only the update that took the answer returns it. */
@@ -79,7 +79,7 @@ export async function deliver(db: Client, client: string, input: HookInput): Pro
   if (isPaused()) { await log("paused"); return null; }
   const repo = input.cwd ? repoIdentity(input.cwd) : null;
   logRepo = repo;
-  // A repo you told muninn to leave alone: nothing is registered or told there.
+  // A repo you told Tracehare Crew to leave alone: nothing is registered or told there.
   if (repo && (await ignoredRepos(db)).has(repo)) { await log("paused"); return null; }
   // A repo that just got a remote changes identity; carry its lessons over before looking them up.
   if (event === "SessionStart" && input.cwd) {
@@ -102,12 +102,12 @@ export async function deliver(db: Client, client: string, input: HookInput): Pro
   for (const a of asked) await log("sent", { id: a.id, pattern: ASKED }, tokens(a.text));
   // Antigravity can only display context on its next invocation.
   const answers = client === "antigravity" && event === "PostToolUseFailure" ? "" : await hookAnswers(db, input, repo);
-  const askedText = [answers, asked.length ? ["The engineer asked muninn to tell you this now, from a lesson they kept:", ...asked.map((a) => `- ${a.text}`)].join("\n") : null].filter(Boolean).join("\n") || null;
+  const askedText = [answers, asked.length ? ["The engineer asked Tracehare Crew to tell you this now, from a lesson they kept:", ...asked.map((a) => `- ${a.text}`)].join("\n") : null].filter(Boolean).join("\n") || null;
   if (dial === "quiet" || (dial === "start" && midTask)) { if (askedText) return askedText; await log("paused"); return null; }
   const reminder = typed && session && await nudgeDueForPrompt(db, repo, session, typed)
-    ? "If what the engineer just said should hold for later agents, record it with muninn: add_lesson with their exact words for a lasting rule, record_decision for a decision or correction on this branch." : "";
-  // Subagents and workflow agents never see muninn's connect instructions: tell them when to record as they start.
-  const recordLines = event === "SubagentStart" && (client === "codex" || hasMcp()) ? ["When to record with muninn:", ...RECORD_LINES.map((l) => `- ${l}`)].join("\n") : "";
+    ? "If what the engineer just said should hold for later agents, record it with Tracehare Crew: add_lesson with their exact words for a lasting rule, record_decision for a decision or correction on this branch." : "";
+  // Subagents and workflow agents never see Tracehare Crew's connect instructions: tell them when to record as they start.
+  const recordLines = event === "SubagentStart" && (client === "codex" || hasMcp()) ? ["When to record with Tracehare Crew:", ...RECORD_LINES.map((l) => `- ${l}`)].join("\n") : "";
   // Switched-off lessons stay kept but are never told.
   // In a team of agents, a role's lessons go only to that role: a subagent by its type, a session by its worktree's name.
   const { worktreeOf } = await import("../workflow/runs.js");
@@ -179,19 +179,19 @@ export async function deliver(db: Client, client: string, input: HookInput): Pro
   // compressed, when the agent has just lost detail and is most likely to guess instead of looking it up.
   const compacted = event === "SessionStart" && input.source === "compact" && !!repo;
   const stored = freshStart || compacted ? Number((await db.execute({ sql: "SELECT count(DISTINCT session) n FROM chunks WHERE repo_id=?", args: [repo] })).rows[0]?.n ?? 0) : 0;
-  // With muninn's MCP server set up for this client, name its tools first: a tool call is more direct than a shell
+  // With Tracehare Crew's MCP server set up for this client, name its tools first: a tool call is more direct than a shell
   // command, and each one is logged by name. The commands stay as the fallback.
   const mcp = (freshStart || compacted) && client === "claude-code" && hasMcp();
-  const via = (tool: string, cmd: string) => (mcp ? `the muninn tool ${tool} (or run ${cmd})` : cmd);
+  const via = (tool: string, cmd: string) => (mcp ? `the Tracehare Crew tool ${tool} (or run ${cmd})` : cmd);
   const askLine = compacted ? (stored ? [
     "This conversation was just compressed, so what happened earlier in it is now a summary. Before relying on a detail from earlier (a decision, a name, why something was done), check it instead of guessing:",
-    `- ${via("search_history", `muninn recall "what you're looking for"`)}: this repo's stored sessions (${stored}), including earlier parts of this one up to muninn's last scan`,
-    `- ${via("get_related", `muninn related "a decision or piece of work"`)}: what it led to, what replaced it, the commits and files behind it`,
-    `- ${via("list_lessons", `muninn ask "your question"`)}: kept lessons and notes`,
-    ...(mcp ? ["- the muninn tools where_left_off and get_plan: where this branch stands"] : []),
+    `- ${via("search_history", `crew recall "what you're looking for"`)}: this repo's stored sessions (${stored}), including earlier parts of this one up to Tracehare Crew's last scan`,
+    `- ${via("get_related", `crew related "a decision or piece of work"`)}: what it led to, what replaced it, the commits and files behind it`,
+    `- ${via("list_lessons", `crew ask "your question"`)}: kept lessons and notes`,
+    ...(mcp ? ["- the Tracehare Crew tools where_left_off and get_plan: where this branch stands"] : []),
   ].join("\n") : null) : [
-    searchable ? `muninn also keeps ${searchable} note(s) and lesson(s) about this work that aren't sent automatically. Before guessing how something here works or runs, look it up with ${via("search_history", `muninn ask "your question"`)}` : "",
-    stored ? `muninn keeps ${stored} earlier session(s) in this repo. Look things up instead of guessing when:\n- the engineer refers to past work ("like last time", "the bug we fixed", "what did we decide"): ${via("search_history", `muninn recall "what you're looking for"`)}\n- you're about to change something that was decided or fixed before: ${via("get_related", `muninn related "that decision or fix"`)} shows why it is the way it is and what depends on it${mcp ? "\n- the work involves agent teams, subagents or workflows: the muninn tool get_runs shows how earlier runs went, by role\n- you start, finish or get stuck on a step of the plan, or start other sessions or subagents: the muninn tool plan_note, one plain sentence each (for other agents, when each starts, finishes, is blocked or needs the engineer), so the plan stays current and the engineer can read what's going on without asking you" : ""}` : "",
+    searchable ? `Tracehare Crew also keeps ${searchable} note(s) and lesson(s) about this work that aren't sent automatically. Before guessing how something here works or runs, look it up with ${via("search_history", `crew ask "your question"`)}` : "",
+    stored ? `Tracehare Crew keeps ${stored} earlier session(s) in this repo. Look things up instead of guessing when:\n- the engineer refers to past work ("like last time", "the bug we fixed", "what did we decide"): ${via("search_history", `crew recall "what you're looking for"`)}\n- you're about to change something that was decided or fixed before: ${via("get_related", `crew related "that decision or fix"`)} shows why it is the way it is and what depends on it${mcp ? "\n- the work involves agent teams, subagents or workflows: the Tracehare Crew tool get_runs shows how earlier runs went, by role\n- you start, finish or get stuck on a step of the plan, or start other sessions or subagents: the Tracehare Crew tool plan_note, one plain sentence each (for other agents, when each starts, finishes, is blocked or needs the engineer), so the plan stays current and the engineer can read what's going on without asking you" : ""}` : "",
   ].filter(Boolean).join("\n") || null;
   if (!reminder && !recordLines && !recent && !out.length && !waiting && !handoff && !plan && !loopHint && !askLine && !askedText) { await log("no_match"); return null; }
   const lines: string[] = [];
@@ -207,11 +207,11 @@ export async function deliver(db: Client, client: string, input: HookInput): Pro
   if (recordLines) { lines.push(recordLines, ""); await log("sent", undefined, tokens(recordLines), "note"); }
   if (plan) lines.push(plan, "");
   const kept = out.filter(r => !r.unchecked), unchecked = out.filter(r => r.unchecked);
-  if (kept.length) lines.push("Lessons the engineer kept in muninn, from earlier sessions:", ...kept.map(r => `- ${r.text}`));
+  if (kept.length) lines.push("Lessons the engineer kept in Tracehare Crew, from earlier sessions:", ...kept.map(r => `- ${r.text}`));
   if (unchecked.length) lines.push("Lessons added by an agent, not checked yet:", ...unchecked.map(r => `- ${r.text}`));
   if (askLine) lines.push(askLine);
   if (waiting) await db.execute({ sql: "INSERT OR REPLACE INTO meta (key,value) VALUES (?,?)", args: [nudgeKey, ts] });
-  if (waiting) lines.push(`muninn has ${waiting} new lesson(s) waiting. If it fits the conversation, mention that the engineer can review them with "muninn review".`);
+  if (waiting) lines.push(`Tracehare Crew has ${waiting} new lesson(s) waiting. If it fits the conversation, mention that the engineer can review them with "crew review".`);
   return lines.join("\n");
 }
 
@@ -279,7 +279,7 @@ export async function trackLoop(db: Client, session: string, repo: string | null
   await db.execute({ sql: "INSERT OR REPLACE INTO live_loops (session,repo_id,key,err,n,tokens,hinted,first_ts,last_ts,cmd) VALUES (?,?,?,?,?,?,?,coalesce((SELECT first_ts FROM live_loops WHERE session=? AND key=? AND ?),?),?,?)", args: [session, repo, key, err, n, spent, hint ? n : hinted, session, key, same ? 1 : 0, ts, ts, cmd.slice(0, 500)] });
   if (!hint) return null;
   const name = file ? cmd.slice(0, 60) : shortCommand(cmd);
-  return `muninn: \`${name}\` has failed ${n} times in a row with the same error${err ? ` ("${err}")` : ""}. Running it again as is will fail the same way. Read the error, check what the command needs, or try another approach.`;
+  return `Tracehare Crew: \`${name}\` has failed ${n} times in a row with the same error${err ? ` ("${err}")` : ""}. Running it again as is will fail the same way. Read the error, check what the command needs, or try another approach.`;
 }
 
 /**

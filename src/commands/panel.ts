@@ -65,8 +65,8 @@ export async function panelData(db: Client, session: string | null, cwd: string)
     const hay = `${r.cmd}\n${r.err}`;
     const k = keyed.find((x) => !toldHere.has(String(x.id)) && matches(String(x.pattern), hay));
     const why = started && String(k?.kept) > started ? "this session started before you kept it"
-      : dialNow !== "anytime" ? `secondnature is set to speak up ${dialNow === "quiet" ? "only when asked" : "only at session start"} here`
-      : `its word "${k?.pattern}" wasn't in a message or failed command that reached secondnature`;
+      : dialNow !== "anytime" ? `Tracehare Crew is set to speak up ${dialNow === "quiet" ? "only when asked" : "only at session start"} here`
+      : `its word "${k?.pattern}" wasn't in a message or failed command that reached Tracehare Crew`;
     const lesson = k ? { id: String(k.id), text: String(k.plain ?? k.text), why } : null;
     return { name: shortCommand(String(r.cmd)), n: Number(r.n), err: String(r.err), tokens: Number(r.tokens), at: String(r.last_ts), told: Number(r.hinted) > 0, lesson };
   });
@@ -89,46 +89,46 @@ export async function panel(args: string[]) {
   const { getPlan } = await import("../plan/plan.js");
   const p = data.repo && data.branch ? await getPlan(db, data.repo, data.branch) : null;
   const plan = p && (p.goal || p.status || p.open.length) ? { goal: p.goal?.text ?? null, status: p.status?.text ?? null, next: p.open.slice(0, 3).map((o) => o.text) } : null;
-  // For the first-run note: how many sessions muninn has seen here, and whether a scan is running.
+  // For the first-run note: how many sessions Tracehare Crew has seen here, and whether a scan is running.
   const sessionsHere = data.repo ? Number((await db.execute({ sql: "SELECT count(*) n FROM (SELECT session FROM handoffs WHERE repo_id=? UNION SELECT session FROM checkpoints WHERE repo_id=?)", args: [data.repo, data.repo] })).rows[0]?.n ?? 0) : 0;
   const { scanRunning } = await import("./auto.js");
   const kept = data.repo ? Number((await db.execute({ sql: "SELECT count(*) n FROM lessons WHERE status='live' AND (repo_id=? OR scope='global')", args: [data.repo] })).rows[0]?.n ?? 0) : 0;
   console.log(JSON.stringify({ ...data, ...home, branch: data.branch, handoff: data.handoff, loops: data.loops, plan, kept, scanning: scanRunning(), sessionsHere }));
 }
 
-/** `muninn dial` shows how much muninn speaks unprompted in this repo; `muninn dial quiet|start|anytime` sets it. */
+/** `crew dial` shows how much Tracehare Crew speaks unprompted in this repo; `crew dial quiet|start|anytime` sets it. */
 export async function dial(args: string[]) {
   const { getDial, setDial, DIALS } = await import("../store/dial.js");
   const db = await openDb();
   const repo = repoIdentity(process.cwd());
   const label = { quiet: "only when asked", start: "at session start", anytime: "whenever relevant" };
-  const words = { quiet: "It never speaks up on its own. Agents can still look things up with muninn ask.", start: "It tells agents your every-session lessons and where you left off when a session starts, then stays silent.", anytime: "It speaks up at the start of a session, and mid-task when a word you chose comes up or a command fails the way it has before." };
+  const words = { quiet: "It never speaks up on its own. Agents can still look things up with crew ask.", start: "It tells agents your every-session lessons and where you left off when a session starts, then stays silent.", anytime: "It speaks up at the start of a session, and mid-task when a word you chose comes up or a command fails the way it has before." };
   // Friendlier names work too.
   const alias: Record<string, string> = { asked: "quiet", "only-when-asked": "quiet", "session-start": "start", relevant: "anytime", "whenever-relevant": "anytime" };
   if (args[0] && alias[args[0]]) args[0] = alias[args[0]]!;
   const want = args[0];
   if (want) {
-    if (!DIALS.includes(want as never)) { console.error(`Usage: muninn dial ${DIALS.join("|")}`); process.exitCode = 1; return; }
+    if (!DIALS.includes(want as never)) { console.error(`Usage: crew dial ${DIALS.join("|")}`); process.exitCode = 1; return; }
     await setDial(db, repo, want as never);
   }
   const d = await getDial(db, repo);
-  console.log(`In ${shortRepo(repo)}, muninn speaks up ${label[d]}. ${words[d]}\nChange it with: muninn dial quiet (only when asked) | start (at session start) | anytime (whenever relevant)`);
+  console.log(`In ${shortRepo(repo)}, Tracehare Crew speaks up ${label[d]}. ${words[d]}\nChange it with: crew dial quiet (only when asked) | start (at session start) | anytime (whenever relevant)`);
 }
 
-/** Records "helped" or "wrong" for something muninn told an agent. */
+/** Records "helped" or "wrong" for something Tracehare Crew told an agent. */
 export async function feedback(args: string[]) {
   const { recordFeedback } = await import("../store/dial.js");
   const [id, verdict] = args;
-  if (!id || (verdict !== "helped" && verdict !== "wrong")) { console.error("Usage: muninn feedback <lesson-id> helped|wrong [--session id]"); process.exitCode = 1; return; }
+  if (!id || (verdict !== "helped" && verdict !== "wrong")) { console.error("Usage: crew feedback <lesson-id> helped|wrong [--session id]"); process.exitCode = 1; return; }
   const db = await openDb();
   const l = await getLesson(db, id);
   if (!l) { console.error("No lesson with that id."); process.exitCode = 1; return; }
   const i = args.indexOf("--session");
   await recordFeedback(db, { lessonId: l.id, verdict, session: i >= 0 ? args[i + 1] ?? null : null });
-  console.log(verdict === "helped" ? "Noted: it helped." : `Noted: wrong here. Retire it with "muninn retire ${l.id.slice(0, 8)}" if it's wrong everywhere.`);
+  console.log(verdict === "helped" ? "Noted: it helped." : `Noted: wrong here. Retire it with "crew retire ${l.id.slice(0, 8)}" if it's wrong everywhere.`);
 }
 
-/** One-click keep from the panel: muninn's defaults for delivery and scope. */
+/** One-click keep from the panel: Tracehare Crew's defaults for delivery and scope. */
 export async function keepWithDefaults(args: string[]) {
   const db = await openDb();
   const l = args[0] ? await getLesson(db, args[0]) : null;
@@ -143,14 +143,14 @@ export async function reject(args: string[]) {
   const l = args[0] ? await getLesson(db, args[0]) : null;
   if (!l || l.status !== "proposed") { console.error("No lesson to review with that id."); process.exitCode = 1; return; }
   await decide(db, l.id, { status: "rejected" });
-  console.log(`Not kept: ${l.id.slice(0, 8)}. muninn won't suggest it again.`);
+  console.log(`Not kept: ${l.id.slice(0, 8)}. Tracehare Crew won't suggest it again.`);
 }
 
 
-/** `muninn tell <lesson-id> --session <id>`: tell a kept lesson to that session's agent on its next turn. */
+/** `crew tell <lesson-id> --session <id>`: tell a kept lesson to that session's agent on its next turn. */
 export async function tell(args: string[]) {
   const i = args.indexOf("--session"); const session = i >= 0 ? args[i + 1] : null; const id = args.find((a, n) => n !== i && n !== i + 1 && !a.startsWith("--"));
-  if (!id || !session) { console.error("Usage: muninn tell <lesson-id> --session <session-id>"); process.exitCode = 1; return; }
+  if (!id || !session) { console.error("Usage: crew tell <lesson-id> --session <session-id>"); process.exitCode = 1; return; }
   const db = await openDb();
   const l = await getLesson(db, id);
   if (!l || l.status !== "live") { console.error("No kept lesson with that id."); process.exitCode = 1; return; }

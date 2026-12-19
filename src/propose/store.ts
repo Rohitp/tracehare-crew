@@ -5,7 +5,7 @@ import { dirname } from "node:path";
 import { keepOutOfGit, repoRoot } from "../deliver/local-file.js";
 
 /**
- * A change muninn proposes to a file agents read, which you apply or dismiss on the page:
+ * A change Tracehare Crew proposes to a file agents read, which you apply or dismiss on the page:
  *   guard        an "ask first" permission rule, from commands you keep stopping
  *   skill        a new skill, from steps that repeat across sessions
  *   instruction  an edit to CLAUDE.md, AGENTS.md or a skill, from what your sessions show
@@ -75,7 +75,7 @@ async function prepare(db: Client, id: string) {
   const p = await getProposal(db, id);
   if (!p || p.status !== "proposed") throw new Error("That change isn't waiting any more.");
   const applier = appliers[p.kind];
-  if (!applier) throw new Error(`muninn doesn't know how to apply a ${p.kind} change.`);
+  if (!applier) throw new Error(`Tracehare Crew doesn't know how to apply a ${p.kind} change.`);
   const root = p.repo_id ? await repoRoot(db, p.repo_id) : null;
   const changes = applier(p, root);
   if (typeof changes === "string") throw new Error(changes);
@@ -106,7 +106,7 @@ export async function undo(db: Client, id: string): Promise<void> {
   const record = JSON.parse(String(r.applied)) as { file: string; before: string | null; after: string | null }[];
   for (const c of record) {
     const now = existsSync(c.file) ? readFileSync(c.file, "utf8") : null;
-    if (now !== c.after) throw new Error(`${c.file} was changed after muninn applied this, so it was left alone. Undo it by hand.`);
+    if (now !== c.after) throw new Error(`${c.file} was changed after Tracehare Crew applied this, so it was left alone. Undo it by hand.`);
   }
   for (const c of record) {
     if (c.before === null) { if (existsSync(c.file)) rmSync(c.file); }

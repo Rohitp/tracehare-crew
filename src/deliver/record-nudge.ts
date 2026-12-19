@@ -4,7 +4,7 @@ import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
 
 /**
  * Agents rarely record what they decide unless told the exact moment to. These lines name the moments, the same way
- * plan_note's do. They go in muninn's connect instructions and in what a subagent is told when it starts, since
+ * plan_note's do. They go in Tracehare Crew's connect instructions and in what a subagent is told when it starts, since
  * subagents and workflow agents never see the connect instructions.
  */
 export const RECORD_LINES = [
@@ -13,7 +13,7 @@ export const RECORD_LINES = [
 ];
 
 /** What an agent is told once, when it finishes work and nothing was recorded. */
-export const END_NUDGE = "muninn: Did this session decide anything later agents need? If so, record_decision (one sentence: what and why). If not, carry on.";
+export const END_NUDGE = "Tracehare Crew: Did this session decide anything later agents need? If so, record_decision (one sentence: what and why). If not, carry on.";
 
 /** Tool calls that count as recording something for later agents ("record" is the old name of record_decision). */
 export const RECORDING_TOOLS = ["record_decision", "record", "add_lesson", "suggest_lesson"];

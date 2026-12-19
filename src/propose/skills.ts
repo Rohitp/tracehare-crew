@@ -77,7 +77,7 @@ DATA:
 ${JSON.stringify(items, null, 1)}`;
 }
 export function skillMarkdown(name: string, description: string, steps: string, sessions: number): string {
-  return `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n\n# ${name.replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase())}\n\n${steps.trim()}\n\n_Drafted by secondnature from ${sessions} sessions where these steps ran in this order. Edit freely._\n`;
+  return `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n\n# ${name.replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase())}\n\n${steps.trim()}\n\n_Drafted by Tracehare Crew from ${sessions} sessions where these steps ran in this order. Edit freely._\n`;
 }
 
 /**

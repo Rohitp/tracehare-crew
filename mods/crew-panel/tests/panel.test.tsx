@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-// Made-up panel data in the shape `muninn panel` prints.
+// Made-up panel data in the shape `crew panel` prints.
 const DATA = {
   repo: 'github.com/example/shop', repoShort: 'shop', branch: 'main', dial: 'anytime',
   sent: [], handoff: null, loops: [], kept: 1, scanning: false, sessionsHere: 4,
@@ -13,20 +13,20 @@ const DATA = {
 }
 
 const PANE = {
-  plugin: 'muninn-panel',
+  plugin: 'crew-panel',
   component: 'Pane',
-  requestId: 'muninn',
-  props: { title: 'muninn', isFocused: false, bodyColumns: 48, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
+  requestId: 'crew',
+  props: { title: 'crew', isFocused: false, bodyColumns: 48, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
 } as const
 
 async function start($: any, on: any, data: unknown, exitCode = 0) {
-  on('command.register', () => ({ value: { command: 'muninn' } }))
+  on('command.register', () => ({ value: { command: 'crew' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.id', () => ({ value: 's1' }))
   on('session.cwd', () => ({ value: '/x' }))
   on('clock.every', () => ({ value: undefined }))
   on('ui.status', () => ({ value: undefined }))
-  on('process.run', () => ({ value: { exitCode, stdout: exitCode ? '' : JSON.stringify(data), stderr: exitCode ? 'spawn muninn ENOENT' : '' } }))
+  on('process.run', () => ({ value: { exitCode, stdout: exitCode ? '' : JSON.stringify(data), stderr: exitCode ? 'spawn Tracehare Crew ENOENT' : '' } }))
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/x', surface: 'desktop', isInteractive: true })
 }
@@ -70,10 +70,10 @@ test('first run: nothing learned yet, with one button to check', async ($, on) =
   await ui.unmount()
 })
 
-test("when muninn can't run, says the hooks still work and how to fix it", async ($, on) => {
+test("when Tracehare Crew can't run, says the hooks still work and how to fix it", async ($, on) => {
   await start($, on, null, 1)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect((await ui.find({ type: 'Text', text: /can't run muninn/ }))).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /can't run Tracehare Crew/ }))).toBeTruthy()
   expect((await ui.find({ type: 'Text', text: /npm link/ }))).toBeTruthy()
   await ui.unmount()
 })

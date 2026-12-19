@@ -11,7 +11,7 @@ import { HEAVY_CONTEXT, spendOf } from "./spend.js";
 export const HABIT_SIGNALS = new Set(["heavy_context", "wait_loop", "big_session_ask"]);
 /** Days before keeping a lesson that count as "before". */
 export const BEFORE_DAYS = 14;
-/** Steps since keeping it before muninn says whether it worked. */
+/** Steps since keeping it before Tracehare Crew says whether it worked. */
 export const ENOUGH_STEPS = 200;
 
 export type HabitNumbers = {

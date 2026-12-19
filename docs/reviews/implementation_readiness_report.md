@@ -1,4 +1,4 @@
-# Stage 9 Implementation Readiness Report: `docs/designs/muninn.md`, lines 534-782
+# Stage 9 Implementation Readiness Report: `docs/designs/crew.md`, lines 534-782
 
 **Round 1 result: not ready.** There are 7 Blockers, 28 Majors and 9 Nits after merging duplicates. The reviewers raised 84 findings in total. This round is not clean.
 
@@ -133,7 +133,7 @@
   - It omits vector failure, hook latency, model size, first-run time and shortlist quality. A failed 500 ms check has no action.
   - Plain SQLite has no named driver or vector design, and may not fix a concurrency failure.
   - "No more than keyword search" lets embeddings pass with one extra hit in about 20. No margin, labelling rule or shortlist size is set.
-  - Item 5 omits the log write and measures only muninn's own process. Client-perceived latency is untested (test 17).
+  - Item 5 omits the log write and measures only Tracehare Crew's own process. Client-perceived latency is untested (test 17).
 - **Suggested:** give each spike result a number and an action. Require a margin, with labels set before the run.
 
 ### R13. The keep-rate gate is gameable and weak
@@ -149,7 +149,7 @@
 ### R14. The outside-engineer test is an anecdote and can't run in sequence [Z3]
 - **Scope:** lines 550-555, 586-587, 681, 751-755
 - **Sources:** `impl-1-9`, `impl-1-18`, `code-1-11`, `style-1-9`
-- **Finding:** The bar is 1 of 2 people keeping one lesson and running muninn again at any later time. That is weaker than the brief's "a few" engineers (`concepts_brief.md:235`) and line 116. "Runs it again" has no window or collection method, since nothing leaves the machine. No item publishes or packages muninn, the npm name is open (line 163), and the README arrives at item 34.
+- **Finding:** The bar is 1 of 2 people keeping one lesson and running Tracehare Crew again at any later time. That is weaker than the brief's "a few" engineers (`concepts_brief.md:235`) and line 116. "Runs it again" has no window or collection method, since nothing leaves the machine. No item publishes or packages Tracehare Crew, the npm name is open (line 163), and the README arrives at item 34.
 - **Suggested:** add a distribution item before the gate, require several engineers and a return window. Stage 8's alternative treats this as qualitative feedback only.
 
 ### R15. The 70% target can pass without showing an effect [Z3]
@@ -180,10 +180,10 @@
 - **Sources:** `code-1-17`, `style-1-18`
 - **Finding:** The checks record CLI 0.133.0, desktop 0.155.0-alpha.2.6 and 0.163.0 on npm, with 180 of 185 threads matching desktop. `additionalContextLimit` and `PreModelRequest` aren't in 0.133.0, and rollout shapes differ by version. No minimum version or surface is set, and the E2E step doesn't name one or the turn on which to check a compact hook.
 
-### R19. Cursor is called unsupported, but the install can make it run muninn
+### R19. Cursor is called unsupported, but the install can make it run Tracehare Crew
 - **Scope:** lines 158, 708-712, 754
 - **Sources:** `impl-1-13`, `code-1-18`, `style-1-18`
-- **Finding:** Cursor imports hooks from `~/.claude/settings.json` by default and maps the events muninn uses. `muninn hook` could inject text or log against the wrong tool and limits. No detection or refusal exists, and test 16 leaves output compatibility unknown. Line 754 settles what line 158 still lists as open.
+- **Finding:** Cursor imports hooks from `~/.claude/settings.json` by default and maps the events Tracehare Crew uses. `crew hook` could inject text or log against the wrong tool and limits. No detection or refusal exists, and test 16 leaves output compatibility unknown. Line 754 settles what line 158 still lists as open.
 - **Suggested:** specify Cursor detection and whether the hook returns nothing and logs a skip. Add a test.
 
 ### R20. Codex trust and "hook health" are thinner than the evidence
@@ -226,7 +226,7 @@
 - **Source:** `impl-1-8`
 - **Finding:** Reruns read only new content, and only lesson evidence is stored. A sentence seen in 2 sessions is forgotten before the third appears, and 30-day log removal makes that permanent. The Memryzed read reaches the same point: learning from repeats needs an occurrence table. Decide what occurrences store, and reconcile that with the privacy promise. Stage 8 independently raised this as Z8.
 
-### R26. Readers may count muninn's own injected text
+### R26. Readers may count Tracehare Crew's own injected text
 - **Scope:** lines 624, 676
 - **Sources:** `code-1-23`, `impl-1-19`
 - **Finding:** Claude Code transcripts hold hook-context attachment records. A rescan could count delivered lessons as evidence or repeats, polluting `own_words` and the repeat measure. Neither the reader spec nor the fixtures address this, and the checks don't settle it for every client. Stage 8 also raised this as Z10.
@@ -262,7 +262,7 @@
 - **Sources:** `impl-1-19`, `style-1-20`
 - **Finding:**
   - **Redaction:** no pattern list or entropy threshold. "Removes secrets" and "secrets never reach the store" are absolute, and should be reworded to the patterns and fixtures actually tested.
-  - **Model:** "verifies the file" gives no hash source, and the cache must sit under `MUNINN_HOME` or `purge` can't remove it.
+  - **Model:** "verifies the file" gives no hash source, and the cache must sit under `TRACEHARE_CREW_HOME` or `purge` can't remove it.
   - **Command index:** no CI formats, README extraction rules or caller.
   - **UI:** no routes, port, token passing or edit behaviour.
   - **Commands:** `pause` has no storage location, and `--all-repos` isn't in item 19.
@@ -275,7 +275,7 @@
 ### R34. Moving `agents.md` leaves live references unlisted
 - **Scope:** lines 543-548, 760
 - **Source:** `code-1-32`
-- **Finding:** Unlisted references: `docs/implementation-plan.md:5`, `:12`; `docs/devlog.md:24`, `:28`, `:63`, `:72`; `concepts_brief.md`, including line-number citations; `docs/checks/memryzed-read.md:35`, `:253`, `:255`; `muninn.md:143`, `:219`, `:760`. Item 35 still calls it `agents.md`. The rationale is also incomplete: Claude Code uses `AGENTS.md` when no `CLAUDE.md` exists, and this repo has none, so the risk goes beyond Codex.
+- **Finding:** Unlisted references: `docs/implementation-plan.md:5`, `:12`; `docs/devlog.md:24`, `:28`, `:63`, `:72`; `concepts_brief.md`, including line-number citations; `docs/checks/memryzed-read.md:35`, `:253`, `:255`; `crew.md:143`, `:219`, `:760`. Item 35 still calls it `agents.md`. The rationale is also incomplete: Claude Code uses `AGENTS.md` when no `CLAUDE.md` exists, and this repo has none, so the risk goes beyond Codex.
 
 ### R35. Fixtures would encode guesses about real formats
 - **Scope:** lines 667-671 (item 21)

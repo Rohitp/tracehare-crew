@@ -20,7 +20,7 @@ beforeEach(async () => {
 const embed = async () => fakeEmbed;
 async function seed() {
   const db = await openDb();
-  await addItem(db, repo, "main", "decision", "Publish the package as secondnature, since muninn was taken on npm", { person: true });
+  await addItem(db, repo, "main", "decision", "Publish the package as tracehare-crew, since the shorter name was taken on npm", { person: true });
   const file = join(tmp(), "log.jsonl"); writeFileSync(file, "x");
   await indexSessions(db, [{ id: "s1", tool: "claude-code", cwd: root, clientVersion: "1", unknown: 0, file, events: [
     { k: "typed", text: "the npm publish failed with EOTP", ts: "2026-11-20T13:55:00.000Z" },
@@ -29,15 +29,15 @@ async function seed() {
   return db;
 }
 
-describe("answers from everything muninn keeps", () => {
+describe("answers from everything Tracehare Crew keeps", () => {
   it("draws on plan decisions and past sessions, with dates, and passes earlier turns along", async () => {
     const db = await seed();
-    const found = await gatherSources(db, "publish package secondnature npm", repo, fakeEmbed);
+    const found = await gatherSources(db, "publish package tracehare-crew npm", repo, fakeEmbed);
     expect(found.map((s) => s.kind)).toEqual(expect.arrayContaining(["decision", "session"]));
     expect(found.find((s) => s.kind === "session")!.date).toBe("2026-11-20");
     let prompt = "";
-    const a = await answerData(db, "and why that name?", repo, { name: "fake", run: (p) => { prompt = p; return "Because muninn was taken [1]."; } }, fakeEmbed, [{ q: "what did we publish?", a: "secondnature [1]" }]);
-    expect(a.answer).toBe("Because muninn was taken [1].");
+    const a = await answerData(db, "and why that name?", repo, { name: "fake", run: (p) => { prompt = p; return "Because the shorter name was taken [1]."; } }, fakeEmbed, [{ q: "what did we publish?", a: "Tracehare Crew [1]" }]);
+    expect(a.answer).toBe("Because the shorter name was taken [1].");
     expect(prompt).toContain("EARLIER IN THIS CONVERSATION");
   });
 });
@@ -74,7 +74,7 @@ describe("the MCP tools", () => {
     const found = await callTool(db, "search_history", { query: "npm publish EOTP", repo: "shop" }, embed);
     expect(found).toContain("SESSION · shop");
     expect(found).toContain("one-time code");
-    expect(await callTool(db, "get_plan", { repo: "shop", branch: "main" }, embed)).toContain("Publish the package as secondnature");
+    expect(await callTool(db, "get_plan", { repo: "shop", branch: "main" }, embed)).toContain("Publish the package as tracehare-crew");
     expect(await callTool(db, "suggest_lesson", { text: "Run npm publish from a terminal so the code prompt works.", repo: "shop" }, embed)).toContain("Nothing reaches an agent until they keep it");
     expect((await listLessons(db, { repo, status: "proposed" })).map((l) => l.text)).toEqual(["Run npm publish from a terminal so the code prompt works."]);
     expect(await callTool(db, "list_repos", {}, embed)).toContain("shop");
@@ -111,24 +111,24 @@ describe("the MCP tools", () => {
     send({ id: 3, method: "tools/call", params: { name: "list_repos", arguments: {} } });
     await new Promise<void>((ok, fail) => { const t = setInterval(() => { if (lines.length >= 3) { clearInterval(t); ok(); } }, 50); setTimeout(() => { clearInterval(t); fail(new Error(`only ${lines.length} replies`)); }, 15000); });
     child.kill();
-    expect(lines[0]).toMatchObject({ id: 1, result: { protocolVersion: "2025-06-18", serverInfo: { name: "muninn" } } });
+    expect(lines[0]).toMatchObject({ id: 1, result: { protocolVersion: "2025-06-18", serverInfo: { name: "tracehare-crew" } } });
     expect(lines[1].result.tools).toHaveLength(19);
     expect(lines[2].result.content[0].text).toContain("shop");
   }, 30000);
 });
 
 describe("adding the server to the Claude desktop app", () => {
-  it("adds muninn beside the other servers, keeps a backup, and removes only its own", () => {
+  it("adds Tracehare Crew beside the other servers, keeps a backup, and removes only its own", () => {
     const file = join(tmp(), "claude_desktop_config.json");
     process.env.MUNINN_DESKTOP_CONFIG = file;
     writeFileSync(file, JSON.stringify({ mcpServers: { other: { command: "x" } }, theme: "dark" }));
     try {
       expect(installMcp()).toEqual(["the Claude desktop app (restart it to pick this up)"]);
       const cfg = JSON.parse(readFileSync(file, "utf8"));
-      expect(Object.keys(cfg.mcpServers)).toEqual(["other", "muninn"]);
-      expect(cfg.mcpServers.muninn.args.at(-1)).toBe("mcp");
+      expect(Object.keys(cfg.mcpServers)).toEqual(["other", "tracehare-crew"]);
+      expect(cfg.mcpServers["tracehare-crew"].args.at(-1)).toBe("mcp");
       expect(cfg.theme).toBe("dark");
-      expect(JSON.parse(readFileSync(`${file}.muninn-backup`, "utf8")).mcpServers.muninn).toBeUndefined();
+      expect(JSON.parse(readFileSync(`${file}.crew-backup`, "utf8")).mcpServers["tracehare-crew"]).toBeUndefined();
       uninstallMcp();
       expect(Object.keys(JSON.parse(readFileSync(file, "utf8")).mcpServers)).toEqual(["other"]);
     } finally { delete process.env.MUNINN_DESKTOP_CONFIG; }
@@ -153,7 +153,7 @@ describe("a branch's history as outcomes", () => {
     const a = (await addItem(db, repo, "main", "done", "Stored sessions as searchable exchanges"))!;
     const b = (await addItem(db, repo, "main", "done", "Full suite passes, 165 tests"))!;
     const c = (await addItem(db, repo, "main", "done", "Read the npm staged publishing docs"))!;
-    const d = (await addItem(db, repo, "main", "decision", "Publish as secondnature, since muninn was taken"))!;
+    const d = (await addItem(db, repo, "main", "decision", "Publish as tracehare-crew, since the shorter name was taken"))!;
     expect(await branchesToGroup(db, repo)).toEqual(["main"]);
     let prompt = "";
     const reply = JSON.stringify({
@@ -161,7 +161,7 @@ describe("a branch's history as outcomes", () => {
         { title: "Every session is searchable", result: "Sessions are kept and can be searched.", kind: "shipped", area: "Searching past sessions", ref: "ffbf07e", steps: [a.slice(0, 8), b.slice(0, 8)], routine: [b.slice(0, 8)] },
         { title: "How npm staging works", result: "Learned that a maintainer approves first releases.", kind: "explored", area: "Publishing on npm", steps: [c.slice(0, 8), "nonsense"] },
       ],
-      decisions: [{ id: d.slice(0, 8), what: "Publish as secondnature", why: "muninn was taken on npm", area: "Publishing on npm" }],
+      decisions: [{ id: d.slice(0, 8), what: "Publish as tracehare-crew", why: "the shorter name was taken on npm", area: "Publishing on npm" }],
     });
     expect(await groupHistory(db, repo, "main", { name: "fake", run: (p) => { prompt = p; return reply; } })).toBe(3);
     expect(prompt).toContain("Never jargon");
@@ -169,7 +169,7 @@ describe("a branch's history as outcomes", () => {
     expect(h.ungrouped).toHaveLength(0);
     expect(h.outcomes.map((o) => [o.title, o.steps.length, o.ref])).toEqual(expect.arrayContaining([["Every session is searchable", 2, "ffbf07e"], ["How npm staging works", 1, null]]));
     expect(h.outcomes.find((o) => o.ref === "ffbf07e")!.steps.find((s) => s.routine)!.text).toBe("Full suite passes, 165 tests");
-    expect(h.decisions[0]).toMatchObject({ what: "Publish as secondnature", why: "muninn was taken on npm", area: "Publishing on npm" });
+    expect(h.decisions[0]).toMatchObject({ what: "Publish as tracehare-crew", why: "the shorter name was taken on npm", area: "Publishing on npm" });
     expect(h.areas).toEqual(expect.arrayContaining(["Searching past sessions", "Publishing on npm"]));
     expect(await branchesToGroup(db, repo)).toEqual([]);
     expect(historyPrompt({ steps: [], recent: [], decisions: [], areas: ["X"] })).toContain('AREAS: ["X"]');
@@ -199,12 +199,12 @@ describe("questions to try", () => {
   it("builds them from real items until your Claude writes better ones, then shows those", async () => {
     const { getSuggestions, refreshSuggestions } = await import("../src/commands/suggestions.js");
     const db = await openDb();
-    await addItem(db, repo, "main", "decision", "Publish as secondnature", { person: true });
+    await addItem(db, repo, "main", "decision", "Publish as tracehare-crew", { person: true });
     await addItem(db, repo, "main", "open", "Release 0.1.1", { person: true });
-    expect(await getSuggestions(db, repo)).toEqual(["Why did we decide to publish as secondnature?", "What's left before we can release 0.1.1?", "What did I work on in shop this week?"]);
+    expect(await getSuggestions(db, repo)).toEqual(["Why did we decide to publish as tracehare-crew?", "What's left before we can release 0.1.1?", "What did I work on in shop this week?"]);
     let prompt = "";
-    await refreshSuggestions(db, repo, { name: "fake", run: (p) => { prompt = p; return '["Why secondnature?", "What blocks the 0.1.1 release?", "How did the npm publish go?", "What changed this week?"]'; } });
-    expect(prompt).toContain("Publish as secondnature");
+    await refreshSuggestions(db, repo, { name: "fake", run: (p) => { prompt = p; return '["Why Tracehare Crew?", "What blocks the 0.1.1 release?", "How did the npm publish go?", "What changed this week?"]'; } });
+    expect(prompt).toContain("Publish as tracehare-crew");
     expect(await getSuggestions(db, repo)).toHaveLength(4);
     expect((await getSuggestions(db, repo))[1]).toBe("What blocks the 0.1.1 release?");
   });
@@ -240,20 +240,20 @@ describe("autonomous work, lessons and handoffs, from a chat", () => {
 });
 
 describe("MCP in Cursor and Codex", () => {
-  it("adds muninn to Cursor's mcp.json and Codex's config.toml where they're installed, keeping what's there", async () => {
+  it("adds Tracehare Crew to Cursor's mcp.json and Codex's config.toml where they're installed, keeping what's there", async () => {
     const { codexConfig, cursorConfig, installMcp, uninstallMcp } = await import("../src/mcp/install.js");
     mkdirSync(join(cursorConfig(), ".."), { recursive: true }); mkdirSync(join(codexConfig(), ".."), { recursive: true });
     writeFileSync(codexConfig(), 'model = "gpt-5"\n\n[mcp_servers.other]\ncommand = "x"\n');
     const done = installMcp();
     expect(done).toEqual(expect.arrayContaining(["Cursor", "Codex"]));
-    expect(JSON.parse(readFileSync(cursorConfig(), "utf8")).mcpServers.muninn.args.at(-1)).toBe("mcp");
+    expect(JSON.parse(readFileSync(cursorConfig(), "utf8")).mcpServers["tracehare-crew"].args.at(-1)).toBe("mcp");
     const toml = readFileSync(codexConfig(), "utf8");
     expect(toml).toContain('model = "gpt-5"'); expect(toml).toContain("[mcp_servers.other]");
-    expect(toml).toMatch(/\[mcp_servers\.muninn\]\ncommand = ".+"\nargs = \[".+cli\.js", "mcp"\]/);
+    expect(toml).toMatch(/\[mcp_servers\.tracehare-crew\]\ncommand = ".+"\nargs = \[".+cli\.js", "mcp"\]/);
     installMcp();
-    expect(readFileSync(codexConfig(), "utf8").match(/\[mcp_servers\.muninn\]/g)).toHaveLength(1);
+    expect(readFileSync(codexConfig(), "utf8").match(/\[mcp_servers\.tracehare-crew\]/g)).toHaveLength(1);
     uninstallMcp();
-    expect(readFileSync(codexConfig(), "utf8")).not.toContain("muninn");
+    expect(readFileSync(codexConfig(), "utf8")).not.toContain("crew");
     expect(readFileSync(codexConfig(), "utf8")).toContain("[mcp_servers.other]");
   });
 });

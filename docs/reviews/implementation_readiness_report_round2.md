@@ -1,4 +1,4 @@
-# Stage 9 Re-audit: `docs/designs/muninn.md`, lines 553-875
+# Stage 9 Re-audit: `docs/designs/crew.md`, lines 553-875
 
 **Round 2 result: not ready.** There are 8 Blockers, 22 Majors and 10 Nits after merging duplicates. The reviewers raised 109 findings in total. This is the one re-audit the review allows, so no further re-audit runs in this review.
 
@@ -31,7 +31,7 @@
 ### A2. "Not built or promised" for a failed client has no mechanism
 - **Scope:** lines 594, 598-602, 775, 790, 800, 805, 829
 - **Sources:** `impl-2-2`, `code-2-13`
-- **Finding:** Nothing stores check results or reads them at run time. `muninn hook --client codex` can't tell which build called it, and the CLI and app may share one config. `install` always adds both events, and `status` shows no capabilities. The matrix also omits npm's 0.163.0, which a new public user would likely install.
+- **Finding:** Nothing stores check results or reads them at run time. `crew hook --client codex` can't tell which build called it, and the CLI and app may share one config. `install` always adds both events, and `status` shows no capabilities. The matrix also omits npm's 0.163.0, which a new public user would likely install.
 
 ### A3. The command index has no data source [Defect]
 - **Scope:** lines 710, 848, 858
@@ -79,7 +79,7 @@
 | B11 | Yes | 605, 609 | "Tests 12-14 do not apply" misses the engineer's own headless runs, which can fire hooks and write transcripts. Test 18 is only partly covered | `code-2-20`, `style-2-16` |
 | B12 | Yes | 523, 605, 616, 640, 800 | A p95 of 499 ms passes, even though the hook gives up at 500 ms. Fifty samples make p95 about the third-worst run. Test 17 has no number, and the timer and the gate measure different things | `code-2-21`, `impl-2-6` |
 | B13 | Yes | 621-625, 638, 641-644 | The cutoff is tuned on the items it's scored on. "Beat", "make sense" and the 50 MB "package" are undefined, and quantisation may decide the size alone. A win on vague questions alone passes the embeddings row. No item creates `instructions.jsonl`. A failed transformers install has no outcome. The ship-model branch has no steps | `code-2-22`, `impl-2-7`, `impl-2-8`, `style-2-21`, `style-2-22` |
-| B14 | Yes | 584, 735, 766, 810 | Two baselines exist. `learn`'s can include the trial, when reminders may have stopped. Only the token repo's logs are saved, though the gate needs three repos and logs last 30 days. `MUNINN_LOG_ROOT` has no layout. "Repeat" in `report` is undefined, and `add` lessons get no baseline | `code-2-23`, `impl-2-22`, `style-2-25` |
+| B14 | Yes | 584, 735, 766, 810 | Two baselines exist. `learn`'s can include the trial, when reminders may have stopped. Only the token repo's logs are saved, though the gate needs three repos and logs last 30 days. `TRACEHARE_CREW_LOG_ROOT` has no layout. "Repeat" in `report` is undefined, and `add` lessons get no baseline | `code-2-23`, `impl-2-22`, `style-2-25` |
 
 ### Delivery
 
@@ -89,7 +89,7 @@
 | B4 | No | 653, 725, 785 | Start plus two compactions uses 900 of 1,000 tokens, so a third restore is blocked with only a `limit` row. A lesson over 300 tokens can never be sent, and more than 3 always-on lessons silently drop the rest | `code-2-11`, `impl-2-9` |
 | B5 | No | 306, 523, 790, 800, 820 | The order of sending and logging on a locked store is undefined. A JavaScript timer can't fire during a blocking native call, so the real ceiling is 1 s, not 500 ms. "Exits 0 in every case" conflicts with being killed by the client | `code-2-12`, `style-2-9` |
 | B9 | No | 604, 609, 790, 800, 805, 819, 838 | "Find another signal" has no outcome if none exists. Strict parsing could reject Cursor input before the check. No Cursor fixture exists. Cursor runs logged as `claude-code` could hide a silent hook. Line 838 states as settled what line 163 leaves open | `code-2-17`, `impl-2-14`, `style-2-12` |
-| B10 | No | 800, 805, 821 | Exact entries, timeout units, identifying muninn's entries, repeat installs and absent or malformed files are undefined. "Upgrades do not change it" is unsupported, because fnm and Homebrew paths can change, and Codex then needs re-trust. Line 805 states test 15's answer as fact | `impl-2-13`, `code-2-18`, `code-2-19`, `style-2-10`, `style-2-11` |
+| B10 | No | 800, 805, 821 | Exact entries, timeout units, identifying Tracehare Crew's entries, repeat installs and absent or malformed files are undefined. "Upgrades do not change it" is unsupported, because fnm and Homebrew paths can change, and Codex then needs re-trust. Line 805 states test 15's answer as fact | `impl-2-13`, `code-2-18`, `code-2-19`, `style-2-10`, `style-2-11` |
 
 ### Learner and data
 
@@ -118,11 +118,11 @@
 | N1 | 569 | The requested devlog entry already exists | `code-2-31`, `impl-2-29`, `style-2-29` |
 | N2 | 555, 584 | "Before anything else changes" contradicts in-order work. Retention should come first, with a stated value and whether it's reverted | `code-2-32`, `impl-2-30`, `style-2-29` |
 | N3 | 564 | Moving `agents.md` leaves line 224's reference stale | `code-2-33`, `impl-2-34` |
-| N4 | 559, 631 | Item 10 leaves `~/.muninn-spike/`, which holds raw logs, and `purge` doesn't cover it. The devlog records secret-shaped strings in Codex logs | `code-2-34` |
+| N4 | 559, 631 | Item 10 leaves `~/.tracehare-crew-spike/`, which holds raw logs, and `purge` doesn't cover it. The devlog records secret-shaped strings in Codex logs | `code-2-34` |
 | N5 | 725 | Negation words are incomplete, and "don't stop" counts as negated | `code-2-35` |
 | N6 | 658, 720 | Backup with write-ahead files, first-run hooks with no store, and pooling, query prefix and `dtype` are unspecified, and each changes the cutoff | `code-2-36`, `code-2-37` |
 | N7 | 750-760, 816-823 | Test bullets aren't mapped to test files | `code-2-38` |
-| N8 | 653, 740, 790, 795, 871 | `~/.muninn` paths ignore `MUNINN_HOME`, and `purge` misses `paused`, `hook-errors.log` and client config backups | `impl-2-32`, `impl-2-33`, `style-2-29` |
+| N8 | 653, 740, 790, 795, 871 | `~/.tracehare-crew` paths ignore `TRACEHARE_CREW_HOME`, and `purge` misses `paused`, `hook-errors.log` and client config backups | `impl-2-32`, `impl-2-33`, `style-2-29` |
 | N9 | 725, 730, 800, 805, 843 | Thresholds such as 2,000 characters, 0.98, 21 days and 90 days aren't labelled as proposed. The 21-day warning assumes the 30-day default | `impl-2-34`, `style-2-29` |
 | N10 | 579, 594, 643, 720, 735, 742, 785, 875 | Overloaded and loose wording: "build", "moment", "token", "this file", "clear messages" | `style-2-29` |
 

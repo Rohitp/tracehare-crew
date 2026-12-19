@@ -90,11 +90,11 @@ export async function applyPending(db: Client, runner: Runner, limit = 6): Promi
   return n;
 }
 
-/** The plan as agents read it at session start: short, and labelled as muninn's summary. */
+/** The plan as agents read it at session start: short, and labelled as Tracehare Crew's summary. */
 export function planText(plan: Plan, repoShort: string, branch: string, working: string[] = []): string | null {
   if (!plan.goal && !plan.status && !plan.open.length && !plan.decisions.length && !working.length) return null;
   const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-  const lines = [`The plan for branch ${branch} of ${repoShort}, kept by muninn from agents' notes on this branch. The engineer reads it but doesn't edit it, so to change it, call plan_note. Check it against the code:`];
+  const lines = [`The plan for branch ${branch} of ${repoShort}, kept by Tracehare Crew from agents' notes on this branch. The engineer reads it but doesn't edit it, so to change it, call plan_note. Check it against the code:`];
   if (plan.goal) lines.push(`Goal: ${plan.goal.text}`);
   if (plan.status) lines.push(`Where it stands (${date(plan.status.at)}): ${plan.status.text}`);
   if (working.length) lines.push("Working now (other agents running in this repo; don't redo their work):", ...working.slice(0, 8));
@@ -105,20 +105,20 @@ export function planText(plan: Plan, repoShort: string, branch: string, working:
 
 /** A finished piece of work, grouped from its steps, as get_plan shows it. */
 export type DoneOutcome = { title: string; result: string; ref: string | null; at: string; stepIds: string[] };
-/** Done items shown in the Markdown plan: the last few days, at most this many. muninn ui shows them all. */
+/** Done items shown in the Markdown plan: the last few days, at most this many. crew ui shows them all. */
 export const DONE_SHOWN = { days: 7, max: 10 };
 /** The plan as a Markdown file, for people who want it in the repo, and for agents through get_plan. `working` is the
  * Working now section, as lines; left out of PLAN.md because it's out of date as soon as it's committed. */
 export function planMarkdown(plan: Plan, repoShort: string, branch = "", working: string[] | null = null, at = Date.now(), outcomes: DoneOutcome[] | null = null): string {
   const date = (iso: string) => iso.slice(0, 10);
-  const out = [`# Plan: ${repoShort}${branch ? `, branch ${branch}` : ""}`, "", "_Kept by muninn from the coding sessions on this branch. The engineer reads it in muninn ui but doesn't edit it there. To update it as you work, call plan_note when you start a step, finish one, make a decision or get stuck: muninn folds finished steps into the plan. Edits to this text itself are not kept._", ""];
+  const out = [`# Plan: ${repoShort}${branch ? `, branch ${branch}` : ""}`, "", "_Kept by Tracehare Crew from the coding sessions on this branch. The engineer reads it in crew ui but doesn't edit it there. To update it as you work, call plan_note when you start a step, finish one, make a decision or get stuck: Tracehare Crew folds finished steps into the plan. Edits to this text itself are not kept._", ""];
   out.push("## Goal", "", plan.goal ? plan.goal.text : "_Not set yet._", "");
   out.push("## Where it stands", "", plan.status ? plan.status.text : "_Not written yet._", "");
   if (working) out.push("## Working now", "", ...(working.length ? working : ["_Nothing running in this repo right now._"]), "");
   out.push("## Next", "", ...(plan.open.length ? plan.open.map((o) => `- [ ] ${o.text}`) : ["_Nothing open._"]), "");
   out.push("## Decisions", "", ...(plan.decisions.length ? plan.decisions.map((d) => `- ${date(d.created_at)}: ${d.text}`) : ["_None yet._"]), "");
   const since = new Date(at - DONE_SHOWN.days * 86_400_000).toISOString();
-  // Grouped into outcomes ("Shipped the Plan page (PR #82): …") when muninn has grouped them; the steps not grouped yet as they are.
+  // Grouped into outcomes ("Shipped the Plan page (PR #82): …") when Tracehare Crew has grouped them; the steps not grouped yet as they are.
   if (outcomes?.length) {
     const recent = outcomes.filter((o) => o.at >= since).slice(0, DONE_SHOWN.max);
     const grouped = new Set(outcomes.flatMap((o) => o.stepIds));
@@ -126,14 +126,14 @@ export function planMarkdown(plan: Plan, repoShort: string, branch = "", working
     const lines = [...recent.map((o) => `- [x] ${o.title}${o.ref ? ` (${o.ref})` : ""}: ${o.result} (${date(o.at)})`), ...loose.map((d) => `- [x] ${d.text}${d.closed_at ? ` (${date(d.closed_at)})` : ""}`)];
     const older = outcomes.length - recent.length;
     out.push("## Done", "", ...(lines.length ? lines : [`_Nothing in the last ${DONE_SHOWN.days} days._`]));
-    if (older > 0) out.push("", `_${older} older outcome(s) not shown; muninn ui has them all._`);
+    if (older > 0) out.push("", `_${older} older outcome(s) not shown; crew ui has them all._`);
     out.push("");
     return out.join("\n");
   }
   const shown = plan.done.filter((d) => (d.closed_at ?? d.created_at) >= since).slice(0, DONE_SHOWN.max);
   const older = plan.done.length - shown.length;
   out.push("## Done", "", ...(shown.length ? shown.map((d) => `- [x] ${d.text}${d.closed_at ? ` (${date(d.closed_at)})` : ""}`) : [plan.done.length ? `_Nothing in the last ${DONE_SHOWN.days} days._` : "_Nothing yet._"]));
-  if (older > 0) out.push("", `_${older} older done item(s) not shown; muninn ui has them all._`);
+  if (older > 0) out.push("", `_${older} older done item(s) not shown; crew ui has them all._`);
   out.push("");
   return out.join("\n");
 }
@@ -300,7 +300,7 @@ async function rewriteNow(db: Client, repo: string, branch: string, runner: Runn
 const foldedKey = (repo: string, branch: string) => `plan_notes_folded:${repo}@${branch}`;
 /**
  * Folds the notes agents left with plan_note into the branch's plan, once one of them says a step is done. Without
- * this the plan only changes when a session checkpoints or ends, which Antigravity and Cursor never tell muninn about.
+ * this the plan only changes when a session checkpoints or ends, which Antigravity and Cursor never tell Tracehare Crew about.
  * The plan is still rewritten whole, from the notes as the newest session note.
  */
 export async function applyNotes(db: Client, repo: string, branch: string, runner: Runner): Promise<boolean> {
@@ -316,7 +316,7 @@ export async function applyNotes(db: Client, repo: string, branch: string, runne
   });
 }
 
-/** Rewrites a branch's plan from what it already holds and the latest git facts. Used by "muninn plan tidy". */
+/** Rewrites a branch's plan from what it already holds and the latest git facts. Used by "crew plan tidy". */
 export async function tidyPlan(db: Client, repo: string, branch: string, runner: Runner) {
   return withPlanLock(repo, branch, () => rewriteNow(db, repo, branch, runner, null));
 }

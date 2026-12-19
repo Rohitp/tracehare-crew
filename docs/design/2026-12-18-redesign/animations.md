@@ -1,6 +1,6 @@
 # Motion
 
-Tracehare's motion rules apply: short, no bounce, words change at once, and nothing moves for decoration. Its ids live in `agent-workbench/design/system/animations.md`. secondnature adds nothing new beyond the busy line.
+Tracehare's motion rules apply: short, no bounce, words change at once, and nothing moves for decoration. Its ids live in `agent-workbench/design/system/animations.md`. Tracehare Crew adds nothing new beyond the busy line.
 
 | Where | Motion | Spec |
 |---|---|---|

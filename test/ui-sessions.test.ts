@@ -16,7 +16,7 @@ beforeEach(async () => {
   vi.stubEnv("MUNINN_LOG_ROOT", useHome());
   db = await openDb();
   await db.execute({ sql: "INSERT INTO repos VALUES (?, '[]', 0)", args: [repo] });
-  const sessions = ["main", "local-agent-mode-muninn", "reviewer", "builder"].map((role, i) => ({
+  const sessions = ["main", "local-agent-mode-tracehare-crew", "reviewer", "builder"].map((role, i) => ({
     id: "s" + i, role, tool: "codex", branch: "refunds", task: "SECRET agent brief", label: "SECRET",
     started_at: "2026-12-15T10:00:00Z", ended_at: `2026-12-15T10:0${i}:00Z`,
   }));

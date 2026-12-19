@@ -53,7 +53,7 @@ describe("what an applied trim saved", () => {
     expect((await fixSavings(db, repo, [...before(), sess("b", [run(trimmed, at(6), 800)])]))[0]!.verdict).toContain("Not enough runs");
     const skipped = sess("b", [run("npm test", at(6), 40_000), run("npm test", at(6), 40_000), run(trimmed, at(6), 800)]);
     expect((await fixSavings(db, repo, [...before(), skipped]))[0]!.verdict).toContain("still ran it without the script 2 of 3");
-    const readBack: LogEvent = { k: "file", tool: "read", path: join(root, ".muninn/out/1.log"), failed: false, output: "", ts: at(6) };
+    const readBack: LogEvent = { k: "file", tool: "read", path: join(root, ".tracehare-crew/out/1.log"), failed: false, output: "", ts: at(6) };
     const needed = sess("b", [run(trimmed, at(6), 800), readBack, run(trimmed, at(6), 800), readBack, run(trimmed, at(6), 800)]);
     expect((await fixSavings(db, repo, [...before(), needed]))[0]!.verdict).toContain("Consider undoing it");
   });

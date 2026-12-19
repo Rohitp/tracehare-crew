@@ -1,4 +1,4 @@
-# Zoom-Out Review: `/Users/rohit/projects/muninn/docs/designs/muninn.md`
+# Zoom-Out Review: `/Users/rohit/projects/crew/docs/designs/crew.md`
 
 **Verdict: revise before implementation.** There are 2 Blockers, 12 Majors and 3 Nits.
 
@@ -28,7 +28,7 @@ The objective and root problem are clear, so the context check passes. The main 
 - **Severity:** Blocker
 - **Affected Scope:** L63-65, L111-113, L394-398, L775-777
 - **Simplicity Rationale:**
-  - The document says muninn "has to do better" than instruction files, but sets no margin and no consequence.
+  - The document says Tracehare Crew "has to do better" than instruction files, but sets no margin and no consequence.
   - The comparison appears only in the final verification, after about 36 work items.
   - I am not reopening the author's rejection of instruction files as the product, only the timing.
   - Adding the two lines to the instruction files costs minutes. A small throwaway repeat counter could run in Step 0, reusing the spike's matching work.
@@ -55,7 +55,7 @@ The objective and root problem are clear, so the context check passes. The main 
 - **Simplicity Rationale:**
   - An `own_words` lesson can go live unreviewed while firing on machine-inferred triggers, so the "inferred waits" rule covers only the text.
   - The review, UI and CUJ 4 descriptions never mention viewing or editing triggers. If a trigger is wrong, retiring the lesson is the only described remedy.
-  - A kept lesson with no trigger and no always-on mark is never delivered automatically, with no warning. That conflicts with the "Failures are visible" goal (L87). `muninn learn` should say so at the moment of keeping.
+  - A kept lesson with no trigger and no always-on mark is never delivered automatically, with no warning. That conflicts with the "Failures are visible" goal (L87). `crew learn` should say so at the moment of keeping.
 
 ### 5. Automatic go-live has weak foundations
 - **Severity:** Major
@@ -136,7 +136,7 @@ The objective and root problem are clear, so the context check passes. The main 
 - **Severity:** Major
 - **Affected Scope:** L137, L158, L294-296, L315, L754
 - **Simplicity Rationale:**
-  - Cursor reads `~/.claude/settings.json` by default and maps the events muninn uses (client-capabilities L84).
+  - Cursor reads `~/.claude/settings.json` by default and maps the events Tracehare Crew uses (client-capabilities L84).
   - A Claude Code install could therefore fire inside Cursor, for example with wrong tool attribution in the log. Whether its output is honoured is test 16.
   - The design never mentions this, and the README would call Cursor unsupported.
   - The hook should detect the calling client and do nothing for Cursor, unless that is decided otherwise.
@@ -178,21 +178,21 @@ The objective and root problem are clear, so the context check passes. The main 
 ### 15. Capture cadence is undefined
 - **Severity:** Nit
 - **Affected Scope:** L187, L204, L285, L289, L335, L373
-- **Simplicity Rationale:** With no background program, nothing says when logs are rescanned or when the command index is built. A missed 30-day window loses Claude Code evidence for good. State that it's manual, or have `status` warn. This may rise to Major if `muninn learn` turns out to be run rarely.
+- **Simplicity Rationale:** With no background program, nothing says when logs are rescanned or when the command index is built. A missed 30-day window loses Claude Code evidence for good. State that it's manual, or have `status` warn. This may rise to Major if `crew learn` turns out to be run rarely.
 
 ### 16. "Nothing leaves the machine" is misleading
 - **Severity:** Nit
 - **Affected Scope:** L17-18, L290, L330, L502
-- **Simplicity Rationale:** muninn sends nothing itself, but its purpose is to put text into agent context, which hosted models may receive. With cross-repo search on by default, one employer's lessons could reach an agent working for another. Reword the claim, and weigh this in Open Question L151-153 before public release.
+- **Simplicity Rationale:** Tracehare Crew sends nothing itself, but its purpose is to put text into agent context, which hosted models may receive. With cross-repo search on by default, one employer's lessons could reach an agent working for another. Reword the claim, and weigh this in Open Question L151-153 before public release.
 
 ### 17. Hook timing and housekeeping gaps
 - **Severity:** Nit
 - **Affected Scope:** L352, L381, L505, L572, L757-765
 - **Simplicity Rationale:**
-  - The latency spike omits the log write and contention from a long `muninn learn`, which could turn into silent non-delivery.
+  - The latency spike omits the log write and contention from a long `crew learn`, which could turn into silent non-delivery.
   - Launching hooks through `npx` could exceed the limit, and a pinned version in the hook command could trigger Codex re-trust on each upgrade (my inference; test 15).
   - An untrusted hook never runs, so it logs nothing, and `status` must treat silence as a possible fault (L204, L315).
-  - Items 35 and 36 sit at the end of Step 2, though gate logging starts at Step 0 and the design is already saved at `docs/designs/muninn.md`.
+  - Items 35 and 36 sit at the end of Step 2, though gate logging starts at Step 0 and the design is already saved at `docs/designs/crew.md`.
 
 ## Recommended order
 1. **Run the cheap tests first.** In Step 0, run the instruction-file and auto-memory baseline, the reduced client matrix, the always-on versus specific-moment classification, and the short competitor read.

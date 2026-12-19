@@ -13,7 +13,7 @@ import { linkLaunched, roleOf } from "../workflow/runs.js";
  * of their own, so without this the coordinator's plan says nothing about them while they work.
  *
  * Two sources: the logs (which sessions wrote anything in the last few minutes), and notes the agents write with the
- * plan_note tool. A note wins over muninn's guess from the log, because the agent knows what it is doing.
+ * plan_note tool. A note wins over Tracehare Crew's guess from the log, because the agent knows what it is doing.
  */
 export type NoteState = "working" | "blocked" | "waiting" | "done";
 export const NOTE_STATES: NoteState[] = ["working", "blocked", "waiting", "done"];
@@ -102,7 +102,7 @@ export function liveAgents(repo: string, roots: string[], at = Date.now()): { li
     let mtime = 0; try { mtime = statSync(file).mtimeMs; } catch { continue; }
     if (at - mtime > LOOKBACK_MS) continue;
     const s = read(file, mtime);
-    // Another repo whose folder name starts the same way, or a run muninn started itself.
+    // Another repo whose folder name starts the same way, or a run Tracehare Crew started itself.
     if (!s || isOwnRun(s) || (s.cwd && idOf(s.cwd) !== repo)) continue;
     recent.push({ s, mtime });
   }
@@ -158,7 +158,7 @@ export async function postedWorking(db: Client, repo: string, branch: string | n
 /**
  * What's running for a branch's plan: live sessions on that branch, the sessions they started (which work on branches
  * of their own), those sessions' subagents, and the notes agents left. A session's newest note, from any branch,
- * replaces muninn's guess for it. `branch` null means the whole repo.
+ * replaces Tracehare Crew's guess for it. `branch` null means the whole repo.
  */
 export async function workingNow(db: Client, repo: string, branch: string | null, at = Date.now()): Promise<WorkingRow[]> {
   const { live, recent } = liveAgents(repo, await rootsOf(db, repo), at);
@@ -185,7 +185,7 @@ export async function workingNow(db: Client, repo: string, branch: string | null
     const n = noteFor(l.name);
     rows.push({ name: l.name, kind: l.kind, branch: l.session.branch ?? null, at: n && n.at > l.last ? n.at : l.last, state: n?.state ?? "active", doing: n?.text ?? l.doing, from: n ? "note" : "log", ...(l.parent ? { parent: l.parent } : {}) });
   }
-  // Notes for agents muninn can't see running: their log is quiet, or they run in a tool muninn reads only later.
+  // Notes for agents Tracehare Crew can't see running: their log is quiet, or they run in a tool Tracehare Crew reads only later.
   for (const n of notes) if (!used.has(n) && (!branch || n.branch === branch) && !rows.some((r) => r.name.toLowerCase() === n.who.toLowerCase())) rows.push({ name: n.who, kind: "note", branch: n.branch, at: n.at, state: n.state, doing: n.text, from: "note" });
   return rows;
 }

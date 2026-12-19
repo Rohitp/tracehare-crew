@@ -42,7 +42,7 @@ body{margin:0}
 <li><b>EditDiff</b>: kept words and new words side by side; the added part tinted and underlined orange, with the word “Added”.</li>
 <li><b>EvidenceRow</b>: date, tool, the quote. New evidence carries a New tag.</li>
 <li><b>ToolMark</b>: two letters in an outlined box, always beside the tool's name. Reads without colour.</li>
-<li><b>PlainWord</b>: a muninn word with a dotted underline. Pressing it opens one sentence under it, the same sentence everywhere.</li>
+<li><b>PlainWord</b>: a Tracehare Crew word with a dotted underline. Pressing it opens one sentence under it, the same sentence everywhere.</li>
 <li><b>AgentCard</b> and <b>AgentTree</b>: role, tool, state tag, task, latest note; ruled lines show who started whom.</li>
 <li><b>RoleLanes</b>: one lane per role in time: working (ink), waiting (dotted), fixing after a send-back (orange), sent back (orange tick).</li>
 <li><b>StepGroup</b> and <b>FoldedWait</b>: “Ran pnpm test --run 6 times, 5 failed”; “Waited 8 min for the reviewer. Show”.</li>
@@ -58,7 +58,7 @@ body{margin:0}
 <li>The merge card names the lesson, says 3 sessions were folded into one, and says what each choice leaves behind.</li>
 <li>Lesson numbers agree: a return before a tool was told doesn't count as the lesson failing.</li>
 <li>Runs on the same branch say Now or their date.</li>
-<li>Not taken: renaming muninn to secondnature in copy (the brief uses muninn); the FactStrip's mono values (Tracehare's own component).</li>
+<li>Not taken: the FactStrip's mono values (Tracehare's own component).</li>
 </ul>
 
 <h2>Tasks and worktrees (from Vercel Board)</h2>
@@ -78,16 +78,16 @@ body{margin:0}
 <li><b>PlainWord opens a box under the word.</b> It is pressed, never hovered, so it is a small Popover rather than a tooltip.</li>
 <li><b>RoleLanes instead of TimelineRow.</b> TimelineRow draws one step per row; a lane here holds a role's whole run.</li>
 <li><b>ConnectionRow gains “Partly”</b> (Cursor gets only every-session lessons) and a “last told” line.</li>
-<li><b>No hare of our own.</b> EmptyState's setup kind still draws Tracehare's hare. Say if secondnature should have a mark instead.</li>
+<li><b>No hare of our own.</b> EmptyState's setup kind still draws Tracehare's hare. Say if Tracehare Crew should have a mark instead.</li>
 </ul>
 
 <h2>Words, written once</h2>
 <ul>
 <li><b>every session</b>: told at the start of each session, before the agent does anything. Up to 10 per repo and 5 for every repo.</li>
 <li><b>when a word comes up</b>: told only when you or the agent use one of the lesson's words.</li>
-<li><b>only when searched</b>: never told on its own; agents find it when they ask muninn.</li>
-<li><b>as a setting or a file</b>: muninn changes the tool's settings, CLAUDE.md or AGENTS.md, so the tool follows it without being told.</li>
-<li><b>told</b>: muninn gave the lesson to an agent in a session. <b>came back</b>: the problem happened again after it was told. <b>can't tell yet</b>: muninn had nothing to check, and says why.</li>
+<li><b>only when searched</b>: never told on its own; agents find it when they ask Tracehare Crew.</li>
+<li><b>as a setting or a file</b>: Tracehare Crew changes the tool's settings, CLAUDE.md or AGENTS.md, so the tool follows it without being told.</li>
+<li><b>told</b>: Tracehare Crew gave the lesson to an agent in a session. <b>came back</b>: the problem happened again after it was told. <b>can't tell yet</b>: Tracehare Crew had nothing to check, and says why.</li>
 <li><b>run</b>: agents working on one task, from the first start to the last stop. <b>role</b>: what an agent does in a run. <b>handoff</b>: one agent passing work to another. <b>sent back</b>: a reviewer returned work. <b>waiting for you</b>: an agent stopped until you answer.</li>
 </ul>
 
@@ -97,7 +97,7 @@ body{margin:0}
 <li>Costs show “Subscription” with the list price beside it, as decided on 6 Dec.</li>
 <li>The every-session budget is 10 per repo and 5 for every repo, from product-flow.md.</li>
 <li>Codex hooks were approved on 4 Dec; Codex got nothing from 26 Nov to 4 Dec.</li>
-<li>The brief asks for handing a run to Tracehare. On 30 Nov you said secondnature shouldn't send people to another product. The run page keeps one outline button, “Open step by step in Tracehare”. Say which way.</li>
+<li>The brief asks for handing a run to Tracehare. On 30 Nov you said Tracehare Crew shouldn't send people to another product. The run page keeps one outline button, “Open step by step in Tracehare”. Say which way.</li>
 </ul>
 
 <h2>Open questions</h2>

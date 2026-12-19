@@ -17,7 +17,7 @@ const day = (iso: string | null) => (iso ? iso.slice(0, 10) : null);
 const short = (r: string | null) => (r ? r.split("/").filter(Boolean).pop() ?? r : "any repo");
 
 /**
- * Everything muninn has that bears on a question, best first: kept lessons and notes, plan decisions and
+ * Everything Tracehare Crew has that bears on a question, best first: kept lessons and notes, plan decisions and
  * finished work, past session exchanges, and the latest handoff. Found by meaning and by words.
  */
 export async function gatherSources(db: Client, q: string, repo: string | null, embed: Embed, opts: { limit?: number } = {}): Promise<Source[]> {
@@ -92,7 +92,7 @@ export async function repoForQuestion(db: Client, q: string, repo: string | null
   return named.length === 1 ? named[0]! : named.length > 1 ? null : repo;
 }
 
-/** An answer written from everything muninn keeps, citing its sources. One call to your Claude. */
+/** An answer written from everything Tracehare Crew keeps, citing its sources. One call to your Claude. */
 export async function answerData(db: Client, q: string, repo: string | null, runner: Runner, embed: Embed, history: Turn[] = [], onStage?: (s: Stage) => void): Promise<Answer> {
   // A follow-up ("and what did we try first?") is searched together with the question before it.
   const searchFor = history.length ? `${history.at(-1)!.q} ${q}` : q;
@@ -113,7 +113,7 @@ export type Thread = { id: string; repo: string | null; title: string; updated_a
 
 /**
  * Answers a question as a turn in a thread, starting one if needed, and keeps it. The thread's earlier turns are
- * the follow-up context, read from muninn's store rather than trusted from the page.
+ * the follow-up context, read from Tracehare Crew's store rather than trusted from the page.
  */
 export async function askInThread(db: Client, q: string, repo: string | null, runner: Runner, embed: Embed, threadId?: string | null, onStage?: (s: Stage) => void): Promise<{ thread: string; answer: Answer }> {
   const { randomUUID } = await import("node:crypto");

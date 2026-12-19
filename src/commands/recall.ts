@@ -70,15 +70,15 @@ export function recallText(hits: RecallHit[], full = false): string {
   }).join("\n\n");
 }
 
-/** muninn recall "what" [--all-repos] [--days N] [--full] */
+/** crew recall "what" [--all-repos] [--days N] [--full] */
 export async function recall(args: string[]) {
   const val = (f: string) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : undefined; };
   const skip = new Set([val("--days")].filter(Boolean));
   const q = args.filter((a) => !a.startsWith("--") && !skip.has(a)).join(" ").trim();
-  if (!q) { console.error('Usage: muninn recall "what you\'re looking for" [--all-repos] [--days 30] [--full]'); process.exitCode = 1; return; }
+  if (!q) { console.error('Usage: crew recall "what you\'re looking for" [--all-repos] [--days 30] [--full]'); process.exitCode = 1; return; }
   const db = await openDb();
   const stored = Number((await db.execute("SELECT count(*) n FROM chunks")).rows[0]?.n ?? 0);
-  if (!stored) { console.log('Nothing stored yet. Run "muninn learn --all-repos" once; after that muninn keeps your sessions as you work.'); return; }
+  if (!stored) { console.log('Nothing stored yet. Run "crew learn --all-repos" once; after that Tracehare Crew keeps your sessions as you work.'); return; }
   const repo = args.includes("--all-repos") ? null : repoIdentity(process.cwd());
   const t0 = Date.now();
   const hits = await recallData(db, q, repo, { days: val("--days") ? Number(val("--days")) : undefined, limit: 6 });

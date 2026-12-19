@@ -1,11 +1,11 @@
-# muninn
+# Tracehare Crew
 
 * **Author:** Rohit
 * **Date:** 2026-11-03
 
 ## Overview
 
-muninn is a proposed local tool for individual engineers. Its author would be the first user, and a public release is the goal. It would learn lessons from coding sessions in Claude Code, Codex and Cursor, possibly using a small local LLM. It would deliver each lesson when it applies, answer "how do I run X?" across repos, and show everything in a searchable, editable UI.
+Tracehare Crew is a proposed local tool for individual engineers. Its author would be the first user, and a public release is the goal. It would learn lessons from coding sessions in Claude Code, Codex and Cursor, possibly using a small local LLM. It would deliver each lesson when it applies, answer "how do I run X?" across repos, and show everything in a searchable, editable UI.
 
 Later stages would check whether lessons worked, diagnose repeats, offer organised views of long work, let the user ask an AI about learnings, and track models and cost.
 
@@ -33,7 +33,7 @@ The repo has no code yet. The review below covers the concept and the earlier, u
 - Local evidence shows that files and code exist. Nobody ran a hook, an injection or a client test.
 - All numbers are reviewer estimates or small samples, not measurements.
 
-**Single weakest assumption.** The concept assumes that muninn can tell, automatically and in all three clients, when a lesson applies, and can do so accurately enough that wrong or irrelevant lessons stay rare.
+**Single weakest assumption.** The concept assumes that Tracehare Crew can tell, automatically and in all three clients, when a lesson applies, and can do so accurately enough that wrong or irrelevant lessons stay rare.
 
 Four reviewers named this directly. Two named a related assumption:
 
@@ -58,7 +58,7 @@ Sources are `~/.claude/plugins/cache/claude-mods/lessons/0.1.0/.claude-plugin/ty
 
 1. **Blocker: timely delivery has no definition or proven mechanism.** Raised by all six reviewers; `egm-zoom-out` rated it Major.
    - The concept promises delivery, but `agents.md` lines 129 and 223 rely on a written rule asking the agent to call `recall`.
-   - As reported, Memryzed's agents also call tools to recall, so this design would not set muninn apart.
+   - As reported, Memryzed's agents also call tools to recall, so this design would not set Tracehare Crew apart.
    - Text similarity (`agents.md` line 131) finds related text. It does not show that a lesson applies now.
    - Nobody has defined "applies", how often a lesson may repeat, or what happens after compaction.
    - Codex may have no way to push a lesson at all, which would leave the three clients with different promises.
@@ -70,14 +70,14 @@ Sources are `~/.claude/plugins/cache/claude-mods/lessons/0.1.0/.claude-plugin/ty
    - One user also produces few firings per lesson, so per-lesson statistics will be close to anecdote.
    - A true causal answer has no counterfactual. `egm-zoom-out` suggests measuring whether the repeat stopped after delivery instead.
 
-3. **Blocker: neither the need for muninn nor the reason to choose it has been shown.** Raised by all six. `egm-zoom-out` rated it Blocker and the others Major.
+3. **Blocker: neither the need for Tracehare Crew nor the reason to choose it has been shown.** Raised by all six. `egm-zoom-out` rated it Blocker and the others Major.
    - Repeated setup instructions are mostly stable, repo-level facts. A line in `AGENTS.md` or `CLAUDE.md` might stop them with no timing logic. The headline success measure may therefore not depend on the main differentiator.
    - The proposed advantages rest on gaps in a partial read of a pre-1.0, Apache-2.0 project. A gap may not be real, or may close.
    - As written, `agents.md` closely resembles Memryzed's reported shape.
    - Client memory is a further rival that the concept does not mention. Claude memory files exist on this machine, along with a Codex file named `memories_1.sqlite`. How these are loaded and used is unverified.
    - `egm-design` and `egm-implementation-readiness` see evidence that lessons help as the differentiator hardest to copy, and the concept defers it to a later stage.
 
-4. **Blocker: capture depends on three surfaces muninn does not control.** `egm-structural` and `egm-implementation-readiness` rated it Blocker; `egm-design`, `egm-zoom-out` and `egm-codebase-details` rated it Major.
+4. **Blocker: capture depends on three surfaces Tracehare Crew does not control.** `egm-structural` and `egm-implementation-readiness` rated it Blocker; `egm-design`, `egm-zoom-out` and `egm-codebase-details` rated it Major.
    - The three clients keep logs in three different layouts. Their formats may not be documented or stable.
    - `agents.md` line 170 leaves Codex and Cursor capture to an instruction rule, and line 254 spikes the shim only in Claude Code.
    - `egm-codebase-details` found that sampled Cursor logs had almost no working directory, timestamp or usage fields, and no tool output. The repo appears only in a hyphenated folder name. Cursor logs may therefore be unable to show whether a failure came back.
@@ -130,7 +130,7 @@ Sources are `~/.claude/plugins/cache/claude-mods/lessons/0.1.0/.claude-plugin/ty
 
 12. **Major: failure looks the same as silence.** Raised by `egm-comprehension`, `egm-codebase-details` and `egm-implementation-readiness`.
     - A broken parser or stopped daemon looks identical to "no lesson applied".
-    - Clients may drop or truncate injected text while muninn reports success.
+    - Clients may drop or truncate injected text while Tracehare Crew reports success.
     - Public users have no telemetry path for useful bug reports, and `doctor` is not specified to check recent capture and delivery.
 
 13. **Major: review burden is undecided.** Raised by `egm-comprehension`, `egm-design` and `egm-zoom-out`. Mandatory approval risks an abandoned inbox (`egm-design` estimates 20 reviews a day at 10 sessions and 2 candidates each). Skipping approval conflicts with keeping wrong lessons rare.
@@ -147,7 +147,7 @@ Sources are `~/.claude/plugins/cache/claude-mods/lessons/0.1.0/.claude-plugin/ty
     - A floating `npx` launcher can leave shim and daemon on different versions, or migrate the store without the user choosing to upgrade.
     - The daemon exists mainly to hold the embedding model and a single writer, so it may not be needed if those go.
 
-16. **Major: delivered tokens cost more than their size.** Raised by `egm-design`. A 1,500-token block delivered at turn 5 of a 100-turn session amounts to about 144,000 tokens re-read, before caching and compaction. muninn's own overhead would be invisible until cost tracking arrives in a later stage.
+16. **Major: delivered tokens cost more than their size.** Raised by `egm-design`. A 1,500-token block delivered at turn 5 of a 100-turn session amounts to about 144,000 tokens re-read, before caching and compaction. Tracehare Crew's own overhead would be invisible until cost tracking arrives in a later stage.
 
 17. **Major: the install is heavy and first value comes late.** Raised by `egm-comprehension`, `egm-structural` and `egm-implementation-readiness`.
     - `init` edits global instruction files, client configs and git hooks, downloads a model and starts a daemon.
@@ -168,7 +168,7 @@ Sources are `~/.claude/plugins/cache/claude-mods/lessons/0.1.0/.claude-plugin/ty
 22. **Major: automatic delivery conflicts with clean-context sessions.** Raised by `egm-codebase-details`. `agents.md` line 198 says fresh reviewers must not use memory, but a hook fires whether or not an agent asks. An opt-out per session or per agent would be needed.
 
 23. **Minor points.**
-    - `amem`, `AMEM_HOME` and `~/.agent-memory/` become compatibility surfaces if shipped, and npm availability of `muninn` is unverified.
+    - `amem`, `AMEM_HOME` and `~/.agent-memory/` become compatibility surfaces if shipped, and npm availability of `crew` is unverified.
     - The name may be hard to spell or connect to its purpose.
     - One reviewer's understanding of git is that a local `post-merge` hook cannot identify a branch squash-merged on a server (not tested).
     - Evidence from the author alone will not show that another engineer can adopt the tool.
@@ -191,7 +191,7 @@ Sources are `~/.claude/plugins/cache/claude-mods/lessons/0.1.0/.claude-plugin/ty
 
 **Rejected by the author so far:**
 
-* **Instruction files (`CLAUDE.md`, `AGENTS.md`) as the product.** Rejected by author: they have no search or UI and do not move lessons between agents, and the author wants those. The author has not tried them for the token and `caffeinate` reminders, so how many repeats they would stop is unmeasured. Using them as a delivery route for muninn, listed below, is still open.
+* **Instruction files (`CLAUDE.md`, `AGENTS.md`) as the product.** Rejected by author: they have no search or UI and do not move lessons between agents, and the author wants those. The author has not tried them for the token and `caffeinate` reminders, so how many repeats they would stop is unmeasured. Using them as a delivery route for Tracehare Crew, listed below, is still open.
 * **Designing for agents inside products (for example, an agent fetching items from a database through a tool).** Rejected by author for now: the core problem is coding agents. The author may revisit reuse later.
 
 **Raised by reviewers.** The alternatives below have been neither accepted nor rejected.
@@ -202,7 +202,7 @@ Sources are `~/.claude/plugins/cache/claude-mods/lessons/0.1.0/.claude-plugin/ty
 * **Ship a deterministic "how do I run X?" index first, built from manifests, scripts, CI files and commands seen to succeed** (raised by `egm-design`, `egm-comprehension`, `egm-structural`, `egm-codebase-details`, `egm-zoom-out`). Answers can be checked and cite their source, with no LLM. This is the feature easiest to copy, it may not be enough reason to switch, and it misses undocumented steps.
 * **Start with rules or corrections only, and add an LLM only if it beats them on a labelled set** (raised by `egm-design`, `egm-comprehension`, `egm-structural`, `egm-zoom-out`, `egm-codebase-details`). Signals include user corrections, instructions repeated across sessions, and commands that succeeded after failures. Behaviour is predictable and testable, but this misses lessons nobody stated.
 * **Use explicit triggers, such as repo, path pattern or command prefix, instead of similarity matching** (raised by `egm-design`). Triggers can be edited, tested and replayed. They need a client trigger point and will not cover vague lessons.
-* **Support one client first, or publish support tiers** (raised by `egm-design`, `egm-structural`, `egm-implementation-readiness`, `egm-zoom-out`, `egm-codebase-details`). This proves the core with less work and allows an honest capability table. It weakens the cross-client claim, which `egm-zoom-out` notes may be muninn's clearest edge over native memory.
+* **Support one client first, or publish support tiers** (raised by `egm-design`, `egm-structural`, `egm-implementation-readiness`, `egm-zoom-out`, `egm-codebase-details`). This proves the core with less work and allows an honest capability table. It weakens the cross-client claim, which `egm-zoom-out` notes may be Tracehare Crew's clearest edge over native memory.
 * **Store lessons as Markdown files, with SQLite as a rebuildable index and event log** (raised by `egm-implementation-readiness`, `egm-zoom-out`). Lessons can be diffed and survive uninstall, and many schema migrations shrink to reindexing. Concurrent edits are harder, and frontmatter still needs versioning.
 * **Drop the daemon and embeddings at first, using short-lived commands on SQLite with keyword search** (raised by `egm-design`, `egm-structural`, `egm-implementation-readiness`, `egm-codebase-details`). This removes much of the version-skew and failure risk. Keyword search may miss paraphrases, and model load time may rule out short-lived hooks if a model is kept.
 * **Reuse or share a core with `claude-mods/lessons`** (raised by `egm-codebase-details`). `hooks/model.ts` describes itself as a pure model, so it may port. The mods are Claude-only, the API is early access, and low yield may be a warning rather than a head start.
@@ -219,7 +219,7 @@ Static checks only; nothing has been run live.
 
 **Decided by the author:**
 
-* The tool is named `muninn`, not `amem`.
+* The tool is named `crew`, not `amem`.
 * The first priority is learning lessons from the work done in sessions. The first version also has to deliver those lessons and let the engineer see and correct them.
 * The author is the first user, and the goal is to ship to other engineers.
 * The UI must show what has been learned and allow manual edits. Its visual design comes later, through Claude Design.
@@ -244,9 +244,9 @@ Static checks only; nothing has been run live.
 **Working assumptions the author has not contradicted:**
 
 * "Other engineers" means individuals on their own machines. Team sharing is out of scope.
-* The engineer would turn muninn off for wrong lessons that mislead agents without notice, or for irrelevant lessons that waste tokens.
+* The engineer would turn Tracehare Crew off for wrong lessons that mislead agents without notice, or for irrelevant lessons that waste tokens.
 
-**Origin:** muninn started from the author's `lessons` mod in `~/projects/claude-mods`. The author describes that version as Claude-specific and extremely rough, and wants a polished version that does not depend on Claude. It already detects failures, loops and corrections, prices each rule, delivers rules just in time, and tracks whether a failure came back. Its two local stores show every `rules` and `kept` list empty, across a short history. The author says they did not use it enough to test it properly, so the empty stores are not evidence for or against the learning approach. The author treats `claude-mods` as a separate, lightweight side project and not as muninn's base; its ideas can still inform the design.
+**Origin:** Tracehare Crew started from the author's `lessons` mod in `~/projects/claude-mods`. The author describes that version as Claude-specific and extremely rough, and wants a polished version that does not depend on Claude. It already detects failures, loops and corrections, prices each rule, delivers rules just in time, and tracks whether a failure came back. Its two local stores show every `rules` and `kept` list empty, across a short history. The author says they did not use it enough to test it properly, so the empty stores are not evidence for or against the learning approach. The author treats `claude-mods` as a separate, lightweight side project and not as Tracehare Crew's base; its ideas can still inform the design.
 
 **Example behind later stages:** on multi-term estimates in Chargebee repositories, the author lost track of the work in a new thread despite a devlog and an implementation plan. What was missing was a clear view of where unneeded database calls and reverts were being reduced.
 
@@ -254,7 +254,7 @@ Static checks only; nothing has been run live.
 
 **Open decisions, most consequential first.**
 
-1. **Product identity.** Is muninn a memory store, a delivery layer, a lesson extractor, or a measured way to stop repeated instructions? `egm-design` recommends the last, and says this choice settles most of the others.
+1. **Product identity.** Is Tracehare Crew a memory store, a delivery layer, a lesson extractor, or a measured way to stop repeated instructions? `egm-design` recommends the last, and says this choice settles most of the others.
 2. **Definition of "applies".** Which moments count, which matching method is used, and how does a matched lesson repeat or return after compaction?
 3. **Success numbers and stop rule.** What repeat reduction and wrong-lesson rate count as success, and what result narrows or stops the project? `egm-design` offers starting points to test: a 70% drop in covered repeats and at least 90% of delivered lessons judged relevant in a sampled audit.
 4. **Build or extend.** Compete with Memryzed, build on it, contribute to it, or share a core with `claude-mods/lessons`? Which verified difference justifies the choice?
@@ -264,7 +264,7 @@ Static checks only; nothing has been run live.
 8. **Local-only promise.** Is it absolute, or can users opt in to off-machine extraction? If a hosted model wins a comparison, does "local tool" still hold?
 9. **Cross-repo boundary.** What does "across repos" mean, and what must never cross, especially between work and personal repos? Which transcripts are excluded by default?
 10. **Raw session data.** Reviewers differ. `egm-design` advises not copying raw transcripts by default. `egm-implementation-readiness` leans towards a redacted, time-limited archive. `egm-codebase-details` advises copying what is needed at capture time, because old logs may disappear.
-11. **Source of truth.** Are lessons held in repo files, personal files or a private database? Should muninn propose documentation edits even when that reduces its own role?
+11. **Source of truth.** Are lessons held in repo files, personal files or a private database? Should Tracehare Crew propose documentation edits even when that reduces its own role?
 12. **Stage order.** Does outcome tracking, or at least its logging, move into the first stage? Does the UI stay in the first stage or wait for review volume? `egm-comprehension` recommends moving basic tracking up, and `egm-zoom-out` suggests deferring the UI.
 13. **Role of `agents.md`.** Is it a base to trim or background only? `egm-design`, `egm-zoom-out` and `egm-codebase-details` advise against using it as the plan.
 14. **Architecture.** Is a long-running process needed, and who owns database migrations?
@@ -276,8 +276,8 @@ Static checks only; nothing has been run live.
 1. **Client capability table.** Test by hand, on current versions, each client's triggers, injection, compaction signal, transcript fields and MCP launch directory, with Codex hooks and injection first.
 2. **Repeat audit.** Hand-audit two to four weeks of real transcripts. Count repeated instructions and how many a static file would prevent. A crude regex by `egm-codebase-details` matched 20 of 907 prompts in `~/.claude/history.jsonl`, which covers Claude only and is not a baseline.
 3. **Delivery replay.** Hand-write 20 to 30 lessons and replay other real transcripts against simple triggers, counting correct, missed and wrong firings. If this performs poorly with hand-picked lessons, automatic extraction will not rescue the idea.
-4. **Simple baseline.** Run instruction files plus a run index for two weeks, and measure the repeats that remain. Those remaining repeats are what muninn must justify itself against.
-5. **Memryzed read.** Read its full source and run it on the same work. Write one testable claim about what muninn does that Memryzed and native memory do not.
+4. **Simple baseline.** Run instruction files plus a run index for two weeks, and measure the repeats that remain. Those remaining repeats are what Tracehare Crew must justify itself against.
+5. **Memryzed read.** Read its full source and run it on the same work. Write one testable claim about what Tracehare Crew does that Memryzed and native memory do not.
 6. **Extraction comparison.** Hand-label about 50 sessions and compare rule-based and local-model precision.
 7. **Prior work.** Find out why `claude-mods/lessons` may have been empty, and read any results from the scratch path ending in `lessons-live-proj` under `~/.claude/projects/`. No reviewer opened that path.
 

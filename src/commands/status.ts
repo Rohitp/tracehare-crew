@@ -2,7 +2,7 @@ import type { Client } from "@libsql/client";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { home, isPaused, settings } from "../config.js";
+import { crewEnv, home, isPaused, settings } from "../config.js";
 import { repoIdentity } from "../repo/identity.js";
 import { modelCached } from "../embed/model.js";
 import { openDb } from "../store/db.js";
@@ -20,7 +20,7 @@ const HOOK_WORDS: Record<string, string> = { SessionStart: "session start", User
 export type Health = { state: "not-set-up" | "paused" | "waiting" | "working" | "problem"; line: string; lastCall: string | null; errors: string[] };
 
 /**
- * Is muninn working? There's no process to check: Claude Code calls muninn at set moments.
+ * Is Tracehare Crew working? There's no process to check: Claude Code calls Tracehare Crew at set moments.
  * So "working" means its hooks are installed and Claude Code called them recently, with no error since.
  */
 export async function health(db: Client, opts: { hooks?: string[]; paused?: boolean; errorLog?: string } = {}): Promise<Health> {
@@ -29,15 +29,15 @@ export async function health(db: Client, opts: { hooks?: string[]; paused?: bool
   const log = opts.errorLog ?? join(home(), "hook-errors.log");
   // Only errors newer than the last successful call matter: older ones were followed by a working call.
   const errors = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").filter(Boolean).filter((l) => !lastCall || l.slice(0, 24) > lastCall).slice(-3) : [];
-  if (!hooks.length) return { state: "not-set-up", line: "muninn isn't set up on this machine. Run: muninn setup", lastCall, errors };
-  if (opts.paused ?? isPaused()) return { state: "paused", line: "muninn is paused, so your agents aren't told anything. Run: muninn resume", lastCall, errors };
-  if (errors.length) return { state: "problem", line: `muninn had a problem the last time a Claude Code agent called it (${ago(errors.at(-1)!.slice(0, 24))}). The error is below.`, lastCall, errors };
-  if (!lastCall) return { state: "waiting", line: "muninn is set up, but no Claude Code agent has called it yet. Start a Claude Code session in a git repo, send a message, then check again.", lastCall, errors };
-  return { state: "working", line: `muninn is working. A Claude Code agent last called it ${ago(lastCall)}.`, lastCall, errors };
+  if (!hooks.length) return { state: "not-set-up", line: "Tracehare Crew isn't set up on this machine. Run: crew setup", lastCall, errors };
+  if (opts.paused ?? isPaused()) return { state: "paused", line: "Tracehare Crew is paused, so your agents aren't told anything. Run: crew resume", lastCall, errors };
+  if (errors.length) return { state: "problem", line: `Tracehare Crew had a problem the last time a Claude Code agent called it (${ago(errors.at(-1)!.slice(0, 24))}). The error is below.`, lastCall, errors };
+  if (!lastCall) return { state: "waiting", line: "Tracehare Crew is set up, but no Claude Code agent has called it yet. Start a Claude Code session in a git repo, send a message, then check again.", lastCall, errors };
+  return { state: "working", line: `Tracehare Crew is working. A Claude Code agent last called it ${ago(lastCall)}.`, lastCall, errors };
 }
 
 /**
- * `muninn status`: one line per part, each with a mark and words (✓ working, ! needs you, ✗ failed, – skipped),
+ * `crew status`: one line per part, each with a mark and words (✓ working, ! needs you, ✗ failed, – skipped),
  * the reason under anything that needs you, and a last line saying what to run.
  */
 export async function status() {
@@ -54,10 +54,10 @@ export async function status() {
   const hooks = installed();
   const missing = Object.keys(EVENTS["claude-code"]).filter((e) => !hooks.includes(e));
   const { leftAlone } = await import("../config.js");
-  if (leftAlone("claude-code")) rows.push({ m: "skip", name: "Claude Code", text: "left alone, as you chose in setup", why: "muninn setup lets you tick it again" });
-  else if (!hooks.length) rows.push({ m: "need", name: "Claude Code", text: "not connected", why: "its agents aren't told your lessons", fix: "muninn setup" });
-  else if (h.state === "problem") rows.push({ m: "fail", name: "Claude Code", text: "the last call failed", why: h.errors.at(-1)?.slice(25, 160), fix: "muninn connect" });
-  else if (missing.length) rows.push({ m: "need", name: "Claude Code", text: `connected, but not for ${missing.map((e) => HOOK_WORDS[e]).join(", ")}`, fix: "muninn install" });
+  if (leftAlone("claude-code")) rows.push({ m: "skip", name: "Claude Code", text: "left alone, as you chose in setup", why: "crew setup lets you tick it again" });
+  else if (!hooks.length) rows.push({ m: "need", name: "Claude Code", text: "not connected", why: "its agents aren't told your lessons", fix: "crew setup" });
+  else if (h.state === "problem") rows.push({ m: "fail", name: "Claude Code", text: "the last call failed", why: h.errors.at(-1)?.slice(25, 160), fix: "crew connect" });
+  else if (missing.length) rows.push({ m: "need", name: "Claude Code", text: `connected, but not for ${missing.map((e) => HOOK_WORDS[e]).join(", ")}`, fix: "crew install" });
   else { const t = await lastTold("claude-code"); rows.push({ m: "ok", name: "Claude Code", text: t ? `working · last told ${when(t)}` : "connected · not told anything yet", why: t ? undefined : "start a session in a git repo and send a message" }); }
 
   // Cursor and Antigravity hear lessons through rules files in each repo.
@@ -68,10 +68,10 @@ export async function status() {
     const { readdirSync } = await import("node:fs");
     const has = (dir: string, re: RegExp) => { try { return !!root && readdirSync(join(root, dir)).some((f) => re.test(f)); } catch { return false; } };
     const short = repo.split("/").pop();
-    for (const [tool, name, dir, re] of [["antigravity", "Antigravity", ".agents/rules", /^muninn/], ["cursor", "Cursor", ".cursor/rules", /^muninn.*\.mdc$/]] as const) {
+    for (const [tool, name, dir, re] of [["antigravity", "Antigravity", ".agents/rules", /^crew/], ["cursor", "Cursor", ".cursor/rules", /^crew.*\.mdc$/]] as const) {
       if (leftAlone(tool)) { rows.push({ m: "skip", name, text: "left alone, as you chose in setup" }); continue; }
-      if (!r?.[tool].on) { rows.push({ m: "skip", name, text: `off in ${short}`, why: `muninn ${tool} on gives its agent your lessons here` }); continue; }
-      if (root && !has(dir, re)) { rows.push({ m: "need", name, text: `the rules file in ${short} is missing`, why: `so ${name} isn't told your lessons`, fix: "muninn connect" }); continue; }
+      if (!r?.[tool].on) { rows.push({ m: "skip", name, text: `off in ${short}`, why: `crew ${tool} on gives its agent your lessons here` }); continue; }
+      if (root && !has(dir, re)) { rows.push({ m: "need", name, text: `the rules file in ${short} is missing`, why: `so ${name} isn't told your lessons`, fix: "crew connect" }); continue; }
       const t = await lastTold(tool);
       rows.push({ m: "ok", name, text: `told by rules files in ${short}${t ? ` · last told ${when(t)}` : ""}` });
     }
@@ -80,41 +80,41 @@ export async function status() {
   else if (codexPresent()) {
     const ch = installed("codex");
     const t = await lastTold("codex");
-    rows.push(!ch.length ? { m: "need", name: "Codex", text: "not connected", fix: "muninn install" } : t ? { m: "ok", name: "Codex", text: `working · last told ${when(t)}` } : { m: "skip", name: "Codex", text: "hooks added, not checked live yet", why: "trust them in /hooks in Codex before they can run" });
+    rows.push(!ch.length ? { m: "need", name: "Codex", text: "not connected", fix: "crew install" } : t ? { m: "ok", name: "Codex", text: `working · last told ${when(t)}` } : { m: "skip", name: "Codex", text: "hooks added, not checked live yet", why: "trust them in /hooks in Codex before they can run" });
   }
   const { writerState, writerNotice } = await import("../learn/writer.js");
   const writers = writerState(), notice = writerNotice();
   const active = writers.find(w => w.state === "in use");
   const order = writers.map(w => w.label + " (" + w.state + ")").join(", ");
-  const off = (process.env.MUNINN_WRITER || settings().writer) === "none";
+  const off = (crewEnv("WRITER") || settings().writer) === "none";
   rows.push({ m: off ? "skip" : active ? "ok" : "need", name: "LLM",
     text: off ? "turned off" : [notice?.words, order + "."].filter(Boolean).join(" "),
-    ...(!active && !off ? { fix: notice ? "muninn learn once an LLM is available" : "Choose an LLM in muninn ui under Settings." } : {}) });
-  rows.push(modelCached() ? { m: "ok", name: "Model", text: "downloaded" } : { m: "need", name: "Model", text: "not downloaded yet, so sessions aren't read", fix: "muninn learn --all-repos" });
+    ...(!active && !off ? { fix: notice ? "crew learn once an LLM is available" : "Choose an LLM in crew ui under Settings." } : {}) });
+  rows.push(modelCached() ? { m: "ok", name: "Model", text: "downloaded" } : { m: "need", name: "Model", text: "not downloaded yet, so sessions aren't read", fix: "crew learn --all-repos" });
   const lastLearn = await meta("last_learn");
   const stalled = scanStalled();
   if (stalled) {
     const since = new Date(stalled.since).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-    rows.push({ m: "need", name: "Reading sessions", text: `muninn hasn't read your sessions since ${since}, though ${stalled.changed} changed since.`, fix: "muninn learn" });
-  } else rows.push(lastLearn ? { m: "ok", name: "Sessions read", text: `${ago(lastLearn)} · again on its own after you work` } : { m: "need", name: "Sessions read", text: "never", fix: "muninn learn --all-repos" });
+    rows.push({ m: "need", name: "Reading sessions", text: `Tracehare Crew hasn't read your sessions since ${since}, though ${stalled.changed} changed since.`, fix: "crew learn" });
+  } else rows.push(lastLearn ? { m: "ok", name: "Sessions read", text: `${ago(lastLearn)} · again on its own after you work` } : { m: "need", name: "Sessions read", text: "never", fix: "crew learn --all-repos" });
   const { scheduleOn, scheduleSupported, EVERY_HOURS } = await import("./schedule.js");
   if (scheduleSupported()) rows.push(scheduleOn() ? { m: "ok", name: "Background check", text: `every ${EVERY_HOURS} hours` } : { m: "skip", name: "Background check", text: "off", why: "scans start only when a Claude Code or Codex session ends", fix: undefined });
-  if (h.state === "paused") rows.unshift({ m: "need", name: "Paused", text: "agents aren't told anything", fix: "muninn resume" });
+  if (h.state === "paused") rows.unshift({ m: "need", name: "Paused", text: "agents aren't told anything", fix: "crew resume" });
 
   // Things that need a look but aren't one part.
   for (const r of (await db.execute("SELECT tool, client_version, unknown_records FROM scan_counts WHERE unknown_records>0")).rows) rows.push({ m: "need", name: "Log format", text: `${r.unknown_records} ${r.tool} ${r.client_version} records weren't recognised`, why: "the tool may have changed how it writes logs" });
   try {
     const { claudeHasMuninn } = await import("../mcp/install.js");
-    if (claudeHasMuninn() === false) rows.push({ m: "need", name: "Ask from chat", text: "secondnature's MCP server isn't listed in Claude Code", why: "close running Claude Code sessions first", fix: "muninn mcp install" });
+    if (claudeHasMuninn() === false) rows.push({ m: "need", name: "Ask from chat", text: "Tracehare Crew's MCP server isn't listed in Claude Code", why: "close running Claude Code sessions first", fix: "crew mcp install" });
   } catch { /* status shouldn't fail on this */ }
   try {
     const { archiveDir } = await import("../store/sessions.js");
     const { readdirSync, statSync } = await import("node:fs");
     const newest = readdirSync(archiveDir(), { recursive: true }).map((f) => { try { return statSync(join(archiveDir(), String(f))).mtimeMs; } catch { return 0; } }).reduce((a, b) => Math.max(a, b), 0);
-    if (!newest || Date.now() - newest > 20 * 86_400_000) rows.push({ m: "need", name: "Old sessions", text: `${newest ? "not copied for over 20 days" : "not copied yet"}`, why: "logs in Claude Code are deleted after 30 days", fix: "muninn learn --all-repos" });
+    if (!newest || Date.now() - newest > 20 * 86_400_000) rows.push({ m: "need", name: "Old sessions", text: `${newest ? "not copied for over 20 days" : "not copied yet"}`, why: "logs in Claude Code are deleted after 30 days", fix: "crew learn --all-repos" });
   } catch { /* nothing archived yet is covered by Sessions read */ }
 
-  const out = [`${c.bold(`secondnature ${version()}`)}${c.dim(` · checked at ${clock()}`)}`, ""];
+  const out = [`${c.bold(`Tracehare Crew ${version()}`)}${c.dim(` · checked at ${clock()}`)}`, ""];
   for (const r of rows) {
     out.push(`${mark[r.m]()} ${c.bold(pad(r.name, 16))}${r.m === "need" || r.m === "fail" ? (r.m === "fail" ? c.fail(r.text) : c.warn(r.text)) : r.m === "skip" ? c.dim(r.text) : r.text}`);
     if (r.why) out.push(c.dim(`${" ".repeat(19)}${r.why}`));

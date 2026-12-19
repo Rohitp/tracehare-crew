@@ -5,8 +5,8 @@ import { OWN_RUN_MARK } from "../logs/types.js";
 import { redact } from "../privacy/redact.js";
 
 /**
- * Questions worth asking muninn about a repo, shown under the Ask box: written from its real recent work, so they
- * name real things ("Why did we publish as secondnature?") rather than generic ones.
+ * Questions worth asking Tracehare Crew about a repo, shown under the Ask box: written from its real recent work, so they
+ * name real things ("Why did we publish as Tracehare Crew?") rather than generic ones.
  */
 const key = (repo: string | null) => `ask_suggestions:${repo ?? "*"}`;
 export const SUGGESTIONS = 4;

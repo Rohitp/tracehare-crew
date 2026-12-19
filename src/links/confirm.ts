@@ -7,7 +7,7 @@ import { redact } from "../privacy/redact.js";
 import { unvec } from "../store/sessions.js";
 
 /**
- * Your Claude checks the links muninn can only guess at: whether a decision really led to some work, whether a newer
+ * Your Claude checks the links Tracehare Crew can only guess at: whether a decision really led to some work, whether a newer
  * decision replaces an older one, and what an outcome changed outside the repo. Each judgement is kept, so nothing
  * is asked twice; a "no" is remembered as rejected and never proposed again.
  */
@@ -53,7 +53,7 @@ async function confirmSupersedes(db: Client, runner: Runner): Promise<number> {
 }
 
 const Outside = z.array(z.object({ i: z.number(), outside: z.array(z.string().max(80)).max(6) }));
-/** Outcomes not yet looked at: what each changed outside the repo, in a short name each ("npm package secondnature"). */
+/** Outcomes not yet looked at: what each changed outside the repo, in a short name each ("npm package tracehare-crew"). */
 async function confirmOutside(db: Client, runner: Runner): Promise<number> {
   const outcomes = (await db.execute(`SELECT id, repo_id, title, result FROM plan_outcomes WHERE outside_checked=0 ORDER BY at DESC LIMIT ${BATCH}`)).rows;
   if (!outcomes.length) return 0;
@@ -62,7 +62,7 @@ async function confirmOutside(db: Client, runner: Runner): Promise<number> {
     const steps = (await db.execute({ sql: "SELECT text FROM plan_items WHERE outcome_id=? AND status != 'removed' LIMIT 15", args: [String(o.id)] })).rows.map((r) => redact(String(r.text)));
     items.push({ i, work: redact(`${o.title}: ${o.result}`), steps });
   }
-  const reply = parse(await ask(runner, `${HEAD}For each piece of WORK, list what it changed outside the code repository, as short names: a package published or released ("npm package secondnature"), a hosted repository renamed or its settings changed ("GitHub repo renamed to Rohitp/secondnature"), a settings or config file on the engineer's machine ("~/.claude/settings.json"), an external service, account or production database. Only what the steps show was changed, not merely read or mentioned.
+  const reply = parse(await ask(runner, `${HEAD}For each piece of WORK, list what it changed outside the code repository, as short names: a package published or released ("npm package tracehare-crew"), a hosted repository renamed or its settings changed ("GitHub repo renamed to Rohitp/tracehare-crew"), a settings or config file on the engineer's machine ("~/.claude/settings.json"), an external service, account or production database. Only what the steps show was changed, not merely read or mentioned.
 Do NOT count normal code flow: commits, pushes, pull requests opened or merged, branches, tags, CI runs, or data the tool itself keeps for this project. Most work changes nothing outside: return an empty list then. Reply with only a JSON array of {"i": number, "outside": [strings]}.\n\nWORK: ${JSON.stringify(items, null, 1)}`), Outside);
   for (const v of reply) {
     const o = outcomes[v.i]; if (!o) continue;

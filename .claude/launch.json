@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "muninn-ui",
+      "name": "crew-ui",
       "runtimeExecutable": "node",
       "runtimeArgs": ["dist/cli.js", "ui", "--no-open", "--port", "4848"],
       "port": 4848

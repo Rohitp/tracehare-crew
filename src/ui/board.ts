@@ -13,7 +13,7 @@ export { plain, roleName } from "./words.js";
 
 export function askSentence(q: Pick<QueryRow,"query"|"surface"|"results"|"branch">, role?: string, tool?: string) {
   const subject = agentName(roleName(role), tool).replace(/^./, c => c.toUpperCase());
-  const verb = Object.hasOwn(verbs, q.surface) ? verbs[q.surface] : "asked muninn for help";
+  const verb = Object.hasOwn(verbs, q.surface) ? verbs[q.surface] : "asked Tracehare Crew for help";
   if (q.surface === "where_left_off" && q.branch)
     return `${subject} read where the last session on ${plain(q.branch)} left off.`;
   const search = ["search_history","recall","ask","get_related","related","list_lessons"].includes(q.surface);

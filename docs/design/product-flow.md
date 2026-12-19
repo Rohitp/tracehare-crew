@@ -1,15 +1,15 @@
-# muninn: product model, flows and the tech behind them
+# Tracehare Crew: product model, flows and the tech behind them
 
 Status: **proposed** (30 Nov 2026). For discussion. Nothing here is built.
 
-This replaces the screen-by-screen growth of the last month with one model of what muninn is.
+This replaces the screen-by-screen growth of the last month with one model of what Tracehare Crew is.
 It builds on [runs, lessons and evals](runs-lessons-evals.md) (the learning loop) and keeps the
 [design language](../design-language.md) (calm and plain). The brief for Claude Design is
 [claude-design-brief.md](claude-design-brief.md).
 
 ## 1. Why a redesign
 
-What the engineer runs into today, measured on `main` at `aec1436` and in `~/.muninn`:
+What the engineer runs into today, measured on `main` at `aec1436` and in `~/.tracehare-crew`:
 
 - **Too many lessons.** 83 suggestions waiting, 21 kept. In this repo, 35 waiting and 9 kept.
 - **Duplicates.** About a third of the waiting suggestions here say "close to lesson X". Two pairs
@@ -20,7 +20,7 @@ What the engineer runs into today, measured on `main` at `aec1436` and in `~/.mu
   CLAUDE.md edits, output trims), out-of-date memory lines, triggers and lesson questions each have
   their own table and their own place on the page. To the engineer they are all "something
   agents will be told, waiting for my OK".
-- **The plan is edited in two places.** Agents write notes, muninn rewrites the plan, and the page
+- **The plan is edited in two places.** Agents write notes, Tracehare Crew rewrites the plan, and the page
   also lets the engineer tick items, add steps and edit the goal. The engineer has said the plan
   is only for agents.
 - **Proof that mostly says "can't tell".** 5 of 9 kept lessons here.
@@ -31,10 +31,10 @@ What the engineer runs into today, measured on `main` at `aec1436` and in `~/.mu
 
 One per line. Each is open to debate; the ones marked **(decided)** came from the engineer.
 
-1. **The plan is for agents. (decided, 30 Nov)** Agents write `plan_note`s, muninn rewrites the
+1. **The plan is for agents. (decided, 30 Nov)** Agents write `plan_note`s, Tracehare Crew rewrites the
    plan, agents read it. The engineer can read it but not edit it. No checkboxes, no "add a next
    step", no goal editing. To change the plan, the engineer tells an agent, and the agent's note
-   changes it. Optional `PLAN.md` in the repo stays, written by muninn only.
+   changes it. Optional `PLAN.md` in the repo stays, written by Tracehare Crew only.
 2. **One object the engineer reviews: a lesson.** A lesson is "something agents get told". How it
    reaches them is a property, not a separate kind:
    - told **every session**,
@@ -50,7 +50,7 @@ One per line. Each is open to debate; the ones marked **(decided)** came from th
    shown as a before/after), already covered (adds evidence only), or noise. Only "new" makes a new
    card. Turned-down lessons block their look-alikes (as today).
 5. **A budget for what's told every session.** At most 10 per repo plus 5 for every repo. Past that,
-   muninn asks which one to move to "when a word comes up" or "when searched". This keeps the
+   Tracehare Crew asks which one to move to "when a word comes up" or "when searched". This keeps the
    start of every session short.
 6. **At most 5 to review at a time,** ranked: seen in more sessions, has a check, costs more when it
    happens. The rest wait in order and are never shown as a big number.
@@ -70,18 +70,18 @@ One per line. Each is open to debate; the ones marked **(decided)** came from th
 
 | Object | What it is | Who writes it | Engineer can |
 |---|---|---|---|
-| **Lesson** | Something agents get told, with how and when | muninn suggests, engineer keeps | keep, don't keep, edit wording, change how it's told, switch off, retire |
-| **Run** | What agents did: sessions, roles, steps, cost, handoffs | muninn, from logs | read, open in Tracehare, mark a step "this went wrong" |
+| **Lesson** | Something agents get told, with how and when | Tracehare Crew suggests, engineer keeps | keep, don't keep, edit wording, change how it's told, switch off, retire |
+| **Run** | What agents did: sessions, roles, steps, cost, handoffs | Tracehare Crew, from logs | read, open in Tracehare, mark a step "this went wrong" |
 | **Case** | A marked step plus "what should have happened" | engineer | edit, delete |
-| **Check result** | Did a lesson's problem happen in this session | muninn | read |
-| **Plan** | A branch's goal, where it stands, next, decisions | muninn, from agents' notes | read only |
-| **History** | Every exchange, redacted, plus facts and notes | muninn | search, ask |
+| **Check result** | Did a lesson's problem happen in this session | Tracehare Crew | read |
+| **Plan** | A branch's goal, where it stands, next, decisions | Tracehare Crew, from agents' notes | read only |
+| **History** | Every exchange, redacted, plus facts and notes | Tracehare Crew | search, ask |
 
 ## 4. The flows
 
 ### A. First run: the mirror
 
-1. `npx secondnature setup`: finds tools, says what it reads and sends, reads past sessions.
+1. `npx tracehare-crew setup`: finds tools, says what it reads and sends, reads past sessions.
 2. Opens the page on **Home**: "Across 212 sessions you told your agents the same 6 things more
    than once." The top 5, already merged, each with its sessions and dates.
 3. Keep in one click each. Nothing else on the page asks for anything.
@@ -104,7 +104,7 @@ One per line. Each is open to debate; the ones marked **(decided)** came from th
 
 Three ways in, one result:
 
-- In a chat: "that was wrong, it should have run the tests first" → the agent calls muninn's
+- In a chat: "that was wrong, it should have run the tests first" → the agent calls Tracehare Crew's
   `suggest_lesson` with the step it's about.
 - In the panel: **This went wrong** on what the agent just did.
 - On a run page: **This went wrong** on a step.
@@ -116,7 +116,7 @@ Result: a case, and a lesson suggestion at the top of the review (or an edit to 
 1. Each kept lesson carries its sentence (decision 7).
 2. A lesson that keeps failing moves to Home as the next step: "Agents were told X in 6 sessions and
    it happened in 4. Rewrite it?" With a suggested rewrite.
-3. `muninn report --page` stays the shareable proof.
+3. `crew report --page` stays the shareable proof.
 
 ### F. Agent teams and long runs (Full)
 
@@ -128,7 +128,7 @@ Result: a case, and a lesson suggestion at the top of the review (or an edit to 
 
 ### G. Ask
 
-The Ask box on every page, and `muninn ask`, and MCP in any chat. Answers cite lessons, plans and
+The Ask box on every page, and `crew ask`, and MCP in any chat. Answers cite lessons, plans and
 sessions with dates.
 
 ### H. Where a branch stands (Full)
@@ -148,13 +148,13 @@ read-only, with "updated by <session> at <time>" on each part.
 | End dates | none | `lessons.until`; delivery skips past it; Home asks to retire |
 | Runs | `runs` JSON blob | A trace store: sessions, turns, steps and marks (§5a); deliveries recorded as steps; export in Tracehare's shape |
 | Cases | none | `cases` table: step, run, what should have happened, check |
-| Plan | `POST /api/plan` with add / edit / close / reopen / status | Remove engineer edits from the page and API; keep `plan_note` and muninn's rewrite |
+| Plan | `POST /api/plan` with add / edit / close / reopen / status | Remove engineer edits from the page and API; keep `plan_note` and Tracehare Crew's rewrite |
 | Page | 6 tabs, 4 lesson sub-tabs | Lite: Home, Lessons, Ask. Full: + Runs, Branches, Settings |
 | CLI | ~25 commands | Keep `setup`, `ui`, `review`, `ask`, `recall`, `runs`, `report`, `share`, `pr`. The rest become flags or page actions. To list per command when built |
 
 ## 5a. The trace store
 
-What the brief calls a trace, in tables. Built from the logs muninn already reads
+What the brief calls a trace, in tables. Built from the logs Tracehare Crew already reads
 (`src/logs/types.ts`: typed, agent, cmd, file, interrupt; plus subagents, launches, agent
 messages, team events, workflow runs, deliveries).
 
@@ -181,10 +181,10 @@ Rules:
 - **Backfill**: steps are built for past sessions from the archive on the first scan after the
   migration, newest first, in the background.
 
-**Export to Tracehare** (`muninn runs export <id>` and "Open in Tracehare"), in Tracehare's JSON
+**Export to Tracehare** (`crew runs export <id>` and "Open in Tracehare"), in Tracehare's JSON
 ingest shape (`agent-workbench/docs/ingest-json.md`):
 
-| muninn | Tracehare |
+| Tracehare Crew | Tracehare |
 |---|---|
 | run | run (`agent` = repo, `name` = branch, `tags.roles`) |
 | session | step of kind `agent`, child of the run, `name` = role |
@@ -193,9 +193,9 @@ ingest shape (`agent-workbench/docs/ingest-json.md`):
 | command, file | `tool_call`, `tool_name` = `bash` / `read` / `edit` / `search`, status from failed |
 | waiting for the developer | `approval_wait` with `requested_from` = developer |
 | handoff approved / sent back | `decision` |
-| muninn told, check, marked wrong | `other`, with `muninn.*` attributes |
+| Tracehare Crew told, check, marked wrong | `other`, with `Tracehare Crew.*` attributes |
 
-Tracehare's checks then run on muninn's runs as they are, and lesson check results go out as
+Tracehare's checks then run on Tracehare Crew's runs as they are, and lesson check results go out as
 `tracehare.eval/v1` (suite = repo lessons, case = lesson, attempt = session).
 
 ## 6. Build order

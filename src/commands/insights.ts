@@ -35,7 +35,7 @@ export type Insights = {
   skills: { name: string; uses: number }[];
   waiting: { suggestions: number; changes: number };
   spend: { calls: number; costUsd: number };
-  /** Questions agents asked secondnature (MCP tools or muninn ask; a person's terminal questions left out). */
+  /** Questions agents asked Tracehare Crew (MCP tools or crew ask; a person's terminal questions left out). */
   asked: { count: number; found: number; bySurface: { surface: string; count: number }[]; nothing: string[] };
   /** Autonomous runs (a main session and the agents it handed work to) that ended in the window. */
   runs: { count: number; minutes: number; tokens: number; sentBack: number; rework: number; reworkTokens: number; stallMinutes: number; blockersLeft: { workflows: number; issues: number }; byRole: { role: string; tokens: number; share: number }[]; findings: string[] };
@@ -134,7 +134,7 @@ export function spendLines(c: SpendBreakdown, top = 6): string[] {
 }
 const k = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} billion` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 /** Each way of asking, in plain words. */
-const ASKED_HOW: Record<string, string> = { search_history: "searched past sessions", open_results: "opened search matches", get_plan: "read the branch plan", where_left_off: "read where the last session left off", get_week: "read the recent week", get_related: "looked up what a decision led to", list_lessons: "listed lessons", list_repos: "listed repos", suggest_lesson: "suggested a lesson", get_runs: "read how agent teams did", plan_note: "said what they were doing", review_lesson: "reviewed a lesson", ask: "ran muninn ask", recall: "ran muninn recall", related: "ran muninn related" };
+const ASKED_HOW: Record<string, string> = { search_history: "searched past sessions", open_results: "opened search matches", get_plan: "read the branch plan", where_left_off: "read where the last session left off", get_week: "read the recent week", get_related: "looked up what a decision led to", list_lessons: "listed lessons", list_repos: "listed repos", suggest_lesson: "suggested a lesson", get_runs: "read how agent teams did", plan_note: "said what they were doing", review_lesson: "reviewed a lesson", ask: "ran crew ask", recall: "ran crew recall", related: "ran crew related" };
 export function insightsText(i: Insights): string {
   const out: string[] = [];
   const where = i.repo ? i.repo.split("/").pop() : "all repos";
@@ -187,12 +187,12 @@ export function insightsText(i: Insights): string {
     for (const f of r.findings) out.push(`  ${f}`);
   }
   if (i.skills.length) { out.push("", "Skills you applied"); for (const s of i.skills) out.push(`  ${s.name}: used ${s.uses} time(s)`); }
-  if (i.waiting.suggestions || i.waiting.changes) out.push("", `Waiting for you: ${[i.waiting.suggestions ? `${i.waiting.suggestions} suggested lesson(s)` : "", i.waiting.changes ? `${i.waiting.changes} proposed change(s)` : ""].filter(Boolean).join(" and ")}. Open muninn ui.`);
-  out.push("", `muninn's own LLM calls: ${i.spend.calls}${i.spend.costUsd ? `, about $${i.spend.costUsd.toFixed(2)}` : ""}.`);
+  if (i.waiting.suggestions || i.waiting.changes) out.push("", `Waiting for you: ${[i.waiting.suggestions ? `${i.waiting.suggestions} suggested lesson(s)` : "", i.waiting.changes ? `${i.waiting.changes} proposed change(s)` : ""].filter(Boolean).join(" and ")}. Open crew ui.`);
+  out.push("", `Tracehare Crew's own LLM calls: ${i.spend.calls}${i.spend.costUsd ? `, about $${i.spend.costUsd.toFixed(2)}` : ""}.`);
   return out.join("\n");
 }
 
-/** muninn insights [--days 7] [--all-repos] */
+/** crew insights [--days 7] [--all-repos] */
 export async function insights(args: string[]) {
   const at = args.indexOf("--days");
   const days = at >= 0 ? Math.max(1, Number(args[at + 1]) || 7) : 7;

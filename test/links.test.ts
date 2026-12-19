@@ -32,7 +32,7 @@ async function seed() {
   return { db, d, counts: await buildLinks(db, sessions) };
 }
 
-describe("links between things muninn keeps", () => {
+describe("links between things Tracehare Crew keeps", () => {
   it("links steps, sessions, commits and files from recorded facts, and a decision to the work it led to by meaning", async () => {
     const { db, d, counts } = await seed();
     expect(counts).toMatchObject({ part_of: 2, built_in: 2, ships_in: 1, made_in: 1, motivates: 1, touches: 1 });
@@ -80,7 +80,7 @@ describe("links your Claude checks, and links you set", () => {
   const reply = (p: string) => {
     if (p.includes("directly shaped or led to")) return '[{"i":0,"led":false}]';
     if (p.includes("replaces the older")) return '[{"i":0,"replaces":true}]';
-    if (p.includes("changed outside the code repository")) return JSON.stringify([...p.matchAll(/"i": (\d+)/g)].map((m) => ({ i: Number(m[1]), outside: m[1] === "0" ? ["npm package secondnature"] : [] })));
+    if (p.includes("changed outside the code repository")) return JSON.stringify([...p.matchAll(/"i": (\d+)/g)].map((m) => ({ i: Number(m[1]), outside: m[1] === "0" ? ["npm package tracehare-crew"] : [] })));
     return "[]";
   };
   it("rejects a led-to link your Claude says is only similar, and never proposes it again", async () => {
@@ -101,7 +101,7 @@ describe("links your Claude checks, and links you set", () => {
     expect((await related(db, "decision", d)).find((g) => g.rel === "supersedes")).toMatchObject({ label: "Replaced by", items: [expect.objectContaining({ id: later })] });
     const h = await getHistory(db, repo, "main");
     expect(h.decisions.find((x) => x.id === d)!.links!.replacedBy).toEqual(["Keep every session searchable, but with a vector index per repo"]);
-    expect(h.outcomes.flatMap((o) => o.links?.outside ?? [])).toEqual(["npm package secondnature"]);
+    expect(h.outcomes.flatMap((o) => o.links?.outside ?? [])).toEqual(["npm package tracehare-crew"]);
     expect(Number((await db.execute("SELECT count(*) n FROM plan_outcomes WHERE outside_checked=0")).rows[0]!.n)).toBe(0);
   });
   it("lets you unlink and link by describing both, and keeps your choice through rebuilds", async () => {

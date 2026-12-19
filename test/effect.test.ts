@@ -31,7 +31,7 @@ describe("whether a role's lesson worked", () => {
     await live("builder"); await live("reviewer");
     const notTold = await roleEffects(db, repo);
     expect(notTold.map((e) => e.verdict)).toEqual(["not_told", "not_told"]);
-    for (const role of ["builder", "reviewer"]) { mkdirSync(join(root, ".worktrees", role, ".agents", "rules"), { recursive: true }); writeFileSync(join(root, ".worktrees", role, ".agents", "rules", "muninn.md"), `- ${role}: check edge cases before you are done`); }
+    for (const role of ["builder", "reviewer"]) { mkdirSync(join(root, ".worktrees", role, ".agents", "rules"), { recursive: true }); writeFileSync(join(root, ".worktrees", role, ".agents", "rules", "crew.md"), `- ${role}: check edge cases before you are done`); }
     const [a, b] = (await roleEffects(db, repo)).sort((x, y) => x.role.localeCompare(y.role));
     expect(a).toMatchObject({ role: "builder", verdict: "working", before: { runs: 2, problems: 5, rate: 2.5 }, after: { runs: 2, problems: 1, rate: 0.5 }, told: { rulesFile: true } });
     expect(b).toMatchObject({ role: "reviewer", verdict: "working", before: { runs: 2, problems: 5, per: 3 }, after: { runs: 2, problems: 1, per: 4, rate: 0.25 } });

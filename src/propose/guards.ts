@@ -81,7 +81,7 @@ registerApplier("guard", (p, root) => {
   if (!root) return "Couldn't find this repo's folder on this machine.";
   const file = join(root, LOCAL_SETTINGS);
   let s: Record<string, any> = {};
-  if (existsSync(file)) { try { s = JSON.parse(readFileSync(file, "utf8")); } catch { return `${file} isn't valid JSON, so muninn left it alone.`; } }
+  if (existsSync(file)) { try { s = JSON.parse(readFileSync(file, "utf8")); } catch { return `${file} isn't valid JSON, so Tracehare Crew left it alone.`; } }
   const list = String(p.payload.list ?? "ask");
   s.permissions ??= {}; s.permissions[list] ??= [];
   if (!s.permissions[list].includes(p.payload.rule)) s.permissions[list].push(p.payload.rule);

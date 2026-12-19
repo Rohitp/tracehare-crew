@@ -16,7 +16,7 @@ export type Report = { fixes: FixSaving[]; lessons: LessonReport[]; lastLearn: s
 
 /**
  * Whether kept lessons worked. "Seen again" means the same moment (a repeat, a correction, a failure)
- * turned up in a session after the lesson was kept. Evidence is only updated when muninn learn runs.
+ * turned up in a session after the lesson was kept. Evidence is only updated when crew learn runs.
  */
 export async function reportData(db: Client, repo: string | null, sessions?: Session[]): Promise<Report> {
   // Output trims you applied, and what each saved. Sessions are read from the logs only when there's a trim to measure.
@@ -24,7 +24,7 @@ export async function reportData(db: Client, repo: string | null, sessions?: Ses
   const fixes = anyTrim ? await (await import("../learn/savings.js")).fixSavings(db, repo, sessions ?? (await import("../logs/discover.js")).scanLogs().sessions) : [];
   const where = repo ? "AND (l.repo_id=? OR l.scope='global')" : "";
   const lessons = (await db.execute({ sql: `SELECT l.id,l.text,l.kind,l.signal,l.repo_id,coalesce(l.reviewed_at,l.created_at) kept,l.always_on,(SELECT group_concat(pattern, ', ') FROM triggers t WHERE t.lesson_id=l.id) kw FROM lessons l WHERE l.status='live' AND (l.added_by IS NOT 'agent' OR l.checked_at IS NOT NULL) ${where} ORDER BY kept DESC`, args: repo ? [repo] : [] })).rows;
-  // A tool gets lessons if muninn's hook runs there, whether or not anything matched.
+  // A tool gets lessons if Tracehare Crew's hook runs there, whether or not anything matched.
   const toolsWithDelivery = new Set((await db.execute("SELECT DISTINCT tool FROM deliveries WHERE outcome NOT IN ('unsupported_client')")).rows.map((r) => String(r.tool)));
   const cursorOn = String((await db.execute("SELECT value FROM meta WHERE key='cursor_repos'")).rows[0]?.value ?? "[]");
   const out: LessonReport[] = [];
@@ -52,7 +52,7 @@ export async function reportData(db: Client, repo: string | null, sessions?: Ses
       if (tool && toolsWithDelivery.has(String(tool))) missedInDeliveredTools.push(String(r.at).slice(0, 10));
     }
     let verdict: string; let fix: LessonReport["fix"] = null;
-    if (after === 0 && grouped) verdict = sent ? "Told to agents. muninn can't tell from your messages alone whether this exact problem came back." : "Not told yet: it goes out from your next session.";
+    if (after === 0 && grouped) verdict = sent ? "Told to agents. Tracehare Crew can't tell from your messages alone whether this exact problem came back." : "Not told yet: it goes out from your next session.";
     else if (after === 0) verdict = sent ? "Not seen again since you kept it." : route === "search only" ? "Not seen again. It isn't sent automatically, only found by search." : "Not seen again, and not sent yet.";
     else if (missedInDeliveredTools.length && !l.always_on) {
       const dates = [...new Set(missedInDeliveredTools)].map((d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" })).join(", ");
@@ -70,7 +70,7 @@ export async function reportData(db: Client, repo: string | null, sessions?: Ses
   }
   const lastLearn = String((await db.execute("SELECT value FROM meta WHERE key='last_learn'")).rows[0]?.value ?? "");
   const h = (await db.execute({ sql: `SELECT count(*) n, (SELECT count(*) FROM deliveries WHERE handoff_id IS NOT NULL) d FROM handoffs ${repo ? "WHERE repo_id=?" : ""}`, args: repo ? [repo] : [] })).rows[0]!;
-  // What muninn itself cost over the last 30 days, and what it added to agents' context. All repos, since calls aren't per repo.
+  // What Tracehare Crew itself cost over the last 30 days, and what it added to agents' context. All repos, since calls aren't per repo.
   const days = 30; const since = new Date(Date.now() - days * 86_400_000).toISOString();
   const spend = (await db.execute({ sql: "SELECT what, count(*) calls, sum(input_tokens+output_tokens+cache_read+cache_write) tokens, sum(cost_usd) cost, count(cost_usd) priced FROM llm_calls WHERE ts>=? GROUP BY what ORDER BY tokens DESC", args: [since] })).rows
     .map((r) => ({ what: String(r.what), calls: Number(r.calls), tokens: Number(r.tokens ?? 0), costUsd: Number(r.priced) ? Number(r.cost) : null }));
@@ -84,7 +84,7 @@ export async function report(args: string[]) {
   const sessions = (await import("../logs/discover.js")).scanLogs().sessions;
   const { proofData, proofHtml, headline } = await import("../learn/proof.js");
   const proof = await proofData(db, repo, sessions);
-  // muninn report --page [file]: the proof as one HTML page to send someone.
+  // crew report --page [file]: the proof as one HTML page to send someone.
   const pageAt = args.indexOf("--page");
   if (pageAt >= 0) {
     const { home } = await import("../config.js");
@@ -112,7 +112,7 @@ export async function report(args: string[]) {
     console.log(`  Kept ${l.keptAt.slice(0, 10)}, ${l.route}. Sent ${l.sent} time(s) in ${l.sentSessions} session(s). Seen in ${l.before} session(s) before you kept it.`);
     console.log(`  ${l.verdict}`);
     const st = proof.lessons.find((x) => x.id === l.id)?.stale;
-    if (st) console.log(`  Stale: ${st.detail} Retire it with "muninn retire ${l.id.slice(0, 8)}".`);
+    if (st) console.log(`  Stale: ${st.detail} Retire it with "crew retire ${l.id.slice(0, 8)}".`);
   }
   if (roles.length) {
     console.log("\nLessons for one role in a team of agents, measured on workflow runs before and since:");
@@ -127,8 +127,8 @@ export async function report(args: string[]) {
   console.log(`\nHandoffs: ${r.handoffs.written}, ${r.handoffs.delivered} delivered.`);
   console.log(`\nLast ${r.days} days, all repos:`);
   console.log(`  Added to agents' context: about ${r.delivered.tokens.toLocaleString()} tokens across ${r.delivered.sessions} session(s).`);
-  if (!r.spend.length) console.log("  muninn's own LLM calls: none recorded yet.");
+  if (!r.spend.length) console.log("  Tracehare Crew's own LLM calls: none recorded yet.");
   for (const x of r.spend) console.log(`  ${x.what}: ${x.calls} call(s), ${x.tokens.toLocaleString()} tokens${x.costUsd != null ? `, about $${x.costUsd.toFixed(2)} at list price` : ""}`);
   console.log(`  Kept lessons whose problem came back after keeping: ${r.lessons.filter((l) => l.after > 0).length} of ${r.lessons.length}.`);
-  console.log(`"Seen again" is updated when muninn learn runs. Last run: ${r.lastLearn ? r.lastLearn.slice(0, 16).replace("T", " ") : "never"}.`);
+  console.log(`"Seen again" is updated when crew learn runs. Last run: ${r.lastLearn ? r.lastLearn.slice(0, 16).replace("T", " ") : "never"}.`);
 }

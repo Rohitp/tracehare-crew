@@ -119,7 +119,7 @@ describe("edits to instruction files", () => {
     await apply(db, p!.id);
     expect(readFileSync(join(root, "CLAUDE.md"), "utf8")).toContain("Run tests with pnpm test.");
     writeFileSync(join(root, "CLAUDE.md"), "# Repo\n\nchanged by hand\n");
-    await expect(undo(db, p!.id)).rejects.toThrow(/changed after muninn applied/);
+    await expect(undo(db, p!.id)).rejects.toThrow(/changed after Tracehare Crew applied/);
   });
 });
 
@@ -151,7 +151,7 @@ describe("insights", () => {
 });
 
 describe("ignoring a repo", () => {
-  it("removes what muninn kept for it, keeps it off the list, and tells agents nothing there", async () => {
+  it("removes what Tracehare Crew kept for it, keeps it off the list, and tells agents nothing there", async () => {
     const { ignoreRepo, unignoreRepo } = await import("../src/store/ignore.js");
     const { createLesson, decide } = await import("../src/store/lessons.js");
     const { deliver } = await import("../src/deliver/hook.js");

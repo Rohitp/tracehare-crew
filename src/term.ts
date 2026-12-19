@@ -43,13 +43,13 @@ export async function friendlyError(e: unknown): Promise<string> {
     try {
       const { scanRunning } = await import("./commands/auto.js");
       const { statSync } = await import("node:fs"); const { home } = await import("./config.js");
-      if (scanRunning()) who = ` (muninn learn, started at ${clock(new Date(statSync(join(home(), "auto.lock")).mtimeMs))})`;
+      if (scanRunning()) who = ` (crew learn, started at ${clock(new Date(statSync(join(home(), "auto.lock")).mtimeMs))})`;
     } catch { /* say it without the name */ }
-    return `${mark.fail()} ${c.bold("Couldn't open secondnature's data.")}
-  Another muninn command is using it right now${who}. Wait for it to finish,
+    return `${mark.fail()} ${c.bold("Couldn't open Tracehare Crew's data.")}
+  Another crew command is using it right now${who}. Wait for it to finish,
   then run this again.
 
-  ${c.dim("Still stuck after 10 minutes?")} ${c.cmd("muninn status")} ${c.dim("shows what's running.")}`;
+  ${c.dim("Still stuck after 10 minutes?")} ${c.cmd("crew status")} ${c.dim("shows what's running.")}`;
   }
-  return `${mark.fail()} ${c.bold(msg.split("\n")[0] ?? msg)}\n  ${c.dim("If it keeps happening,")} ${c.cmd("muninn status")} ${c.dim("checks every part.")}`;
+  return `${mark.fail()} ${c.bold(msg.split("\n")[0] ?? msg)}\n  ${c.dim("If it keeps happening,")} ${c.cmd("crew status")} ${c.dim("checks every part.")}`;
 }

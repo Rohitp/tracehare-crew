@@ -6,7 +6,7 @@ import { useHome } from "./helpers.js";
 
 beforeEach(() => useHome());
 
-describe("muninn ask only returns lessons that match", () => {
+describe("crew ask only returns lessons that match", () => {
   it("needs most of the question's words, and its most distinctive one", async () => {
     const db = await openDb();
     await createLesson(db, { repo_id: null, scope: "global", text: "When ruff check reports errors, fix them before re-running; the chain fails the same way otherwise.", source: "manual", status: "live", by: "t" });

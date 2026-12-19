@@ -6,7 +6,7 @@ import { normCommand, repeats } from "./signals.js";
 /**
  * The waste index: for each command (and each file read), how much output it showed agents, how often it ran,
  * how often it printed what an earlier run had already printed, and whether the agent then used what it was shown.
- * It's step 1 of learned waste reduction: before muninn suggests a fix it needs to know where the tokens went.
+ * It's step 1 of learned waste reduction: before Tracehare Crew suggests a fix it needs to know where the tokens went.
  */
 export type WasteRow = {
   /** The command with paths and numbers taken out ("npm test", "pytest <path>"), or "read <file>". */
@@ -18,7 +18,7 @@ export type WasteRow = {
   tokens: number; avgTokens: number; maxTokens: number;
   /** Runs whose output mostly repeated an earlier run's in the same session. */
   repeated: number;
-  /** Of the runs muninn could judge, how many the agent went on to use (quoted, opened or acted on something in the output). Null when none could be judged. */
+  /** Of the runs Tracehare Crew could judge, how many the agent went on to use (quoted, opened or acted on something in the output). Null when none could be judged. */
   used: number | null; judged: number;
   /**
    * Estimated dollars: each output is read once as fresh input, then again from the prompt cache on every later

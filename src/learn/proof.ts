@@ -20,7 +20,7 @@ export type Stale = { reason: "missing_path" | "missing_command" | "did_nothing"
 export type ProvenLesson = LessonReport & { outcome: Outcome; sessionsSince: number; stale: Stale | null };
 export type Proof = { repo: string | null; at: string; lessons: ProvenLesson[]; counts: Record<Outcome, number>; stale: number; report: Report };
 
-/** Sessions since a lesson was kept before muninn says whether it worked. */
+/** Sessions since a lesson was kept before Tracehare Crew says whether it worked. */
 export const PROOF_MIN_SESSIONS = 3;
 
 const startOf = (s: Session) => s.events.reduce((m, e) => (e.ts && (!m || e.ts < m) ? e.ts : m), "");
@@ -102,7 +102,7 @@ td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; white-space:no
 .stale { color:var(--bad); font-size:13px; margin-top:4px; }
 </style></head><body><main>
 <h1>Did the lessons work? · ${esc(where)}</h1>
-<div class="sub">secondnature report, ${day}. Lessons are short notes kept from earlier coding-agent sessions and told to agents in later ones.</div>
+<div class="sub">Tracehare Crew report, ${day}. Lessons are short notes kept from earlier coding-agent sessions and told to agents in later ones.</div>
 <p class="big">${esc(headline(p))}</p>
 <div class="stats">
   <div class="stat"><b>${p.counts.worked}</b>worked</div>
@@ -121,7 +121,7 @@ ${order.flatMap((o) => p.lessons.filter((l) => l.outcome === o)).map(row).join("
 </table></div>` : `<p class="sub">No kept lessons yet.</p>`}
 <h2>How this is measured</h2>
 <div class="method">
-<p>Each lesson comes from a problem muninn saw in session logs: a repeated correction, a command that failed before it worked, a wrong path. After a lesson is kept, muninn watches later sessions for the same problem.</p>
+<p>Each lesson comes from a problem Tracehare Crew saw in session logs: a repeated correction, a command that failed before it worked, a wrong path. After a lesson is kept, Tracehare Crew watches later sessions for the same problem.</p>
 <p><b>Worked</b> means agents were told the lesson, at least ${PROOF_MIN_SESSIONS} sessions have run since, and the problem hasn't come back. <b>Came back</b> means it showed up again in a session where the lesson had its chance (it was told there, or the session started after it was kept). Anything with fewer sessions, or never told, is <b>too early to tell</b>; it isn't counted as a win.</p>
 <p><b>Stale</b> means the lesson names a file, make target or script that is no longer in the repo, or agents were told it and the problem still came back in two or more sessions.</p>
 <p>Limits: these are counts from one person's sessions, not a controlled test. A model upgrade or a change in the work can move them. Token savings are estimates at list price, counting the prompt cache re-reading output on later turns.</p>

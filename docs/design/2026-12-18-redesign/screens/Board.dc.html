@@ -37,7 +37,7 @@ a{color:inherit}
 
 <sc-if value="{{isNone}}" hint-placeholder-val="{{ false }}">
 <div class="sn-sec">
-<x-import component-from-global-scope="Tracehare.EmptyState" kind="waiting" title="No runs yet." body="A run shows here when an agent starts in a repo muninn reads. Teams of agents that start each other show as one run, with lines between them." example="muninn ui --repos" example-label="See which repos muninn reads" example-kind="terminal"></x-import>
+<x-import component-from-global-scope="Tracehare.EmptyState" kind="waiting" title="No runs yet." body="A run shows here when an agent starts in a repo Tracehare Crew reads. Teams of agents that start each other show as one run, with lines between them." example="crew ui --repos" example-label="See which repos Tracehare Crew reads" example-kind="terminal"></x-import>
 </div>
 </sc-if>
 
@@ -142,7 +142,7 @@ a{color:inherit}
 </section>
 
 <section class="sn-sec" aria-labelledby="asked">
-<div class="sn-sec__head"><h2 id="asked">What agents asked muninn, last hour</h2></div>
+<div class="sn-sec__head"><h2 id="asked">What agents asked Tracehare Crew, last hour</h2></div>
 <div class="sn-rows">
 <div class="sn-row"><div>The fixer looked up “payment provider for tests” and found nothing, so it asked you.</div><div class="sn-row__side">19:44</div></div>
 <div class="sn-row"><div>The coordinator looked up “partial refunds” and found 2 lessons and yesterday's run.</div><div class="sn-row__side">19:21</div></div>

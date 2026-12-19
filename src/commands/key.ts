@@ -41,7 +41,7 @@ export async function testKey() {
   if ("error" in reply) {
     const { kind, message, until } = reply.error;
     if (kind !== "error" && currentProvider() === r.provider) pause("api", kind, message, until);
-    return { ok: false, words: kind === "auth" ? `Your ${name} key was refused. Run \`muninn key set ${r.provider}\` to replace it.` : message };
+    return { ok: false, words: kind === "auth" ? `Your ${name} key was refused. Run \`crew key set ${r.provider}\` to replace it.` : message };
   }
   if (currentProvider() === r.provider) clearAiOut("api");
   return { ok: true, words: `Your ${name} key works (${reply.usage.model} replied).` };
@@ -60,7 +60,7 @@ export async function keyCommand([action, arg, ...extra]: string[]) {
     console.log(apiModel ? `Saved the model for ${providers[currentProvider()]}.` : "Cleared the model choice.");
     return;
   }
-  if (!["set", "remove", "provider"].includes(action ?? "")) throw new Error("Use muninn key set, remove, provider, model or test.");
+  if (!["set", "remove", "provider"].includes(action ?? "")) throw new Error("Use crew key set, remove, provider, model or test.");
   const p = provider(arg), name = providers[p];
   if (action === "remove") {
     changeKey(p, null);
@@ -74,5 +74,5 @@ export async function keyCommand([action, arg, ...extra]: string[]) {
   }
   selectProvider(p);
   console.log(`Using ${name} for API calls.`);
-  if (!settings().apiModel) console.log(p === "anthropic" ? `Summaries use ${anthropicModel("background")}. Lessons use ${anthropicModel("judge")}.` : "Choose a model with `muninn key model <name>`.");
+  if (!settings().apiModel) console.log(p === "anthropic" ? `Summaries use ${anthropicModel("background")}. Lessons use ${anthropicModel("judge")}.` : "Choose a model with `crew key model <name>`.");
 }

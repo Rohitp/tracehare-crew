@@ -14,7 +14,7 @@ const NEWER = "When a report introduces a name, say in plain words what it is, a
 async function seed() {
   const db = await openDb();
   for (const r of ["github.com/me/servanda", "github.com/me/workbench"]) await db.execute({ sql: "INSERT INTO repos (id,paths) VALUES (?,'[]')", args: [r] });
-  // Kept for every repo, but learned in another repo: the case muninn used to miss.
+  // Kept for every repo, but learned in another repo: the case Tracehare Crew used to miss.
   const older = await createLesson(db, { repo_id: "github.com/me/servanda", text: OLDER, source: "inferred", status: "live", by: "person", vector: await vec(OLDER), why: "You asked what a name meant." });
   await decide(db, older, { global: true, alwaysOn: true });
   const newer = await createLesson(db, { repo_id: "github.com/me/workbench", text: NEWER, source: "inferred", status: "proposed", by: "learn", vector: await vec(NEWER) });

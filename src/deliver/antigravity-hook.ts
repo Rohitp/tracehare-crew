@@ -1,6 +1,7 @@
+import { writeSettings } from "../commands/settings-json.js";
 import type { Client } from "@libsql/client";
-import { existsSync, mkdirSync, readFileSync, copyFileSync, writeFileSync } from "node:fs";
-import { isPaused } from "../config.js";
+import { existsSync, mkdirSync, readFileSync, copyFileSync } from "node:fs";
+import { crewEnv, isPaused } from "../config.js";
 import { ignoredRepos } from "../store/ignore.js";
 import { repoIdentity } from "../repo/identity.js";
 import { homedir } from "node:os";
@@ -8,14 +9,14 @@ import { dirname, join } from "node:path";
 import { deliver, hookAnswers } from "./hook.js";
 
 /**
- * muninn in Antigravity's hooks (antigravity.google/docs/hooks), for what rules files can't do: speak up mid-run.
- * After a command fails, muninn checks for the same failure in a row, as it does in Claude Code; the warning
+ * Tracehare Crew in Antigravity's hooks (antigravity.google/docs/hooks), for what rules files can't do: speak up mid-run.
+ * After a command fails, Tracehare Crew checks for the same failure in a row, as it does in Claude Code; the warning
  * waits until Antigravity's next model turn (PreInvocation), the one point where a hook can add text the agent reads.
  * Keyword lessons that match what you typed go along too. Antigravity doesn't say which event a hook is for,
- * so each of muninn's hook commands names it.
+ * so each of Tracehare Crew's hook commands names it.
  */
-export const antigravityHooksFile = () => process.env.MUNINN_ANTIGRAVITY_HOOKS ?? join(homedir(), ".gemini", "config", "hooks.json");
-const KEY = "muninn";
+export const antigravityHooksFile = () => crewEnv("ANTIGRAVITY_HOOKS") ?? join(homedir(), ".gemini", "config", "hooks.json");
+const KEY = "crew";
 
 /** Antigravity writes tool arguments JSON-encoded a second time ("\"ls\""). */
 const unquote = (v: unknown) => { if (typeof v === "string" && v.length > 1 && v.startsWith('"') && v.endsWith('"')) { try { return JSON.parse(v); } catch { /* as is */ } } return v; };
@@ -57,25 +58,27 @@ export async function antigravityHook(db: Client, event: string, input: AgInput)
   return null;
 }
 
-/** Adds or removes muninn's hooks in Antigravity's global hooks file, keeping everything else and a backup. */
+/** Adds or removes Tracehare Crew's hooks in Antigravity's global hooks file, keeping everything else and a backup. */
 export function setAntigravityHooks(command: (event: string) => string, on: boolean): boolean {
   const file = antigravityHooksFile();
   if (!existsSync(dirname(dirname(file))) && on) return false; // Antigravity isn't installed (~/.gemini is missing)
   let cfg: Record<string, unknown> = {};
   if (existsSync(file)) {
     const raw = readFileSync(file, "utf8");
-    if (raw.trim()) { try { cfg = JSON.parse(raw); } catch { throw new Error(`${file} isn't valid JSON, so muninn left it alone.`); } }
+    if (raw.trim()) { try { cfg = JSON.parse(raw); } catch { throw new Error(`${file} isn't valid JSON, so Tracehare Crew left it alone.`); } }
   }
-  if (!on) { if (!(KEY in cfg)) return false; delete cfg[KEY]; writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n"); return true; }
+  const legacy = JSON.stringify(cfg.muninn ?? {}).includes("hook --client antigravity");
+  if (legacy) delete cfg.muninn;
+  if (!on) { if (!legacy && !(KEY in cfg)) return false; delete cfg[KEY]; writeSettings(file, cfg); return true; }
   const want = {
     PostToolUse: [{ matcher: "run_command", hooks: [{ type: "command", command: command("PostToolUse"), timeout: 5 }] }],
     PreInvocation: [{ type: "command", command: command("PreInvocation"), timeout: 5 }],
   };
   // Already as wanted: change nothing, and say nothing.
-  if (JSON.stringify(cfg[KEY]) === JSON.stringify(want)) return false;
-  if (existsSync(file)) copyFileSync(file, `${file}.muninn-backup`);
+  if (!legacy && JSON.stringify(cfg[KEY]) === JSON.stringify(want)) return false;
+  if (existsSync(file)) copyFileSync(file, `${file}.crew-backup`);
   cfg[KEY] = want;
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
+  writeSettings(file, cfg);
   return true;
 }

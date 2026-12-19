@@ -4,18 +4,18 @@ import { repoIdentity } from "../repo/identity.js";
 import { openDb } from "../store/db.js";
 
 /**
- * muninn plan                        where this branch stands: goal, where it stands, next steps, recent decisions
- * muninn plan tidy [--all-repos]     rewrites each branch's plan as a short summary, checked against git
- * muninn plan history [--all-repos]  groups finished steps into outcomes and fills in decisions' reasons, for the page
- * muninn plan notes --repo R --branch B   folds agents' plan_note notes into the plan (started by plan_note itself)
+ * crew plan                        where this branch stands: goal, where it stands, next steps, recent decisions
+ * crew plan tidy [--all-repos]     rewrites each branch's plan as a short summary, checked against git
+ * crew plan history [--all-repos]  groups finished steps into outcomes and fills in decisions' reasons, for the page
+ * crew plan notes --repo R --branch B   folds agents' plan_note notes into the plan (started by plan_note itself)
  */
 export async function planCmd(args: string[]) {
   if (args[0] === "history") return historyCmd(args);
   if (args[0] === "notes") return notesCmd(args);
   if (!args[0]) return showPlan();
-  if (args[0] !== "tidy") { console.log('Usage: muninn plan [tidy|history] [--all-repos]'); return; }
+  if (args[0] !== "tidy") { console.log('Usage: crew plan [tidy|history] [--all-repos]'); return; }
   const runner = pickRunner();
-  if (!runner) { console.error("Choose an LLM in Settings in muninn ui."); process.exitCode = 1; return; }
+  if (!runner) { console.error("Choose an LLM in Settings in crew ui."); process.exitCode = 1; return; }
   const db = await openDb();
   const here = args.includes("--all-repos") ? null : repoIdentity(process.cwd());
   if (!args.includes("--all-repos") && !here) { console.error("This folder is not in a git repo. Run it inside one, or use --all-repos."); process.exitCode = 1; return; }
@@ -47,7 +47,7 @@ async function notesCmd(args: string[]) {
 
 async function historyCmd(args: string[]) {
   const runner = pickRunner("background");
-  if (!runner) { console.error("Choose an LLM in Settings in muninn ui."); process.exitCode = 1; return; }
+  if (!runner) { console.error("Choose an LLM in Settings in crew ui."); process.exitCode = 1; return; }
   const db = await openDb();
   const here = args.includes("--all-repos") ? null : repoIdentity(process.cwd());
   if (!args.includes("--all-repos") && !here) { console.error("This folder is not in a git repo. Run it inside one, or use --all-repos."); process.exitCode = 1; return; }
@@ -65,18 +65,18 @@ async function historyCmd(args: string[]) {
   }
 }
 
-/** `muninn plan`: this branch's plan, short, then where to change it. */
+/** `crew plan`: this branch's plan, short, then where to change it. */
 async function showPlan() {
   const { c, mark, next } = await import("../term.js");
   const { getPlan } = await import("../plan/plan.js");
   const { currentBranch } = await import("../handoff/handoff.js");
   const repo = repoIdentity(process.cwd());
-  if (!repo) { console.log(`${mark.need()} This folder isn't in a git repo, and plans are kept per branch.\n${next("cd", "into a repo, then run muninn plan again")}`); return; }
+  if (!repo) { console.log(`${mark.need()} This folder isn't in a git repo, and plans are kept per branch.\n${next("cd", "into a repo, then run crew plan again")}`); return; }
   const branch = currentBranch(process.cwd()) ?? "main";
   const p = await getPlan(await openDb(), repo, branch);
   const out = [`${c.bold(`Plan for ${branch}`)}${c.dim(` · ${repo.split("/").pop()}`)}`, ""];
   if (!p.goal && !p.status && !p.open.length && !p.decisions.length) {
-    out.push("No plan for this branch yet. secondnature builds one from your sessions here as you work.");
+    out.push("No plan for this branch yet. Tracehare Crew builds one from your sessions here as you work.");
     console.log(out.join("\n")); return;
   }
   const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });

@@ -1,10 +1,10 @@
 ## What this proposes
 
-muninn is a local command-line tool with no background process. It reads an engineer's Claude Code and Codex logs and proposes lessons with evidence, mainly from instructions repeated in at least 3 sessions. It stores them in one libSQL file. Stage 1 is `muninn learn`, which lists candidates for the engineer to keep, edit or reject. Stage 2 adds hooks that deliver lessons by simple trigger matching, an MCP server and `muninn ask` for search and "how do I run X?", a local UI, and an append-only delivery log. Work proceeds through a spike, Stage 1 and Stage 2, with proposed numeric checks, and later stages stay in outline.
+Tracehare Crew is a local command-line tool with no background process. It reads an engineer's Claude Code and Codex logs and proposes lessons with evidence, mainly from instructions repeated in at least 3 sessions. It stores them in one libSQL file. Stage 1 is `crew learn`, which lists candidates for the engineer to keep, edit or reject. Stage 2 adds hooks that deliver lessons by simple trigger matching, an MCP server and `crew ask` for search and "how do I run X?", a local UI, and an append-only delivery log. Work proceeds through a spike, Stage 1 and Stage 2, with proposed numeric checks, and later stages stay in outline.
 
 ## How the existing system works, per this document
 
-No muninn code is described as existing yet. The repo's existing files appear only as items to move, modify or delete (`agents.md`, `docs/implementation-plan.md`, `docs/devlog.md`, `design_draft.md`). Coding agents today rely on instruction files that don't learn and per-tool memory that doesn't move between tools. Engineers therefore repeat instructions, and nothing shows why a lesson was lost or ignored. Both vendors write logs in unstable formats, and Claude Code keeps logs for 30 days. Claude Code documents `PreToolUse` text as arriving too late to stop that call, and Codex requires the engineer to trust each hook.
+No Tracehare Crew code is described as existing yet. The repo's existing files appear only as items to move, modify or delete (`agents.md`, `docs/implementation-plan.md`, `docs/devlog.md`, `design_draft.md`). Coding agents today rely on instruction files that don't learn and per-tool memory that doesn't move between tools. Engineers therefore repeat instructions, and nothing shows why a lesson was lost or ignored. Both vendors write logs in unstable formats, and Claude Code keeps logs for 30 days. Claude Code documents `PreToolUse` text as arriving too late to stop that call, and Codex requires the engineer to trust each hook.
 
 **Paraphrase limits:** I could not paraphrase how the token lesson reaches the agent before the run (Finding 1). I also could not paraphrase which Stage 2 parts are unproven (Finding 2). My paraphrase describes those flows only at the level the document states them.
 
@@ -82,7 +82,7 @@ CUJ 2 promises delivery "before the run where the tool allows it" but doesn't sa
 - No plan item recounts repeats after delivery starts.
 - The sample size, the judge and the meaning of "relevant" are missing.
 - The measure at line 114 is named "wrong or irrelevant" but counts only relevance.
-- The instruction-file comparison has no duration, sequence or pass number, even though line 64 says muninn "has to do better."
+- The instruction-file comparison has no duration, sequence or pass number, even though line 64 says Tracehare Crew "has to do better."
 
 **10. Severity: Major**
 **Affected Scope:** Lines 148-150, 536, 684-777
@@ -118,7 +118,7 @@ The hook table doesn't separate Claude Code from Codex, or documented behaviour 
 - No gate follows item 23.
 - The document doesn't say what happens if Codex can't deliver, yet line 92 is an unconditional goal for both tools.
 - "Before Stage 2" (386) places the tests ahead of Stage 2, while item 23 sits inside it, after the go decision.
-- "Where a tool cannot do this, muninn says so" (99) has no described mechanism beyond a README support table, which line 754 describes only in terms of Cursor.
+- "Where a tool cannot do this, Tracehare Crew says so" (99) has no described mechanism beyond a README support table, which line 754 describes only in terms of Cursor.
 
 **14. Severity: Nit**
 **Affected Scope:** Lines 217, 340-341

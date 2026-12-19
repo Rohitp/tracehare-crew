@@ -12,7 +12,7 @@ async function server() {
   console.log = orig;
   const link = logs[0]!.match(/http:\/\/\S+/)![0];
   const base = link.split("/?")[0]!; const token = link.split("t=")[1]!;
-  return (path: string, body: unknown) => fetch(`${base}${path}`, { method: "POST", headers: { "x-muninn-token": token, "content-type": "application/json" }, body: JSON.stringify(body) });
+  return (path: string, body: unknown) => fetch(`${base}${path}`, { method: "POST", headers: { "x-crew-token": token, "content-type": "application/json" }, body: JSON.stringify(body) });
 }
 
 describe("keeping a suggestion: where it applies and who hears it", () => {

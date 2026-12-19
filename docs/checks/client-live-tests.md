@@ -10,8 +10,8 @@ Results of hands-on checks from `docs/checks/client-capabilities.md`. Each used 
 | M2: `UserPromptSubmit` | Pass. Input adds `prompt`, `prompt_id`, `permission_mode` |
 | `PostToolUseFailure` on a failed Bash call | Pass. Input adds `tool_name`, `tool_input.command`, `error` ("Exit code 1"), `duration_ms` |
 | Output shape | `{"hookSpecificOutput":{"hookEventName":"<event>","additionalContext":"<text>"}}` works for all three |
-| muninn's real hook on the author's 4 kept lessons | Pass. The model quoted both always-on lessons word for word |
-| Hook time, muninn's real hook | 0.31-0.40 s per run, about half of it Node start-up |
+| Tracehare Crew's real hook on the author's 4 kept lessons | Pass. The model quoted both always-on lessons word for word |
+| Hook time, Tracehare Crew's real hook | 0.31-0.40 s per run, about half of it Node start-up |
 
 All runs used `claude -p`. Interactive sessions, compaction and `SubagentStart` are not tested yet.
 

@@ -1,4 +1,4 @@
-// Publishes a new version of secondnature in one step: checks, tests, build, npm, git tag, GitHub release.
+// Publishes a new version of Tracehare Crew in one step: checks, tests, build, npm, git tag, GitHub release.
 //
 //   pnpm release patch        0.1.0 → 0.1.1 (fixes)
 //   pnpm release minor        0.1.0 → 0.2.0 (new features)

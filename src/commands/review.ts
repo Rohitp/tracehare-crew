@@ -25,14 +25,14 @@ export function suggestKeyword(text: string): string {
   return words.filter(usefulKeyword).sort((a, b) => b.length - a.length)[0] ?? "";
 }
 const HOW = `
-  How kept lessons reach your agent, once you run "muninn install":
+  How kept lessons reach your agent, once you run "crew install":
     a  Always-on: sent at the start of every session in this repo, and again after compaction.
        Use it for things that apply to most work here.
     k  Keyword: sent when your prompt contains a word you choose, or a failed command does.
        Example: keyword "estimate" sends the lesson with "run the estimate tests".
        Use it for one task, test suite or script.
     n  Neither: kept and searchable, never sent automatically.
-  You can change this later with "muninn edit <id>".`;
+  You can change this later with "crew edit <id>".`;
 
 export async function similar(db: Client, l: Lesson): Promise<{ lesson: Lesson; score: number } | null> {
   if (!l.repo_id) return null;
@@ -59,7 +59,7 @@ export const isPreference = (l: { text: string; suggested_scope?: string | null 
 
 export type Defaults = { route: "always" | "keyword" | "none"; keywords: string[]; global: boolean };
 /**
- * What muninn would pick, so most reviews are one keypress or one click:
+ * What Tracehare Crew would pick, so most reviews are one keypress or one click:
  * how-you-work lessons always-on everywhere; notes and command fixes on their keywords; the rest always-on here.
  */
 export function defaultRoute(l: Pick<Lesson, "text" | "kind" | "signal" | "suggested_keywords" | "suggested_scope" | "requested_when">): Defaults {

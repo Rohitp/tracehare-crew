@@ -1,4 +1,4 @@
-# Stage 7 Critic Report: `docs/designs/muninn.md`, lines 1-533
+# Stage 7 Critic Report: `docs/designs/crew.md`, lines 1-533
 
 **Round 1 result:** 2 Blockers, 21 Majors and 14 Nits after merging duplicates. The reviewers raised 81 findings in total. This round is not clean.
 
@@ -24,7 +24,7 @@
   - The example trigger is the script's command. At `UserPromptSubmit`, it matches only if the prompt contains a keyword or that command. "Kick off the overnight run" may not.
   - At `PostToolUse`, it fires after the call. For a foreground script that could be hours later, after the failures described at lines 37-38.
   - `PreToolUse` is excluded until tested (lines 305-308), and `client-capabilities.md` line 25 says its text arrives with the tool result on Claude Code.
-  - Always-on is the remaining route. It is undefined (nothing says who sets it), and it amounts to an instruction-file line, which is the baseline muninn must beat.
+  - Always-on is the remaining route. It is undefined (nothing says who sets it), and it amounts to an instruction-file line, which is the baseline Tracehare Crew must beat.
   - Both clients document prompt-time context, so "where the tool allows it" blames the client for what may be a limit of the trigger design.
 - **Suggested:** trace the token and `caffeinate` lessons through each client, from evidence to generated trigger to delivery moment. Make always-on a defined review step with a default for setup lessons. Weaken line 97 if only prompt-time delivery can arrive first.
 
@@ -104,7 +104,7 @@
 - **Sources:** `design-1-10`, `structural-1-8`, `style-1-8`
 - **Finding:**
   - Spike item 3 covers Node start-up and opening the store. It omits repo resolution, matching, the log write and lock waits.
-  - A hook that times out on a lock held by `muninn learn` may not be able to record the timeout, so line 315's "every delivery, skip and timeout" isn't guaranteed (reviewer inference).
+  - A hook that times out on a lock held by `crew learn` may not be able to record the timeout, so line 315's "every delivery, skip and timeout" isn't guaranteed (reviewer inference).
   - The 500 ms limit reads as fixed while the 100 ms p95 aim has no test or evidence. "Never block the agent" conflicts with a hook that can run for 500 ms. Test 17 is open.
   - Line 505 doesn't rule out `npx` in hook commands, and line 303 starts a process on every tool call.
 - **Suggested:** spike a full hook run under concurrent writes, add a side-file fallback for log writes, and prohibit `npx` in hook commands.
@@ -114,14 +114,14 @@
 ### C11. The delivery table reads as confirmed, and tests have no decision rules
 - **Scope:** lines 97-99, 294-308, 310-312, 386, 522
 - **Sources:** `design-1-5`, `structural-1-9`, `structural-1-10`, `style-1-11`
-- **Finding:** Every row has the same certainty, though nothing was tested live and evidence differs by client. Line 386 is the only general caveat, and it maps no test to a row. It also places the tests after Stage 1, although Stage 1's trigger work assumes their answers. "Muninn says so" (line 99) has no mechanism.
+- **Finding:** Every row has the same certainty, though nothing was tested live and evidence differs by client. Line 386 is the only general caveat, and it maps no test to a row. It also places the tests after Stage 1, although Stage 1's trigger work assumes their answers. "Tracehare Crew says so" (line 99) has no mechanism.
 
 | Design detail | Evidence state | Gap in the design |
 |---|---|---|
 | Codex restore after compaction (line 301) | `client-capabilities.md` line 28: documented matcher, runs on a later turn, not seen delivering. Test 6 | Text may arrive after the first post-compaction action, and no meaning is given for late or absent restore |
 | Context on `UserPromptSubmit` and `PostToolUse` | Line 3: nothing tested live. Claude Code hooks page and all OpenAI pages read through a summariser (line 55) | CUJ promises assume delivery works |
 | Subagent delivery | Test 5 is open | Never mentioned, though a subagent could run the long script |
-| Hooks in headless runs | Lines 36 and 65, tests 12-14 | Not addressed, so muninn could inject into scripted runs |
+| Hooks in headless runs | Lines 36 and 65, tests 12-14 | Not addressed, so Tracehare Crew could inject into scripted runs |
 | Output shape | Line 74: Codex requires `hookSpecificOutput`. Line 75 reports unclear failures | Line 296 only says "returns text" |
 | Pre-call refusal (lines 305-308) | Test 3 is open | No plan if refusal does not work |
 
@@ -143,20 +143,20 @@
 - **Finding:**
   - "Codex" hides a split between CLI 0.133.0, the app's 0.155 build and newer documentation (`client-capabilities.md` lines 15, 73). No minimum or target version is stated.
   - Line 295 assumes a user experience, but the check documents only a requirement. Trust is tied to the hook's hash, so a changed hook needs review again (line 72). Whether upgrades or pinned `npx` versions change the hash is reviewer inference.
-  - Test 15 asks whether untrusted hooks fail silently. A hook that doesn't run writes nothing, so `muninn status` can't separate that from no match, and CUJ 5's promise isn't supported.
-  - Line 313 can't be enforced by code that never starts, for example when `muninn` or Node 22 is missing from the hook's `PATH`.
+  - Test 15 asks whether untrusted hooks fail silently. A hook that doesn't run writes nothing, so `crew status` can't separate that from no match, and CUJ 5's promise isn't supported.
+  - Line 313 can't be enforced by code that never starts, for example when `crew` or Node 22 is missing from the hook's `PATH`.
 - **Suggested:** name the versions each claim covers, log each hook invocation as a heartbeat, have `status` compare heartbeats with recent sessions in client logs, and use an absolute command path at install.
 
 ### C14. Hooks may run in Cursor, which the design excludes
 - **Scope:** lines 137, 158-159, 217, 294-296, 315, 529
 - **Sources:** `design-1-6`, `structural-1-13`, `style-1-17`
-- **Finding:** Cursor imports Claude Code hooks by default, reading `.claude/settings.local.json`, `.claude/settings.json` and `~/.claude/settings.json`, and maps the events muninn uses (`client-capabilities.md` lines 24, 84). The design doesn't say which settings file install writes to or how `muninn hook` identifies its client. Effects could include wrong `tool` values in the log, misapplied limits and delivery in an unsupported client. Test 16 hasn't run.
+- **Finding:** Cursor imports Claude Code hooks by default, reading `.claude/settings.local.json`, `.claude/settings.json` and `~/.claude/settings.json`, and maps the events Tracehare Crew uses (`client-capabilities.md` lines 24, 84). The design doesn't say which settings file install writes to or how `crew hook` identifies its client. Effects could include wrong `tool` values in the log, misapplied limits and delivery in an unsupported client. Test 16 hasn't run.
 - **Suggested:** detect the calling client, define the behaviour (such as logging and returning nothing for Cursor), and add test 16 to the pre-Stage 2 set.
 
 ### C15. "Delivery" and "receives" exceed the evidence
 - **Scope:** lines 103, 105, 182-183, 315-317
 - **Source:** `style-1-16`
-- **Finding:** Line 317 correctly says the log proves only what muninn sent, but CUJ 2 says "the agent receives" the lesson and the UI shows what was "delivered". The check file requires a made-up fact test to prove delivery. Define a logged delivery as "sent by the hook" and use that meaning throughout.
+- **Finding:** Line 317 correctly says the log proves only what Tracehare Crew sent, but CUJ 2 says "the agent receives" the lesson and the UI shows what was "delivered". The check file requires a made-up fact test to prove delivery. Define a logged delivery as "sent by the hook" and use that meaning throughout.
 
 ### C16. Delivery limits work against compaction recovery
 - **Scope:** lines 98, 300-301, 310-311, 510
@@ -179,13 +179,13 @@
 ### C18. Nothing keeps logs scanned or the command index built after the first run
 - **Scope:** lines 111-113, 187, 202-204, 285, 289, 296, 330, 335-337, 364, 373
 - **Sources:** `design-1-11`, `structural-1-18`, `structural-1-20`
-- **Finding:** `muninn learn` is the only scan named. Evidence can disappear with Claude Code's 30-day default retention (`client-capabilities.md` lines 29, 64), and Codex retention is unknown. The Repeats measure needs later scans and the baseline may be thin. CUJ 3 assumes Repo B "has been scanned" and CUJ 5 reports "last capture", but neither step is described.
+- **Finding:** `crew learn` is the only scan named. Evidence can disappear with Claude Code's 30-day default retention (`client-capabilities.md` lines 29, 64), and Codex retention is unknown. The Repeats measure needs later scans and the baseline may be thin. CUJ 3 assumes Repo B "has been scanned" and CUJ 5 reports "last capture", but neither step is described.
 - **Suggested:** define when scanning happens, such as an incremental scan from a session hook, and check its time cost. State the baseline's minimum history.
 
 ### C19. Untrusted commands and lesson results reach agents without approval
 - **Scope:** lines 96, 324-328, 335-339, 503-504
 - **Source:** `design-1-12`
-- **Finding:** Line 504 says anything not typed by the engineer waits for approval, but the command index has no approval step. README code blocks, CI files and logged commands reach agents through `find_command`, and a hostile README could supply one. "Muninn never runs the command" doesn't help, because the agent can. Search doesn't say whether `proposed` lessons are returned or how results are marked as untrusted.
+- **Finding:** Line 504 says anything not typed by the engineer waits for approval, but the command index has no approval step. README code blocks, CI files and logged commands reach agents through `find_command`, and a hostile README could supply one. "Tracehare Crew never runs the command" doesn't help, because the agent can. Search doesn't say whether `proposed` lessons are returned or how results are marked as untrusted.
 - **Suggested:** return only `live` lessons to agents, label command results by source and trust as data, and correct line 504.
 
 ### C20. The instruction-file argument conflicts with the evidence, and the baseline omits auto memory
@@ -193,7 +193,7 @@
 - **Sources:** `design-1-13`, `structural-1-22`, `style-1-19` (Nit)
 - **Finding:**
   - Lines 50 and 395 treat instruction files as separate, but Claude Code reads `AGENTS.md` when no `CLAUDE.md` exists, and Codex reads `AGENTS.md` (`client-capabilities.md` line 37). One file can serve both, which strengthens the risk at line 63.
-  - Claude Code's auto memory is on by default, saves corrections, loads each session and is re-injected after compaction (lines 37, 68). It has no alternatives entry and isn't in the baseline, so muninn could get credit for repeats it would have stopped anyway.
+  - Claude Code's auto memory is on by default, saves corrections, loads each session and is re-injected after compaction (lines 37, 68). It has no alternatives entry and isn't in the baseline, so Tracehare Crew could get credit for repeats it would have stopped anyway.
   - OpenMemory and agentmemory are unassessed, and that work sits under Future Improvements despite being a release prerequisite.
 - **Suggested:** correct the claim, add built-in memory as an alternative and baseline, and run a cheap instruction-file trial on the token case before Stage 2.
 
@@ -221,13 +221,13 @@
 
 | Id | Scope | Finding | Sources |
 |---|---|---|---|
-| N1 | 18, 85, 287-290, 502-503 | "Nothing leaves the machine" should be limited to muninn's own network use, since lesson text enters agent context. "Secrets are removed" describes best-effort detection as a guarantee. "Redacted quotes only" omits lesson text and logged commands, which can carry inline credentials. | `design-1-16`, `style-1-21` |
-| N2 | 288 | High-entropy checks conflict with the tool muninn may borrow rules from (`memryzed-read.md` line 164). Commit hashes in quotes are a false-positive risk. | `design-1-17` |
+| N1 | 18, 85, 287-290, 502-503 | "Nothing leaves the machine" should be limited to Tracehare Crew's own network use, since lesson text enters agent context. "Secrets are removed" describes best-effort detection as a guarantee. "Redacted quotes only" omits lesson text and logged commands, which can carry inline credentials. | `design-1-16`, `style-1-21` |
+| N2 | 288 | High-entropy checks conflict with the tool Tracehare Crew may borrow rules from (`memryzed-read.md` line 164). Commit hashes in quotes are a false-positive risk. | `design-1-17` |
 | N3 | 86, 369, 505, 511 | "One command removes everything" is really `uninstall` plus `purge`, and the downloaded model isn't mentioned. | `design-1-19`, `structural-1-26`, `style-1-22` |
 | N4 | 321, 344, 373-374 | `import` is undefined and could bypass approval. The UI has approve, but the CLI list has no equivalent. | `design-1-20`, `structural-1-27` |
 | N5 | 75-78, 174-175, 290, 502 | The "optional" model download has no path for refused consent, though line 76 relies on the model. No integrity check is stated. | `design-1-21`, `style-1-23` |
 | N6 | 300, 358 | Nothing says how a lesson becomes `global`, which matters for mixed-employer logs. | `design-1-22` |
-| N7 | 485-490 | The Memryzed entry is firmer than its source: "found bugs" came from a static read, "none of muninn's main differences" overstates the UI row, Apache-2.0 omits GitHub's `NOASSERTION`, and "137 days" needs an as-of date. The build-or-extend choice is missing from the decisions table. | `design-1-23`, `structural-1-28`, `style-1-20` |
+| N7 | 485-490 | The Memryzed entry is firmer than its source: "found bugs" came from a static read, "none of Tracehare Crew's main differences" overstates the UI row, Apache-2.0 omits GitHub's `NOASSERTION`, and "137 days" needs an as-of date. The build-or-extend choice is missing from the decisions table. | `design-1-23`, `structural-1-28`, `style-1-20` |
 | N8 | 16, 74, 127, 180, 190, 194, 254, 284, 289, 420, 427, 434 | Subjective wording ("useful first run", "strongest few", "junk", "stand out", "fewer moving parts", "behaved strangely", "cleaned-up", "old"). "Any engineer" conflicts with line 514. CUJ 2 hard-codes a tunable threshold. "30-day" should say "default" (`cleanupPeriodDays`). | `design-1-24`, `style-1-27` |
 | N9 | 9, 221, 500, 519, 526 | Additional Resources and Future Improvements nest under Non-Functional Requirements. The second Overview duplicates the first. | `structural-1-24` |
 | N10 | 273-275 | Merging is ruled out because "use X" and "never use X" look similar, yet a candidate similar to a rejected lesson can still be dropped. | `structural-1-25` |

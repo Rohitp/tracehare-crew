@@ -19,11 +19,11 @@ export type FixSaving = {
   enough: boolean;
   verdict: string;
 };
-/** Runs since applying, before muninn reports a saving. */
+/** Runs since applying, before Tracehare Crew reports a saving. */
 export const SAVINGS_MIN_RUNS = 3;
 
-/** The command a trimmed run wraps: "sh .muninn/bin/trim test -- npm test" → "npm test". */
-export const wrapped = (cmd: string): string | null => cmd.includes(TRIM_PATH) ? cmd.split(/\s--\s/).slice(1).join(" -- ").trim() || null : null;
+/** The command a trimmed run wraps: "sh .tracehare-crew/bin/trim test -- npm test" → "npm test". */
+export const wrapped = (cmd: string): string | null => (cmd.includes(TRIM_PATH) || cmd.includes(".muninn/bin/trim")) ? cmd.split(/\s--\s/).slice(1).join(" -- ").trim() || null : null;
 
 export async function fixSavings(db: Client, repo: string | null, sessions: Session[]): Promise<FixSaving[]> {
   const rows = (await db.execute({ sql: `SELECT id,title,payload,decided_at FROM proposals WHERE kind='trim' AND status='applied' ${repo ? "AND repo_id=?" : ""} ORDER BY decided_at`, args: repo ? [repo] : [] })).rows;
@@ -51,7 +51,7 @@ export async function fixSavings(db: Client, repo: string | null, sessions: Sess
     const enough = after.runs >= SAVINGS_MIN_RUNS && before.runs > 0;
     const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
     let verdict: string;
-    if (!enough) verdict = `Not enough runs to tell yet: ${after.runs} since you applied it (muninn waits for ${SAVINGS_MIN_RUNS}).`;
+    if (!enough) verdict = `Not enough runs to tell yet: ${after.runs} since you applied it (Tracehare Crew waits for ${SAVINGS_MIN_RUNS}).`;
     else if (after.raw > after.trimmed) verdict = `Agents still ran it without the script ${after.raw} of ${after.runs} time(s). Check its lesson is reaching them.`;
     else if (after.trimmed && after.readBack / after.trimmed > 0.3) verdict = `Agents opened the full output after ${after.readBack} of ${after.trimmed} trimmed run(s), so the trim often leaves out something they need. Consider undoing it.`;
     else if (savedTokens > 0) verdict = `Output went from about ${k(avgBefore)} to ${k(avgAfter)} tokens a run. Saved about ${k(savedTokens)} tokens${after.priced ? ` ($${after.usd.toFixed(2)})` : ""} over ${after.runs} run(s).${after.readBack ? ` The full output was opened ${after.readBack} time(s).` : ""}`;

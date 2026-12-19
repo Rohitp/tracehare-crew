@@ -1,4 +1,4 @@
-# muninn: Lessons That Carry Across Coding Sessions
+# Tracehare Crew: Lessons That Carry Across Coding Sessions
 
 *   **Author:** Rohit
 *   **Status:** Proposed
@@ -8,13 +8,13 @@
 
 ## Overview
 
-muninn is a local tool for individual engineers who use coding agents. It reads
+Tracehare Crew is a local tool for individual engineers who use coding agents. It reads
 their coding sessions, proposes lessons from what happened, and gets the lessons
 they keep to the agent at the moment they apply. Engineers can search and edit
 those lessons in a UI, and can ask how to run something in any repo.
 
 The author is the first user. The goal is a public release that any engineer can
-install, whoever employs them, so muninn makes no assumptions about a company. It
+install, whoever employs them, so Tracehare Crew makes no assumptions about a company. It
 runs on the engineer's machine, with no account or server of its own. To write lessons, it
 sends redacted excerpts of sessions to the Claude Code or Codex the engineer already uses,
 and delivered lessons enter the agent's context, so that provider receives both.
@@ -40,7 +40,7 @@ and engineers pick up the work of repeating it.
     runs produce only failures.
 *   **Lessons nobody stated.** A command keeps failing the same way, or the engineer
     keeps correcting the agent on the same thing, and nothing records it. The engineer
-    may not know it is a pattern. This is where muninn can do what a line in an
+    may not know it is a pattern. This is where Tracehare Crew can do what a line in an
     instruction file cannot.
 *   **Knowledge that is hard to reach.** Finding out how to run something in
     another repo can mean reading through its README, when a single command is all
@@ -74,7 +74,7 @@ and engineers pick up the work of repeating it.
     sessions. 59 had identical wording, which suggests copied text, and many of the rest
     were conversation. Repeats alone may not be enough.
 *   **Instruction files may be enough.** Setup reminders are mostly stable facts,
-    so a line in an instruction file might stop most of them. muninn has to do
+    so a line in an instruction file might stop most of them. Tracehare Crew has to do
     better than that, and this has not been measured.
 *   **Demand is unknown.** Nobody other than the author has seen this idea working.
 *   **A wrong lesson does harm without anyone noticing.** It can mislead every agent
@@ -113,7 +113,7 @@ and engineers pick up the work of repeating it.
     Every lesson needs a route: always-on or a keyword.
 *   **Delivery.** A live lesson reaches the agent at session start if marked always-on, or
     on a prompt containing a keyword the engineer chose. It returns after compaction where
-    the tool allows it. Where a tool cannot do this, the README and `muninn status` say so.
+    the tool allows it. Where a tool cannot do this, the README and `crew status` say so.
 *   **"How do I run X?"** The engineer gets the command, its source and its date,
     without opening a README in another repo.
 *   **A UI for what has been learned.** The engineer can browse, search and edit
@@ -147,7 +147,7 @@ Each stage starts only after its own design pass.
 
 ## Non-Goals
 
-*   **Team or shared memory.** muninn serves individuals on their own machines.
+*   **Team or shared memory.** Tracehare Crew serves individuals on their own machines.
 *   **A hosted version.**
 *   **Agents inside products.** The focus is coding agents. This can be revisited.
 *   **Replacing instruction files.** Stable rules can stay in them.
@@ -155,7 +155,7 @@ Each stage starts only after its own design pass.
     branch, model or token data. Cursor can be added later.
 *   **Building on `claude-mods`.** It stays a separate side project, though its
     ideas can be reused.
-*   **Agents acting on their own.** A lesson tells the agent something. muninn does
+*   **Agents acting on their own.** A lesson tells the agent something. Tracehare Crew does
     not refresh a token or run a command itself.
 *   **The remaining tools from `docs/archive/original-build-spec.md` in the first version:** `understand`, `check`,
     the code graph, blast radius, leases, branch handoff and merge promotion.
@@ -176,19 +176,17 @@ Each stage starts only after its own design pass.
     It documents no way to add context when a prompt is submitted or after compaction.
 *   **Local LLM:** Can a small local model write lessons as well as `claude -p`? Lesson writing sits behind
     one interface, so this can be tried later without changing the rest of the product.
-*   **Free or paid:** Is muninn free, open source, paid, or a mix?
-*   **Package name:** `muninn` and `muninn-cli` are both taken on npm (checked
-    2026-11-03), so the package needs a scoped or different name. The command can still
-    be `muninn`.
+*   **Free or paid:** Is Tracehare Crew free, open source, paid, or a mix?
+*   The package is `tracehare-crew` and the command is `crew`.
 
 ## Critical User Journeys (CUJs)
 
 ### CUJ 1: First run on a repo
 
-*   **Given**: An engineer has used Claude Code or Codex in a repo. muninn is not yet
+*   **Given**: An engineer has used Claude Code or Codex in a repo. Tracehare Crew is not yet
     set up.
-*   **When**: They run `muninn learn` inside the repo.
-*   **Then**: muninn says which logs it found and what it will read, and gets the model
+*   **When**: They run `crew learn` inside the repo.
+*   **Then**: Tracehare Crew says which logs it found and what it will read, and gets the model
     if needed, asking first. It then lists proposed lessons with evidence. If there are
     too few sessions, it says so and offers to widen the scope.
 
@@ -202,7 +200,7 @@ Each stage starts only after its own design pass.
 ### CUJ 3: "How do I run X?" from another repo
 
 *   **Given**: Repo B has been scanned, and the engineer is working elsewhere.
-*   **When**: They ask through `muninn ask` or the UI, or their agent runs `muninn ask`.
+*   **When**: They ask through `crew ask` or the UI, or their agent runs `crew ask`.
 *   **Then**: They get the command, the repo, its source and the date last seen, with a
     warning if the source is old.
 
@@ -217,13 +215,13 @@ Each stage starts only after its own design pass.
 ### CUJ 5: Something breaks
 
 *   **Given**: A client update changed its log format, or a hook stopped running.
-*   **When**: The engineer runs `muninn status`.
+*   **When**: The engineer runs `crew status`.
 *   **Then**: It shows the last capture and last delivery per tool, and names the problem.
 
 ### CUJ 6: A lesson nobody stated
 
 *   **Given**: A command in a repo kept failing the same way across sessions before a change fixed it.
-*   **When**: The engineer runs `muninn learn`.
+*   **When**: The engineer runs `crew learn`.
 *   **Then**: It proposes a lesson, with the failure and the fix as evidence, marked as inferred. The
     engineer says whether it was news to them, then keeps, edits or rejects it.
 
@@ -244,7 +242,7 @@ Each stage starts only after its own design pass.
 
 ### Overview
 
-muninn is a command-line program with no long-running process. Each entry point opens
+Tracehare Crew is a command-line program with no long-running process. Each entry point opens
 the same store, does its work and exits. The exception is the UI, which runs only while it
 is open.
 
@@ -254,11 +252,11 @@ is open.
  Codex logs ───────┘                  (with embeddings)          │
                                                                  ▼
  repo manifests, logs ────► command index ─────────►  store: one libSQL file
-                                                      ~/.muninn/muninn.db
+                                                      ~/.tracehare-crew/muninn.db
                                                          ▲       ▲       ▲
                   ┌──────────────────────────────────────┘       │       │
                   │                      ┌───────────────────────┘       │
-              muninn CLI              muninn ui                     muninn hook
+              Tracehare Crew CLI              crew ui                     crew hook
            (learn, ask, status)     (browse, edit)                 (trigger match
                   │                                                 and delivery)
                   │                                                      │
@@ -293,33 +291,33 @@ Sessions whose folder no longer exists are counted and reported.
 *   **Mistakes that came back:** the same command and error in at least 3 sessions. This also relies on
     tool output.
 
-Repeats return what the engineer already says. The other three are how muninn can find what they do not.
+Repeats return what the engineer already says. The other three are how Tracehare Crew can find what they do not.
 
-**Writing lessons.** Rules find moments, but a first test on real logs showed they cannot explain them: "worked after" named whichever command happened to succeed last. So muninn sends the moments, redacted, to `claude -p` or `codex exec`, whichever the engineer has, and asks for a short lesson or a decision that it is normal debugging. The LLM is behind one interface, so a local model can be added later. If neither client is available, repeated instructions still work, using the engineer's own words, and the other signals say they need a client. muninn marks its own runs and skips them, in both the hooks and the log readers, so it does not learn from or trigger itself.
+**Writing lessons.** Rules find moments, but a first test on real logs showed they cannot explain them: "worked after" named whichever command happened to succeed last. So Tracehare Crew sends the moments, redacted, to `claude -p` or `codex exec`, whichever the engineer has, and asks for a short lesson or a decision that it is normal debugging. The LLM is behind one interface, so a local model can be added later. If neither client is available, repeated instructions still work, using the engineer's own words, and the other signals say they need a client. Tracehare Crew marks its own runs and skips them, in both the hooks and the log readers, so it does not learn from or trigger itself.
 
 **Candidates.** Each candidate holds the wording, the evidence and a source (`own_words` or `inferred`). A new candidate similar to an existing lesson adds evidence to it. One near-identical to a rejected lesson is dropped. Candidates are never merged automatically, because similar text can have the opposite meaning, such as "use X" and "never use X".
 
-**Automatic learning.** A `SessionEnd` hook starts `muninn learn --auto` as a separate process and returns at once. It runs at most once a day or after 5 new sessions, it never makes a lesson live, and `muninn pause` stops it. At session start, a line says how many lessons are waiting for `muninn review`. The engineer alone can approve a lesson, so an agent cannot make its own lesson live.
+**Automatic learning.** A `SessionEnd` hook starts `crew learn --auto` as a separate process and returns at once. It runs at most once a day or after 5 new sessions, it never makes a lesson live, and `crew pause` stops it. At session start, a line says how many lessons are waiting for `crew review`. The engineer alone can approve a lesson, so an agent cannot make its own lesson live.
 
 **Triggers.** A lesson reaches agents automatically if the engineer marks it always-on or gives it a
-literal keyword. muninn does not generate triggers in the first version, because no example needs one
+literal keyword. Tracehare Crew does not generate triggers in the first version, because no example needs one
 and one proposed rule picked the wrong command. Real use will show whether richer triggers are worth a
-later design. A lesson with neither is searchable only, and `muninn learn` warns about this.
+later design. A lesson with neither is searchable only, and `crew learn` warns about this.
 
-**Review.** `muninn learn` lists candidates in the terminal, and the engineer keeps, edits or
+**Review.** `crew learn` lists candidates in the terminal, and the engineer keeps, edits or
 rejects each one, or leaves it for later, and says whether a kept lesson was news to them. Output is limited to the top 10, because a stranger who sees
 junk will not run it twice. The same run records the repeat rates that become the baseline for repeated-instruction lessons.
 
 **Privacy.** Secrets are removed before anything is stored, on a best-effort basis, using known key
 patterns. Readers see typed text, agent text and tool output, but only short redacted evidence quotes are stored, and raw logs are not copied. This
 means evidence outlives Claude Code's 30-day log retention, and the store never holds a full
-transcript. muninn's only network use is the one-time model download and the lesson-writing runs through the engineer's own client.
+transcript. Tracehare Crew's only network use is the one-time model download and the lesson-writing runs through the engineer's own client.
 
 ### Stage 2: use
 
-**Delivery.** `muninn install` adds hooks to Claude Code and Codex, keeping any existing
+**Delivery.** `crew install` adds hooks to Claude Code and Codex, keeping any existing
 hooks, and shows what it changed. Codex requires each hook to be trusted, so install explains this.
-Each hook starts `muninn hook`, which matches literal triggers and returns text to the agent:
+Each hook starts `crew hook`, which matches literal triggers and returns text to the agent:
 
 | Moment | Hook | What is delivered |
 | --- | --- | --- |
@@ -339,19 +337,19 @@ own design pass.
 1,000 tokens per session, and each lesson once per session, reset by compaction. A hook
 gives up after 500 ms and lets the session continue without delivery, and logs that it did, if the
 store can be reached.
-Any hook failure must never interrupt the agent. `muninn pause` stops all delivery.
+Any hook failure must never interrupt the agent. `crew pause` stops all delivery.
 
 **Delivery log.** Every delivery, skip and timeout is recorded: lesson version, trigger, tool,
 session, reason and tokens. The log is append-only. Later stages rely on it, and it is what
-the UI shows. It can only prove what muninn sent. It cannot prove what stayed in context.
+the UI shows. It can only prove what Tracehare Crew sent. It cannot prove what stayed in context.
 
-**Approval.** A lesson goes live when the engineer keeps it, edits it or adds it with `muninn add`. Lessons
+**Approval.** A lesson goes live when the engineer keeps it, edits it or adds it with `crew add`. Lessons
 left for later stay proposed and are shown again. Lessons edited by a person cannot be overwritten by a later
 scan.
 
 **Search.** Search combines keyword matching with embeddings, and each result shows its repo
-and date. `muninn ask` loads the model each time. Vague questions rely on
-two steps: embeddings produce a shortlist, and the agent reading it decides what is relevant. muninn
+and date. `crew ask` loads the model each time. Vague questions rely on
+two steps: embeddings produce a shortlist, and the agent reading it decides what is relevant. Tracehare Crew
 itself does not run an LLM.
 
 **Across repos.** Agents' searches cover all scanned repos, and results are labelled by repo.
@@ -361,9 +359,9 @@ choice can be judged and revised.
 
 **"How do I run X?"** A command index is built from `package.json` scripts and Makefiles, plus commands
 seen to succeed in logs. Each entry keeps its source and the date last seen. Answers show both, because
-a source can be wrong, and muninn never runs the command.
+a source can be wrong, and Tracehare Crew never runs the command.
 
-**UI.** `muninn ui` starts a local web page, which stops when closed. It has lessons (browse, search,
+**UI.** `crew ui` starts a local web page, which stops when closed. It has lessons (browse, search,
 edit, retire), the delivery log, and status per tool. It accepts connections from this
 machine only, needs a random token, and checks the `Host` header to block requests from web pages.
 All lesson text is escaped, since it comes from logs. The layout is functional, and Claude Design will
@@ -371,7 +369,7 @@ design the visuals later.
 
 ### Data model
 
-Every table sits in one file, `~/.muninn/muninn.db`, whose folder only the owner can read. Multiple
+Every table sits in one file, `~/.tracehare-crew/muninn.db`, whose folder only the owner can read. Multiple
 short-lived processes write to it, relying on write-ahead logging and a wait on locks. The build must
 confirm libSQL handles this.
 
@@ -379,7 +377,7 @@ Migration 001 in the Detailed Implementation Plan gives the tables and columns.
 
 Status is one of `proposed`, `live`, `rejected` or `retired`. Rejected lessons are kept so they are not
 proposed again. Every upgrade backs up the file first and applies numbered migrations.
-`muninn export` writes all lessons to JSONL, and `muninn purge` removes muninn's hooks and deletes the
+`crew export` writes all lessons to JSONL, and `crew purge` removes Tracehare Crew's hooks and deletes the
 store, backups, model and settings.
 
 ### Commands
@@ -393,7 +391,7 @@ store, backups, model and settings.
 | --- | --- |
 | Learning does not produce lessons worth keeping | Judged from real use, by whether lessons are news to the engineer |
 | The LLM writes poor lessons, or it costs too much quota | Scans are batched, and the engineer reviews every lesson. A setting turns automatic scans off |
-| muninn learns from or triggers itself | It marks its own LLM runs, and hooks and readers skip them |
+| Tracehare Crew learns from or triggers itself | It marks its own LLM runs, and hooks and readers skip them |
 | Instruction files or built-in memory are enough | The keep rate counts only lessons the engineer did not already know or had not written down. The delivery gate compares chosen lessons with an instruction line, and records whether auto memory held them |
 | Demand is unknown | A few other engineers report back after Stage 1. Accepted: this will not prove demand |
 | A wrong or situational lesson misleads agents | Nothing goes live without a decision. The delivery log shows what was sent, and `edit`, `retire` and `pause` take effect on the next delivery |
@@ -418,7 +416,7 @@ lessons. First-run time on real repos is watched during the build.
     must be kept in step by hand.
 *   **Reason for Rejection**: Rejected by author: the author wants search, a UI and movement
     across agents. How many repeats these files alone would stop has not been measured, so
-    they remain the baseline muninn is compared with.
+    they remain the baseline Tracehare Crew is compared with.
 
 #### Designing for agents inside products
 
@@ -503,7 +501,7 @@ lessons. First-run time on real repos is watched during the build.
 
 *   **Pros**: Agents get a named tool, and a long-lived server could hold the model between searches.
 *   **Cons**: Process lifetime and project detection are untested, and a wrong answer could cross repos.
-*   **Status**: Deferred in review. Agents run `muninn ask` from the shell, which item 7 tests.
+*   **Status**: Deferred in review. Agents run `crew ask` from the shell, which item 7 tests.
 
 #### Other rules for crossing repos
 
@@ -529,9 +527,9 @@ lessons. First-run time on real repos is watched during the build.
 #### Extending Memryzed
 
 *   **Pros**: Reuses capture, storage, redaction and retrieval plumbing, under Apache-2.0.
-*   **Cons**: It is written in Rust, captures only Claude Code among muninn's two first tools, and has
+*   **Cons**: It is written in Rust, captures only Claude Code among Tracehare Crew's two first tools, and has
     a single author with no commits for 137 days. The code read also found bugs in its foundation.
-    Its code has none of muninn's main differences, so they would be new code either way.
+    Its code has none of Tracehare Crew's main differences, so they would be new code either way.
 *   **Status**: This draft builds separately, based on `docs/checks/memryzed-read.md`. The author has
     not ruled on this directly. The read was static and nothing was run.
 
@@ -545,17 +543,17 @@ lessons. First-run time on real repos is watched during the build.
 
 ## Non-Functional Requirements
 
-*   **Security and privacy:** muninn has no server of its own. Redacted session excerpts go to the engineer's own
+*   **Security and privacy:** Tracehare Crew has no server of its own. Redacted session excerpts go to the engineer's own
     Claude Code or Codex to write lessons, automatically unless turned off. Delivered lessons enter the agent's context. The
 store holds redacted quotes, lesson text and logged commands, and only its owner can read it. Lesson
     text from logs is escaped in the UI, and only `live` lessons reach agents. Command results are labelled
     by source, as data, and the agent decides whether to use them. `npx` instructions pin an exact version.
-    `muninn purge` removes muninn's hooks, lessons, evidence, history, backups, model and settings.
+    `crew purge` removes Tracehare Crew's hooks, lessons, evidence, history, backups, model and settings.
 *   **Performance:** Hooks give up after 500 ms and never block the agent. The aim is under 100 ms at
     p95, to be measured. First-run time is measured during the build.
 *   **Token use:** Delivery limits are listed in the Technical Plan. Each delivery's tokens are logged,
     because injected text is re-read on every later turn of a session.
-*   **Rollout and rollback:** `muninn pause` stops delivery at once. `muninn uninstall` removes muninn's hooks,
+*   **Rollout and rollback:** `crew pause` stops delivery at once. `crew uninstall` removes Tracehare Crew's hooks,
     keeping the store. Each upgrade backs up the store before migrating. The data format
     may change before 1.0, but every change has a migration.
 *   **Platforms:** macOS and Linux for the first version. Windows is not supported yet, and paths must
@@ -575,7 +573,7 @@ store holds redacted quotes, lesson text and logged commands, and only its owner
 *   **Check results, long work, ask and analyse:** the later stages under Goals.
 *   **Cursor:** kept lessons are written as Cursor rules in each repo that turns it on: always-on lessons in one always-applied file, and keyword lessons in agent-requested files. Delivery through Cursor's own hooks, and learning from Cursor's logs, can follow.
 *   **Other memory tools:** assess OpenMemory and agentmemory before public release.
-*   **MCP server:** add if `muninn ask` proves too slow or agents do not use it.
+*   **MCP server:** add if `crew ask` proves too slow or agents do not use it.
 *   **More sources:** CI and README commands.
 *   **Local model:** an optional backend for writing lessons.
 *   **Richer triggers:** a design pass if real use shows many lessons need a specific moment.
@@ -588,7 +586,7 @@ Work happens in order, and each step ends at a gate. Gate numbers are proposed. 
 
 ### Done before Stage 1
 
-Archived the old spec, replaced the tracker's phases, deleted the draft and set up the package. Logs for the 2 repos used so far are saved in `~/.muninn-spike/`, which the author deletes once it is no longer needed. A first signal check, recorded in the devlog, showed rules alone cannot explain the moments they find.
+Archived the old spec, replaced the tracker's phases, deleted the draft and set up the package. Logs for the 2 repos used so far are saved in `~/.tracehare-crew-spike/`, which the author deletes once it is no longer needed. A first signal check, recorded in the devlog, showed rules alone cannot explain the moments they find.
 
 ### Step 1: Stage 1, the learner
 
@@ -597,7 +595,7 @@ Detail not settled here is decided while building and recorded in the devlog. Th
 #### 11. `src/cli.ts`, `src/config.ts` (Create)
 
 *   **Type / Scope**: Entry point and settings.
-*   **Proposed Changes**: `cli.ts` routes commands, and imports the model and learner only for commands that use them, so hook runs do not load them. `config.ts` finds `~/.muninn` or `MUNINN_HOME` and reads `config.json`, with these defaults: `minSessions` 3, `similarityCutoff` 0.85, `shownPerRun` 10, `maxPerDelivery` 3, `tokensPerDelivery` 300, `tokensPerSession` 1000, `hookLimitMs` 500. `muninn pause` creates the file `~/.muninn/paused`.
+*   **Proposed Changes**: `cli.ts` routes commands, and imports the model and learner only for commands that use them, so hook runs do not load them. `config.ts` finds `~/.tracehare-crew` or `TRACEHARE_CREW_HOME` and reads `config.json`, with these defaults: `minSessions` 3, `similarityCutoff` 0.85, `shownPerRun` 10, `maxPerDelivery` 3, `tokensPerDelivery` 300, `tokensPerSession` 1000, `hookLimitMs` 500. `crew pause` creates the file `~/.tracehare-crew/paused`.
 
 #### 12. `src/store/db.ts`, `src/store/migrations/001_initial.sql` (Create)
 
@@ -614,8 +612,8 @@ Detail not settled here is decided while building and recorded in the devlog. Th
 | `proposed` | Shown and kept or edited | `live` | Yes |
 | `proposed` | "Later", or never shown | `proposed` | No |
 | `proposed` | Rejected | `rejected` | Yes |
-| none | `muninn add` | `live` | Yes |
-| `live` | `muninn retire` | `retired` | Yes |
+| none | `crew add` | `live` | Yes |
+| `live` | `crew retire` | `retired` | Yes |
 
 Nothing goes live without a decision.
 
@@ -627,7 +625,7 @@ Nothing goes live without a decision.
 #### 15. `src/logs/types.ts`, `src/logs/discover.ts`, `src/logs/claude-code.ts`, `src/logs/codex.ts` (Create)
 
 *   **Type / Scope**: Log readers.
-*   **Proposed Changes**: The common event type (session, time, working directory, typed text) and finding logs for a repo under `~/.claude/projects/` and `~/.codex/sessions/`, or `MUNINN_LOG_ROOT` in tests. One reader per tool. A reader returns text the engineer typed, agent text, and tool calls with their exit status and the last lines of a failed call's output. Claude Code marks failures with `is_error`, and Codex records `exit_code` on `CommandExecution` items. It skips muninn's own LLM runs. Agent text is used only to drop answers pasted between tools, and is not stored. It excludes any hook record type found by M3, skips sessions the logs mark as non-interactive if they have a marker, and counts anything it does not recognise. Use the Memryzed read's notes on transcript line formats as a reference, checking the licence before copying any code.
+*   **Proposed Changes**: The common event type (session, time, working directory, typed text) and finding logs for a repo under `~/.claude/projects/` and `~/.codex/sessions/`, or `TRACEHARE_CREW_LOG_ROOT` in tests. One reader per tool. A reader returns text the engineer typed, agent text, and tool calls with their exit status and the last lines of a failed call's output. Claude Code marks failures with `is_error`, and Codex records `exit_code` on `CommandExecution` items. It skips Tracehare Crew's own LLM runs. Agent text is used only to drop answers pasted between tools, and is not stored. It excludes any hook record type found by M3, skips sessions the logs mark as non-interactive if they have a marker, and counts anything it does not recognise. Use the Memryzed read's notes on transcript line formats as a reference, checking the licence before copying any code.
 
 #### 16. `src/privacy/redact.ts` (Create)
 
@@ -637,7 +635,7 @@ Nothing goes live without a decision.
 #### 17. `src/embed/model.ts` (Create)
 
 *   **Type / Scope**: Embeddings.
-*   **Proposed Changes**: Loads the model on first use, following the size decision: ship it if the tarball stays under 50 MB, otherwise download once with consent. If a download is needed, it asks first, stores the file under `MUNINN_HOME` and checks it against a SHA-256 value recorded in this file. If consent is refused, `learn` stops with a message saying what the model is for. Stores the model name in `meta`, so a later model change can start re-embedding.
+*   **Proposed Changes**: Loads the model on first use, following the size decision: ship it if the tarball stays under 50 MB, otherwise download once with consent. If a download is needed, it asks first, stores the file under `TRACEHARE_CREW_HOME` and checks it against a SHA-256 value recorded in this file. If consent is refused, `learn` stops with a message saying what the model is for. Stores the model name in `meta`, so a later model change can start re-embedding.
 
 #### 18. `src/learn/repeats.ts`, `src/learn/corrections.ts`, `src/learn/failures.ts` (Create)
 
@@ -652,12 +650,12 @@ Nothing goes live without a decision.
 #### 20. `src/commands/learn.ts`, `src/commands/review.ts` (Create)
 
 *   **Type / Scope**: CLI.
-*   **Proposed Changes**: `muninn learn` says what it found and will read, then re-reads all available logs for the repo. It shows the top `shownPerRun` candidates and asks keep, edit, reject or later, and a kept or edited lesson also asks whether it was news to the engineer, and for always-on, an optional literal trigger, or neither. If neither, it warns that the lesson is searchable but never delivered automatically. Decisions are saved as they are made, so stopping partway changes nothing else. In a non-interactive run, it prints candidates and changes nothing. It records `first_shown_at` and, for `own_words` lessons, a baseline row per lesson and tool, using sessions with a repeat per 10 sessions, unless one exists. It builds the command index once Step 3 exists. It gives clear messages for too few sessions or unknown formats. `--all-repos` reads every repo's logs. `--auto` scans and proposes without asking, and `review` goes through waiting lessons.
+*   **Proposed Changes**: `crew learn` says what it found and will read, then re-reads all available logs for the repo. It shows the top `shownPerRun` candidates and asks keep, edit, reject or later, and a kept or edited lesson also asks whether it was news to the engineer, and for always-on, an optional literal trigger, or neither. If neither, it warns that the lesson is searchable but never delivered automatically. Decisions are saved as they are made, so stopping partway changes nothing else. In a non-interactive run, it prints candidates and changes nothing. It records `first_shown_at` and, for `own_words` lessons, a baseline row per lesson and tool, using sessions with a repeat per 10 sessions, unless one exists. It builds the command index once Step 3 exists. It gives clear messages for too few sessions or unknown formats. `--all-repos` reads every repo's logs. `--auto` scans and proposes without asking, and `review` goes through waiting lessons.
 
 #### 21. `src/commands/lessons.ts`, `src/commands/export.ts`, `src/commands/purge.ts` (Create)
 
 *   **Type / Scope**: CLI.
-*   **Proposed Changes**: `add`, `list`, `show`, `edit` (text, triggers, always-on, global), `retire`, `export` (all lessons to JSONL) and `purge`. `purge` removes muninn's hook entries if present, then the store, backups, model and settings. A lesson is repo-scoped unless the engineer marks it global.
+*   **Proposed Changes**: `add`, `list`, `show`, `edit` (text, triggers, always-on, global), `retire`, `export` (all lessons to JSONL) and `purge`. `purge` removes Tracehare Crew's hook entries if present, then the store, backups, model and settings. A lesson is repo-scoped unless the engineer marks it global.
 
 #### 22. `test/fixtures/claude-code/2.1.317.jsonl`, `test/fixtures/codex/0.133.0.jsonl`, `test/fixtures/codex/0.155.0-alpha.2.6.jsonl`, `README.md` (Create)
 
@@ -683,7 +681,7 @@ Nothing goes live without a decision.
 #### 23a. `src/commands/auto.ts`, `test/auto.test.ts` (Create)
 
 *   **Type / Scope**: Automatic learning.
-*   **Proposed Changes**: `muninn install --learn` adds a `SessionEnd` hook that starts `muninn learn --auto` as a detached process. Scans run at most once a day or after 5 new sessions, with a lock file so only one runs at a time. A setting turns this off, and `paused` stops it. Tests: batching, the lock, and that muninn's own LLM runs neither trigger a scan nor get read. Whether a detached process survives the session closing needs checking live on each client.
+*   **Proposed Changes**: `crew install --learn` adds a `SessionEnd` hook that starts `crew learn --auto` as a detached process. Scans run at most once a day or after 5 new sessions, with a lock file so only one runs at a time. A setting turns this off, and `paused` stops it. Tests: batching, the lock, and that Tracehare Crew's own LLM runs neither trigger a scan nor get read. Whether a detached process survives the session closing needs checking live on each client.
 
 **Judging Stage 1:** the author uses it on real repos and looks at how many shown lessons are kept and were news to them. A few other engineers run the tarball and report the same. The author decides from that whether to go on, and logs why.
 
@@ -701,8 +699,8 @@ Run item 7 first. Items here depend on `docs/checks/client-live-tests.md`. A cli
 | M1: `SessionStart` at session start | The model repeats the fact on the first turn | No session-start delivery on that client or build |
 | M2: `UserPromptSubmit` | The model repeats the fact in that turn | No keyword delivery on that client or build |
 | Test 6: `SessionStart` with `compact` | The model repeats the fact after forced compaction. Record which turn | Restore is not promised there, and the README says so |
-| M4a: agent runs a read-only local command from the project directory | The agent gets its output. An approval prompt is allowed, and recorded | `muninn ask` is for people only on that client. Agent search returns in a design pass with tests 9 and 10 |
-| M4b: that command writes under `MUNINN_HOME` | The file is written | `ask` still answers, and skips `search_log` when a write fails |
+| M4a: agent runs a read-only local command from the project directory | The agent gets its output. An approval prompt is allowed, and recorded | `crew ask` is for people only on that client. Agent search returns in a design pass with tests 9 and 10 |
+| M4b: that command writes under `TRACEHARE_CREW_HOME` | The file is written | `ask` still answers, and skips `search_log` when a write fails |
 | M5: bad hook behaviour (empty output, invalid JSON, non-zero exit, killed by the client's timeout) | The session continues normally in all four cases | Bring this to the author: the hook's failure design changes for that client |
 
 | Recording | What to record | What it decides |
@@ -716,7 +714,7 @@ Run item 7 first. Items here depend on `docs/checks/client-live-tests.md`. A cli
 | Test 5: subagents | Whether text reaches subagents, and whether their tool calls fire hooks | Recorded as a limitation |
 | Test 12a, part of test 13: the engineer's own `claude -p` and `codex exec` runs | Whether hooks fire, and how the transcripts are marked | Whether hooks and readers need to skip non-interactive runs |
 
-Tests 1, 2, 7, 8, 11 and 19 wait for any decision on Cursor. Test 4 does not apply at a 300-token limit. Tests 9 and 10 wait for MCP. Test 14 and the rest of test 13 do not apply, because muninn starts no client. Test 18 waits for a release, and unknown-structure counts report format changes in the meantime.
+Tests 1, 2, 7, 8, 11 and 19 wait for any decision on Cursor. Test 4 does not apply at a 300-token limit. Tests 9 and 10 wait for MCP. Test 14 and the rest of test 13 do not apply, because Tracehare Crew starts no client. Test 18 waits for a release, and unknown-structure counts report format changes in the meantime.
 
 Save observed hook input and accepted output for each client, event and source seen as files in `test/fixtures/hooks/`, including `compact` and any Cursor input. Expected input fields, to be confirmed here: `session_id`, `cwd`, `hook_event_name`, `transcript_path`, plus `prompt` on `UserPromptSubmit` and `source` on `SessionStart`. Expected output: `{"hookSpecificOutput":{"hookEventName":"<event>","additionalContext":"<text>"}}`.
 
@@ -733,17 +731,17 @@ Save observed hook input and accepted output for each client, event and source s
 #### 26. `src/deliver/hook.ts`, `src/deliver/clients/claude-code.ts`, `src/deliver/clients/codex.ts`, `src/store/deliveries.ts` (Create)
 
 *   **Type / Scope**: Delivery.
-*   **Proposed Changes**: `muninn hook --client <name>` parses stdin with zod against the fixtures from item 7. If the input has Cursor's signal from test 16a, it logs `unsupported_client` and returns nothing. Otherwise, it checks `paused`, selects, returns the shape from item 7 and writes one `deliveries` row per invocation or lesson, including `no_match`. An internal timer ends the run at `hookLimitMs` with outcome `timeout`. The client's hook timeout, set by `install`, is the hard stop if a native call blocks. If the store cannot be reached, it appends a line to `~/.muninn/hook-errors.log`. It exits 0 in every case.
+*   **Proposed Changes**: `crew hook --client <name>` parses stdin with zod against the fixtures from item 7. If the input has Cursor's signal from test 16a, it logs `unsupported_client` and returns nothing. Otherwise, it checks `paused`, selects, returns the shape from item 7 and writes one `deliveries` row per invocation or lesson, including `no_match`. An internal timer ends the run at `hookLimitMs` with outcome `timeout`. The client's hook timeout, set by `install`, is the hard stop if a native call blocks. If the store cannot be reached, it appends a line to `~/.tracehare-crew/hook-errors.log`. It exits 0 in every case.
 
 #### 27. `src/commands/pause.ts` (Create)
 
 *   **Type / Scope**: CLI.
-*   **Proposed Changes**: `pause` creates `~/.muninn/paused`, and `resume` removes it.
+*   **Proposed Changes**: `pause` creates `~/.tracehare-crew/paused`, and `resume` removes it.
 
 #### 28. `src/commands/install.ts` (Create)
 
 *   **Type / Scope**: CLI.
-*   **Proposed Changes**: `install` and `uninstall`. Adds entries for `SessionStart` and `UserPromptSubmit` to `~/.claude/settings.json` and `~/.codex/hooks.json`, unless item 7 recorded a different location. The command is the absolute path to `muninn` plus `hook --client <name>`, so upgrades do not change it. It sets a hook timeout of 1 second, or the client's minimum. It appends to each event's list and never replaces entries. It backs up the file first and shows the changes. It prints the observed Codex trust step from test 15. It says hooks in `~/.claude/settings.json` may also run in Cursor, and what test 16a found happens there. `uninstall` removes only muninn's entries and does not restore a backup. Use the Memryzed read's installer notes as a reference, including its overwrite bug.
+*   **Proposed Changes**: `install` and `uninstall`. Adds entries for `SessionStart` and `UserPromptSubmit` to `~/.claude/settings.json` and `~/.codex/hooks.json`, unless item 7 recorded a different location. The command is the absolute path to `crew` plus `hook --client <name>`, so upgrades do not change it. It sets a hook timeout of 1 second, or the client's minimum. It appends to each event's list and never replaces entries. It backs up the file first and shows the changes. It prints the observed Codex trust step from test 15. It says hooks in `~/.claude/settings.json` may also run in Cursor, and what test 16a found happens there. `uninstall` removes only Tracehare Crew's entries and does not restore a backup. Use the Memryzed read's installer notes as a reference, including its overwrite bug.
 
 #### 29. `src/commands/status.ts` (Create)
 
@@ -753,7 +751,7 @@ Save observed hook input and accepted output for each client, event and source s
 #### 30. `src/commands/report.ts` (Create)
 
 *   **Type / Scope**: CLI.
-*   **Proposed Changes**: `muninn report` re-reads logs since delivery started and prints, per lesson and tool, sessions with a repeat per 10 sessions, against the baseline, with raw counts. It lists every delivery for the author to judge. It computes nothing about relevance by itself. These numbers are reported, not gates: lessons were chosen because they repeated often, so some fall is expected anyway, and small counts swing widely.
+*   **Proposed Changes**: `crew report` re-reads logs since delivery started and prints, per lesson and tool, sessions with a repeat per 10 sessions, against the baseline, with raw counts. It lists every delivery for the author to judge. It computes nothing about relevance by itself. These numbers are reported, not gates: lessons were chosen because they repeated often, so some fall is expected anyway, and small counts swing widely.
 
 #### 31. `test/deliver.test.ts`, `test/install.test.ts`, `test/concurrency.test.ts` (Create)
 
@@ -764,7 +762,7 @@ Save observed hook input and accepted output for each client, event and source s
     *   Each event selects as item 24 says, including compaction, against the hook fixtures.
     *   Output has the recorded shape per client. Cursor's signal returns nothing and logs it. `paused` delivers nothing.
     *   The hook exits 0 within the limit on a locked store, a schema mismatch and malformed input, and writes to `hook-errors.log`. Hooks never migrate.
-    *   Install keeps another tool's hook on the same event. Uninstall removes only muninn's entries and keeps later edits by other tools.
+    *   Install keeps another tool's hook on the same event. Uninstall removes only Tracehare Crew's entries and keeps later edits by other tools.
     *   Several processes write without losing rows.
     *   `status` warns on silence and on an overdue `learn`. `report` calculates rates against a fixed baseline.
 
@@ -772,17 +770,17 @@ Save observed hook input and accepted output for each client, event and source s
 
 ### Step 3: Stage 2, asking and the UI
 
-Agent use of `muninn ask` depends on M4a and M4b. Where M4a failed, `ask` is for people only.
+Agent use of `crew ask` depends on M4a and M4b. Where M4a failed, `ask` is for people only.
 
 #### 32. `README.md` (Modify)
 
 *   **Type / Scope**: Documentation.
-*   **Proposed Changes**: Add what each tool and build supports, based on `client-live-tests.md`. Cursor is not supported, and imported hooks return nothing there. Add pausing, uninstalling, troubleshooting, and a line agents can be given about `muninn ask`.
+*   **Proposed Changes**: Add what each tool and build supports, based on `client-live-tests.md`. Cursor is not supported, and imported hooks return nothing there. Add pausing, uninstalling, troubleshooting, and a line agents can be given about `crew ask`.
 
 #### 33. Reported measures (recorded in `docs/devlog.md`)
 
 *   **Type / Scope**: Manual check.
-*   **Proposed Changes**: Over 2 weeks of the author's use, record `muninn report`. The author judges every delivery as relevant or not, and correct or not, and says the check is self-graded. Starting points to compare with are a 70% drop and 90% relevant, which decide nothing by themselves. Record any missed firing the author notices, because the log cannot show those.
+*   **Proposed Changes**: Over 2 weeks of the author's use, record `crew report`. The author judges every delivery as relevant or not, and correct or not, and says the check is self-graded. Starting points to compare with are a 70% drop and 90% relevant, which decide nothing by themselves. Record any missed firing the author notices, because the log cannot show those.
 
 #### 34. `src/index/commands.ts` (Create)
 
@@ -802,7 +800,7 @@ Agent use of `muninn ask` depends on M4a and M4b. Where M4a failed, `ask` is for
 #### 37. `src/ui/server.ts`, `src/ui/public/index.html`, `src/ui/public/app.js`, `src/ui/public/style.css`, `test/ui.test.ts` (Create)
 
 *   **Type / Scope**: Local web UI.
-*   **Proposed Changes**: `muninn ui` starts `node:http` on `127.0.0.1` at a free port and opens a URL with a random token. It checks the token and `Host` on every request. Routes: `GET /api/lessons`, `GET /api/lessons/:id`, `POST /api/lessons/:id` (edit text and triggers, retire), `GET /api/deliveries`, `GET /api/status`. Plain HTML and minimal client-side JavaScript. Tests: refuses requests without the token or with the wrong `Host`, and escapes lesson text.
+*   **Proposed Changes**: `crew ui` starts `node:http` on `127.0.0.1` at a free port and opens a URL with a random token. It checks the token and `Host` on every request. Routes: `GET /api/lessons`, `GET /api/lessons/:id`, `POST /api/lessons/:id` (edit text and triggers, retire), `GET /api/deliveries`, `GET /api/status`. Plain HTML and minimal client-side JavaScript. Tests: refuses requests without the token or with the wrong `Host`, and escapes lesson text.
 
 ### Verification Plan
 
@@ -810,7 +808,7 @@ Agent use of `muninn ask` depends on M4a and M4b. Where M4a failed, `ask` is for
 *   **Unit Tests**: `pnpm test`
 *   **Typecheck**: `pnpm typecheck` (`tsc --noEmit`). No linter in the first version.
 *   **Test Coverage Requirement**: No coverage number. Every item under "Proposed Changes" for test files must exist as a named test.
-*   **E2E/Integration**: On a throwaway repo with `MUNINN_HOME` set, in Claude Code and the supported Codex builds. `muninn add` two lessons with made-up facts: one always-on, and one with a keyword trigger. Start a new session and ask for the first fact. Then use the keyword in a prompt and ask for the second fact. Force compaction and ask for the first fact again, on the turn recorded by test 6. Check that `status` and the UI show the deliveries. Separately, run `learn` with `MUNINN_LOG_ROOT` pointing at the fixtures, and keep a lesson from them.
+*   **E2E/Integration**: On a throwaway repo with `TRACEHARE_CREW_HOME` set, in Claude Code and the supported Codex builds. `crew add` two lessons with made-up facts: one always-on, and one with a keyword trigger. Start a new session and ask for the first fact. Then use the keyword in a prompt and ask for the second fact. Force compaction and ask for the first fact again, on the turn recorded by test 6. Check that `status` and the UI show the deliveries. Separately, run `learn` with `TRACEHARE_CREW_LOG_ROOT` pointing at the fixtures, and keep a lesson from them.
 
 --------------------------------------------------------------------------------
 
