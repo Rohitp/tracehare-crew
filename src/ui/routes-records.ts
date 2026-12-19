@@ -1,3 +1,4 @@
+import { ignoredRepos } from "../store/ignore.js";
 import type { Client } from "@libsql/client";
 import { reviewAgentLesson } from "./review.js";
 import { uncheckedLessons } from "../store/agent-lessons.js";
@@ -20,7 +21,8 @@ export const routes: Record<string, Handler> = {
     const repo = q.get("repo");
     const ids = repo ? [repo] : (await db.execute("SELECT id FROM repos")).rows.map(r => String(r.id));
     const rows = [];
-    for (const id of ids)
+    const ignored = await ignoredRepos(db);
+    for (const id of ids) if (!ignored.has(id))
       for (const w of await postedWorking(db, id, null)) rows.push({ ...w, repo: id });
     return rows.sort((a, b) => b.at.localeCompare(a.at));
   },

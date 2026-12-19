@@ -1,3 +1,4 @@
+import { ignoredRepos } from "../store/ignore.js";
 import type { Client } from "@libsql/client";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -123,5 +124,10 @@ export async function setLessonFile(db: Client, repo: string, mode: LessonFileMo
 /** Rewrites the file for every repo that has it on. Called after lessons change. */
 export async function syncLessonFiles(db: Client) {
   const rows = (await db.execute("SELECT key FROM meta WHERE key LIKE 'lesson_file:%' AND value='local'")).rows;
-  for (const r of rows) { try { await writeLessonFile(db, String(r.key).slice("lesson_file:".length)); } catch { /* a moved or deleted repo shouldn't stop the rest */ } }
+  const ignored = await ignoredRepos(db);
+  for (const r of rows) {
+    const repo = String(r.key).slice("lesson_file:".length);
+    if (ignored.has(repo)) continue;
+    try { await writeLessonFile(db, repo); } catch { /* a moved or deleted repo */ }
+  }
 }

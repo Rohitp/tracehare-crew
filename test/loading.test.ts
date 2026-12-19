@@ -313,3 +313,30 @@ it("limits Review shortcuts to the active card and leaves text fields alone",asy
   expect(press(card,"e")).toHaveBeenCalled();
   expect(b.main.querySelector("textarea").value).toBe("Check this");
 });
+
+it("waits for counts and a second press before forgetting the named repo",async () => {
+  let finish!: (counts:object) => void;
+  const b = browser("settings/repos",{repos:[{id:"scratch/shop"}],"repo-data":new Promise(resolve => finish = resolve)});
+  await b.load();
+  const create = b.document.createElement.bind(b.document);
+  b.document.createElement = (name:string) => {
+    const element = create(name);
+    if (name === "dialog") Object.assign(element,{showModal:vi.fn(),close:vi.fn()});
+    return element;
+  };
+  const forget = b.main.querySelector('[data-action="forget"]');
+  await b.act("forget",forget.dataset.value,forget);
+  const dialog = b.document.querySelector("dialog"), confirm = dialog.querySelector(".th-btn--danger");
+  expect(dialog.showModal).toHaveBeenCalledOnce();
+  expect(dialog.textContent).toContain("scratch/shop");
+  expect(dialog.textContent).toContain("cannot be undone");
+  expect(confirm.disabled).toBe(true);
+  finish({lessons:2,planNotes:1,planItems:0,sessions:3,records:0,tasks:0,threads:0});
+  await vi.waitFor(() => expect(confirm.disabled).toBe(false));
+  expect(dialog.textContent).toContain("2 lessons, 1 plan note, 0 plan items, 3 sessions read");
+  const deletes = () => b.fetch.mock.calls.filter(([url]:string[]) => url.startsWith("/api/repo-data/delete?"));
+  expect(deletes()).toHaveLength(0);
+  await confirm.onclick();
+  expect(deletes()).toHaveLength(1);
+  expect(JSON.parse(deletes()[0][1].body)).toEqual({repo:"scratch/shop",forget:true});
+});

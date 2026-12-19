@@ -1,3 +1,4 @@
+import { ignoredRepos } from "../store/ignore.js";
 import { syncRules } from "./rule-files.js";
 import type { Client } from "@libsql/client";
 import { execFileSync } from "node:child_process";
@@ -76,5 +77,6 @@ export async function disableAntigravity(db: Client, repo: string) {
 }
 /** Rewrites the files for every repo that has Antigravity on. Called after lessons change. */
 export async function syncAntigravity(db: Client) {
-  for (const repo of await enabled(db)) { try { await writeAntigravityRules(db, repo); } catch { /* a moved repo shouldn't stop the rest */ } }
+  const ignored = await ignoredRepos(db);
+  for (const repo of await enabled(db)) if (!ignored.has(repo)) { try { await writeAntigravityRules(db, repo); } catch { /* a moved repo shouldn't stop the rest */ } }
 }

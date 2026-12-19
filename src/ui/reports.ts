@@ -60,9 +60,9 @@ function refresh(entry: Entry, keep = false) {
   return entry.result;
 }
 export async function checkScan(db: Client, force = false) {
-  const { rows } = await db.execute("SELECT key,value FROM meta WHERE key IN ('last_learn','lesson_revision')");
+  const { rows } = await db.execute("SELECT key,value FROM meta WHERE key IN ('last_learn','lesson_revision','ignored_repos')");
   const read = (key: string) => String(rows.find(r => r.key === key)?.value ?? "");
-  const stamp = read("last_learn"), revision = read("lesson_revision");
+  const stamp = JSON.stringify([read("last_learn"), read("ignored_repos")]), revision = read("lesson_revision");
   const cache = caches.get(db);
   if (!cache) caches.set(db, { stamp, revision, entries: new Map() });
   else if (force || cache.stamp !== stamp || cache.revision !== revision) {

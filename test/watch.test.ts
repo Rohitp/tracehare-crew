@@ -37,6 +37,12 @@ describe("watching a session while it runs", () => {
     const file = join(tmp(), "s.jsonl");
     write(file, [{ type: "custom-title", customTitle: "Milestone 17" }, ...padding, step(420_000, wait), step(430_000, wait), step(440_000, wait)]);
     const input = { session_id: "s1", transcript_path: file, cwd: repoDir };
+    const { ignoreRepo, unignoreRepo } = await import("../src/store/ignore.js");
+    const db = await openDb(), repo = repoIdentity(repoDir)!;
+    await ignoreRepo(db,repo);
+    expect(await watchSession(input, () => openDb())).toBeNull();
+    expect(await recentNotes(db,repo)).toHaveLength(0);
+    await unignoreRepo(db,repo);
     const first = await watchSession(input, () => openDb());
     expect(first).toContain("re-reads about 440k tokens");
     expect(first).toContain("re-running a check 3 times");
