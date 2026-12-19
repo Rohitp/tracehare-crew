@@ -15,9 +15,9 @@ function keys(): Partial<Record<Provider, string>> {
   try { return existsSync(keyFile()) ? JSON.parse(readFileSync(keyFile(), "utf8")) : {}; }
   catch { throw new Error("Couldn't read your saved API keys. Check keys.json."); }
 }
-export const hasSavedKey = (p: Provider) => !!keys()[p];
+export const savedKey = (p: Provider) => keys()[p] || "";
 export function keyFor(p: Provider) {
-  return process.env[variable(p)]?.trim() || keys()[p] || "";
+  return process.env[variable(p)]?.trim() || savedKey(p);
 }
 export function keyInfo(p: Provider) {
   const key = keyFor(p);

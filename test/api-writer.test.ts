@@ -189,6 +189,7 @@ it("tests the typed key before saving, keeps the previous setup on failure and r
   expect(await probe(draft)).toMatchObject({ok:true});
   expect(keyFor("openai")).toBe(secret);
   expect(JSON.parse(config())).toMatchObject({apiProvider:"openai",apiModel:"model-a"});
+  vi.stubEnv("OPENAI_API_KEY","terminal-key");
   await probe({...draft,key:""});
   expect(mock.init).toHaveBeenLastCalledWith(expect.objectContaining({apiKey:secret}));
   db.close();

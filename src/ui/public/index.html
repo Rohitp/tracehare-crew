@@ -790,6 +790,7 @@ function writerSettings(s) {
 function lessonSettings(s) {
   const target = dialRepo ?? repo;
   const repos = Object.fromEntries(data.repos.map(r => [r.id,r.id]));
+  if (target) repos[target] = target;
   const budget = (key,label,values) => segment(key,label,Object.fromEntries(values.map(v => [v,v])),s[key]);
   return setting("Per repo","Places for lessons told " + word("always") + ".",budget("repoLessons","Per repo",[5,10,15])) +
     setting("Every repo","Places shared by all repos. Changing the budget leaves existing lessons in place.",budget("sharedLessons","Every repo",[3,5,8])) +
@@ -837,6 +838,7 @@ function confirmDeletion(target, forget, opener) {
   let deleting = false;
   function close() {
     if (deleting || dialog.classList.contains("closing")) return;
+    confirm.disabled = true;
     dialog.classList.add("closing");
     setTimeout(() => { dialog.close(); dialog.remove(); opener.focus({preventScroll:true}); },matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 120);
   }
@@ -855,7 +857,7 @@ function confirmDeletion(target, forget, opener) {
       const c = await api("repo-data",{repo:target});
       status.textContent = [count(c.lessons,"lesson"),count(c.planNotes,"plan note"),count(c.planItems,"plan item"),count(c.sessions,"session") + " read",
         count(c.records,"record"),count(c.tasks,"task"),count(c.threads,"Ask conversation")].join(", ") + ". This also removes saved answers, hand-offs, search entries and repo settings.";
-      confirm.disabled = false;
+      if (!dialog.classList.contains("closing")) confirm.disabled = false;
     } catch {
       status.innerHTML = 'Couldn’t count saved data. <button class="th-btn th-btn--outline">Retry</button>';
       status.querySelector("button").onclick = preview;
@@ -1549,7 +1551,7 @@ async function act(k, v, el) {
   }
   if (k === "view") {
     byTask = v === "task";
-    update($("#board-body"), boardBody(data.board));
+    render();
     return;
   }
   if (k === "above") {
@@ -1574,6 +1576,8 @@ async function act(k, v, el) {
     for (const t of data.board.tasks) if (t.question === Number(box.dataset.question)) t.waiting = false;
     for (const l of data.board.timeline?.rows || []) for (const m of l.marks)
       if (m.question === Number(box.dataset.question)) m.kind = "note";
+    // A cached Home or Agents page may have its own copy of this question.
+    for (const [key,saved] of pages) if (saved !== data && (saved.board || saved.working?.some(matches))) pages.delete(key);
     render();
     return;
   }

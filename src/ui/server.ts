@@ -22,7 +22,7 @@ import { keepLine, openFlags, removeLine, restoreLine, rootOf } from "../memory/
 import { writerNotice as aiState, writerState, writerNames, clearAiOut, pickRunner, saveUsage } from "../learn/writer.js";
 import { cachedReport, checkScan, insights, savedProof } from "./reports.js";
 import { defaultRoute, isPreference, similar, suggestKeyword, usefulKeyword, worthSentence } from "../commands/review.js";
-import { currentProvider, keyInfo, modelName, provider, providers, hasSavedKey } from "../learn/keys.js";
+import { currentProvider, keyInfo, modelName, provider, providers, savedKey } from "../learn/keys.js";
 import { anthropicModel } from "../learn/api.js";
 import { changeKey, testDraft } from "../commands/key.js";
 import { crewEnv, home, saveSettings, settings } from "../config.js";
@@ -532,7 +532,7 @@ export const routes: Record<string, Handler> = {
       apiProvider, apiModel: cfg.apiModel, key: keyInfo(apiProvider),
       keys: Object.fromEntries(Object.keys(providers).map(name => {
         const p = provider(name);
-        return [p, { saved:hasSavedKey(p), environment:keyInfo(p).from === "env" }];
+        return [p, { saved:!!savedKey(p), environment:keyInfo(p).from === "env" }];
       })),
       defaults: { background: anthropicModel("background"), judge: anthropicModel("judge") },
       cost: { calls: Number(c.n ?? 0), usd: c.priced ? Number(c.cost ?? 0) : null, unpriced: Number(c.n ?? 0) - Number(c.priced ?? 0) },

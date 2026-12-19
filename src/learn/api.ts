@@ -35,7 +35,7 @@ export async function callApi(r: Request, apiKey = keyFor(r.provider)): Promise<
   if (provider === "anthropic") {
     const { default: Anthropic } = await import("@anthropic-ai/sdk");
     try {
-      const client = new Anthropic({ apiKey, maxRetries: 2, ...(test ? {timeout:12000, maxRetries:0} : {}), logLevel: "off" });
+      const client = new Anthropic({ apiKey, maxRetries: test ? 0 : 2, ...(test ? {timeout:12000} : {}), logLevel: "off" });
       const options = { model, max_tokens: test ? 16 : 16000, system: SYSTEM, messages: [{ role: "user" as const, content: prompt }],
         ...(job === "background" ? { output_config: { effort: "low" as const } } : {}) };
       const response = /^claude-(opus|sonnet)-5-5$/.test(model)
