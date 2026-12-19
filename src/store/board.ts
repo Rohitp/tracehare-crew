@@ -113,7 +113,7 @@ export async function engineerTask(db: Client, action: "release" | "hand" | "don
     if (action === "release" && task.state !== "claimed") throw Error("No agent holds that task.");
     const at = new Date().toISOString();
     const text = action === "hand" ? `The engineer handed this to the ${role} agent${note ? ": " + note : "."}`
-      : action === "release" ? "You released the claim." : "You marked this task done.";
+      : action === "release" ? "The engineer released the claim." : "The engineer marked this task done.";
     await tx.execute(action === "done" ? {
       sql: "UPDATE tasks SET state='done',done_at=?,last_note_at=?,for_role=NULL WHERE id=?", args:[at,at,id],
     } : {

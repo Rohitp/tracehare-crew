@@ -61,7 +61,7 @@ export async function taskPage(db: Client, q: URLSearchParams, now = Date.now())
       status:question ? "waiting" : t.status,done:t.done_at,
       expires:t.claimed_at && new Date(Math.max(Date.parse(t.claimed_at),Date.parse(t.last_note_at || t.claimed_at))+claimMs).toISOString(),
       notes:t.notes.map(n => n.who === "the engineer"
-        ? {engineer:true,at:n.at,text:plain(n.text).replace(/^The engineer handed this to /,"You handed this to ")}
+        ? {engineer:true,at:n.at,text:plain(n.text).replace(/^The engineer /,"You ")}
         : {who:noteRole(n.who),at:n.at,text:plain(n.text)})};
   }).filter(t => (!branch || t.branch === branch) && (!agent || (t.name || t.wanted) === noteRole(agent)));
   const groups = ["waiting","expired","claimed","open","done"].map(status =>

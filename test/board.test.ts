@@ -250,7 +250,7 @@ it("lets the engineer release and finish a task without the claiming session", a
   const {id} = (await tasks(db,repo))[0]!;
   await engineerTask(db,"release",{id});
   expect((await tasks(db,repo))[0]).toMatchObject({status:"open",holder:null,holder_session:null,
-    notes:[{who:"the engineer",text:"You released the claim."}]});
+    notes:[{who:"the engineer",text:"The engineer released the claim."}]});
   await expect(engineerTask(db,"release",{id})).rejects.toThrow("No agent");
   await engineerTask(db,"done",{id});
   expect((await tasks(db,repo))[0]).toMatchObject({status:"done",done_at:expect.any(String),notes:[expect.anything(),{who:"the engineer"}]});

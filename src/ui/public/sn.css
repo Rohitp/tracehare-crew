@@ -449,7 +449,7 @@ button.sn-working::before{content:attr(data-working);font:600 15px var(--font-bo
 .sn-task-empty.th-empty{grid-template-columns:minmax(0,1fr) min(35%,240px);align-items:center}
 .sn-task-empty .sn-hare{width:240px}
 .sn-task-actions{margin-top:12px}
-.sn-filters select{color:var(--ink);background:var(--paper);border:0;font:inherit;min-width:0;max-width:24ch;cursor:pointer}
+.sn-filters select{color:var(--ink);background:transparent;border:0;font:inherit;min-width:0;max-width:24ch;cursor:pointer}
 .sn-task .sn-answer{max-width:640px}
 .sn-task input{background:var(--paper);color:var(--ink);border:2px solid var(--ink);font:inherit;padding:6px;max-width:100%}
 .sn-thread li{white-space:pre-wrap}
