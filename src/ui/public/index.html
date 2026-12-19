@@ -74,7 +74,6 @@ main { min-width: 0; padding: 28px clamp(16px, 3vw, 40px) 72px; }
 .s12 { grid-column: span 12; } .s8 { grid-column: span 8; } .s7 { grid-column: span 7; } .s6 { grid-column: span 6; } .s5 { grid-column: span 5; } .s4 { grid-column: span 4; }
 .stack { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 @media (max-width: 1100px) { .s8, .s7, .s6, .s5, .s4 { grid-column: 1 / -1; } }
-@media (max-width: 860px) { .shell { grid-template-columns: 1fr; } .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); } .nav { flex-direction: row; flex-wrap: wrap; } .sidefoot { margin-top: 0; } }
 .pagehead { grid-column: 1 / -1; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .crumb { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 h1 { margin: 0; font: 600 26px/32px var(--display); letter-spacing: -0.01em; text-wrap: balance; }
@@ -545,6 +544,20 @@ main.enter .meter .bar span, main.enter .rolebar .bar span { transform-origin: l
 .seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px; background: var(--fill); align-self: flex-start; }
 .seg button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: var(--body); cursor: pointer; font-weight: 600; }
 .seg button[aria-checked="true"] { background: var(--group); color: var(--ink); box-shadow: 0 1px 2px rgba(20,23,31,.14); }
+.viewpick { display: flex; gap: 4px; width: fit-content; padding: 3px; border: 1px solid var(--line); border-radius: 8px; }
+.viewpick button { border: 0; border-radius: 5px; padding: 0 12px; min-height: 36px; background: transparent; color: var(--body); font: inherit; cursor: pointer; }
+.viewpick button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.litehome { grid-column: 1 / -1; display: grid; gap: 24px; container-type: inline-size; }
+.litehome-content, .litehome-actions { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.litehome-content { align-items: start; }
+.litehome .homehead .lead { max-width: 48ch; }
+.litehome .card { min-width: 0; overflow-wrap: anywhere; }
+@container (min-width: 680px) {
+  .litehome-content { grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 24px; }
+}
+@media (max-width: 760px) { .topbar .r1 .repopick { min-width: 0; } }
+.litehome .toolrow { flex-wrap: wrap; gap: 8px; }
+.litehome .toolrow .state { white-space: normal; }
 </style>
 <script>try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch { /* the OS decides */ }</script>
 </head>
@@ -577,9 +590,15 @@ let repo = picked.has("repo") ? picked.get("repo") : HERE || "";
    address opens To review when something's waiting, else Lessons. */
 let tab = picked.get("tab") || null;
 let runPage = picked.get("run") || null;
+const fullTab = (id) => ["plan", "impact", "activity"].includes(id);
+let savedView;
+try { savedView = localStorage.getItem("muninn-view"); } catch { /* storage can be unavailable */ }
+let view = fullTab(tab) || runPage || (tab === "lessons" && ["changes", "lately"].includes(picked.get("lt"))) ? "full" : picked.get("view") || savedView;
+if (view !== "full") view = "lite";
 function rememberPick() {
   const u = new URL(location.href);
   u.searchParams.set("repo", repo);
+  u.searchParams.set("view", view);
   if (planBranch) u.searchParams.set("branch", planBranch); else u.searchParams.delete("branch");
   if (tab) u.searchParams.set("tab", tab); else u.searchParams.delete("tab");
   if (runPage) u.searchParams.set("run", runPage); else u.searchParams.delete("run");
@@ -1376,7 +1395,7 @@ function draw() {
 const waitingCount = () => data.suggested.length + (data.proposals?.waiting?.length || 0) + (data.memory || []).filter((m) => m.status === "open").length;
 /* The tab open now: the one picked, else Home. */
 /* Until secondnature has read your sessions once and found nothing, first run opens instead of Home. */
-const firstTime = () => !data.scan.lastLearn && !data.suggested.length && !data.kept.length && !data.tools.find((t) => t.id === "claude-code")?.on;
+const firstTime = () => !data.scan.lastLearn && !data.suggested.length && !data.kept.length && !data.tools.some((t) => t.on || (t.id === "codex" && !t.setup));
 const currentTab = () => (tab === "review" ? "lessons" : tab || (firstTime() ? "welcome" : "home"));
 /* Line icons for the sidebar, drawn with the text colour. */
 const svg = (d, size = 18) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -1397,19 +1416,23 @@ const repoPick = (id) => { const { repos } = data; const othersWaiting = repo ? 
 /* Light, dark or solarized: none picked follows the OS, and the picked one is kept in this browser. */
 const THEMES = [["light", "Light", '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'], ["dark", "Dark", '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'], ["solarized", "Solarized", '<circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>']];
 const themeNow = () => document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+const codexSetupButton = (app) => app.id === "codex" && app.setup
+  ? `<button class="btn" data-codex-setup>${app.state === "Needs repair" ? "Repair Codex connection" : "Set up Codex"}</button>` : "";
+const viewPicker = () => `<div class="viewpick" role="group" aria-label="App view">${[["lite", "Lite"], ["full", "Full"]].map(([id, name]) => `<button data-view="${id}" aria-pressed="${view === id}">${name}</button>`).join("")}</div>`;
 function drawSide() {
   const { repos } = data;
-  const t = currentTab(); const n = waitingCount();
+  const t = currentTab(); const n = view === "lite" ? data.suggested.length : waitingCount();
   const tabBtn = (id, label, extra = "") => `<button data-tab="${id}" ${t === id ? 'aria-current="page"' : ""}><span>${svg(ICON[id])}${label}</span>${extra}</button>`;
   $("#side").innerHTML = `
     <div class="brand"><span class="mark">${MARK}</span><span class="wordmark">secondnature</span></div>
+    ${viewPicker()}
     ${repoPick("repo")}
     <nav class="nav" aria-label="Sections">
       ${tabBtn("home", "Home")}
       ${tabBtn("lessons", "Lessons", n ? `<span class="count">${n}</span>` : "")}
-      ${repo ? tabBtn("plan", "Plan") : ""}
-      ${tabBtn("impact", "Is it helping?")}
-      ${tabBtn("activity", "Activity")}
+      ${view === "full" && repo ? tabBtn("plan", "Plan") : ""}
+      ${view === "full" ? tabBtn("impact", "Impact") : ""}
+      ${view === "full" ? tabBtn("activity", "Activity") : ""}
     </nav>
     <div class="sidefoot nav">
       <button class="btn ask" data-ask-open ${askOpen ? "hidden" : ""} style="all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border-radius:8px;color:var(--link);font-weight:600;cursor:pointer">${svg('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>')}Ask about ${repo ? esc(short(repo)) : "your repos"}</button>
@@ -1419,8 +1442,8 @@ function drawSide() {
         <div class="themes" role="group" aria-label="Colour theme">${THEMES.map(([id, label, d]) => `<button data-theme-pick="${id}" aria-pressed="${themeNow() === id}" aria-label="${label} theme" title="${label}">${svg(d, 15)}</button>`).join("")}</div></div>
     </div>`;
   const pill = (id, label) => `<button data-tab="${id}" ${t === id ? 'aria-current="page"' : ""}>${label}${id === "lessons" && n ? ` · ${n}` : ""}</button>`;
-  $("#topbar").innerHTML = `<div class="r1"><span class="mark">${MARK}</span>${repoPick("repoTop")}</div>
-    <nav aria-label="Sections, compact">${pill("home", "Home")}${pill("lessons", "Lessons")}${repo ? pill("plan", "Plan") : ""}${pill("impact", "Is it helping?")}${pill("activity", "Activity")}${pill("settings", "Settings")}</nav>`;
+  $("#topbar").innerHTML = `<div class="r1"><span class="mark">${MARK}</span>${repoPick("repoTop")}${viewPicker()}</div>
+    <nav aria-label="Sections, compact">${pill("home", "Home")}${pill("lessons", "Lessons")}${view === "full" ? `${repo ? pill("plan", "Plan") : ""}${pill("impact", "Impact")}${pill("activity", "Activity")}` : ""}${pill("settings", "Settings")}</nav>`;
 }
 let lastTab = null;
 /* One floating label for every chart mark with data-tip: follows the pointer, or sits by a mark focused with the keyboard. */
@@ -1447,7 +1470,7 @@ function drawPage() {
   const k = `${t}|${runPage || ""}|${runPage ? runViewPick[runPage] || "" : ""}`;
   if (k !== lastTab) { lastTab = k; hideTip(); const m = $("#main"); m.classList.remove("enter"); void m.offsetWidth; m.classList.add("enter"); clearTimeout(m._enter); m._enter = setTimeout(() => m.classList.remove("enter"), 1400); }
   document.body.classList.toggle("firstrun", t === "welcome");
-  const body = t === "welcome" ? welcomeView() : t === "home" ? homeView() : t === "impact" ? impactView() : t === "lessons" ? lessonsView() : t === "plan" ? (repo && data.plan ? planSection() : lessonsView())
+  const body = t === "welcome" ? welcomeView() : t === "home" ? (view === "lite" ? liteHomeView() : homeView()) : t === "impact" ? impactView() : t === "lessons" ? lessonsView() : t === "plan" ? (repo && data.plan ? planSection() : lessonsView())
     : t === "activity" ? (runPage ? runPageView() : activityView()) : settingsView();
   $("#main").innerHTML = (t === "welcome" ? `<header class="frbar"><div class="brand" style="margin:0"><span class="mark">${MARK}</span><span class="wordmark">secondnature</span></div><span class="sub" style="font-size:13px">Set up · takes a few minutes</span></header>${body}` : `<div class="grid">${aiNotice()}${body}</div>`) + updatingPill();
 }
@@ -1546,6 +1569,36 @@ function handoffParts(text) {
   }
   return out;
 }
+function liteHomeView() {
+  const handoff = data.handoffs[0];
+  const parts = handoff ? handoffParts(handoff.text) : null;
+  const waiting = data.suggested.length;
+  return `<div class="litehome">
+    <header class="homehead"><div><h1>Home</h1><p class="lead">Your latest handoff, lesson suggestions, and coding apps.</p></div>${askBox()}</header>
+    <div class="litehome-content">
+      <section class="card pad"><h2>Where you left off</h2>
+        ${handoff ? `<span class="sub">${esc(short(handoff.repo_id))} · ${esc(TOOL_NAMES[handoff.tool] || handoff.tool)} · ${esc(ago(handoff.created_at))}</span>
+          <p>${esc(parts.Done || parts.Goal || handoff.text)}</p>${parts.Next ? `<p><strong>Next</strong> ${esc(parts.Next)}</p>` : ""}`
+        : '<p>No saved session summary yet.</p>'}
+      </section>
+      <div class="litehome-actions">
+        <section class="card pad"><h2>Lessons</h2>
+          <p>${waiting ? `${waiting} suggestion${waiting === 1 ? "" : "s"} ready to review.` : "You're caught up on suggestions."}</p>
+          <button class="cardlink" data-tab="lessons" data-ltab="${waiting ? "review" : "kept"}">${waiting ? "Review suggestions" : "See saved lessons"} →</button>
+        </section>
+        <section class="card pad"><h2>Coding apps</h2>
+          ${data.tools.map((app) => `<div>
+            <div class="toolrow"><strong>${esc(app.name)}</strong><span class="state${app.on ? " good" : app.setup || app.missing ? " warn" : ""}">${esc(app.state)}</span></div>
+            ${app.id === "codex" && app.setup ? codexSetupButton(app)
+              : app.id === "codex" && app.delivery ? `<p><strong>Last startup lesson</strong> · ${esc(ago(app.delivery.ts))}</p><p>${esc(app.delivery.text)}</p>`
+              : app.id === "codex" ? '<p>In Codex, open Settings → Hooks and approve the Muninn entries, then start a fresh chat.</p>' : ""}
+          </div>`).join("") || '<p>Connection status is unavailable. Refresh to try again.</p>'}
+          <button class="cardlink" data-tab="settings" data-stab="tools">Manage connections →</button>
+        </section>
+      </div>
+    </div>
+  </div>`;
+}
 function homeView() {
   const h = data.home; const n = waitingCount(); const s = data.suggested.length;
   const props = data.proposals?.waiting?.length || 0; const lines = (data.memory || []).filter((m) => m.status === "open").length;
@@ -1640,7 +1693,7 @@ function lessonLists() {
     changes: (data.proposals?.waiting?.length || 0) + (data.memory || []).filter((m) => m.status === "open").length,
   };
 }
-const currentLtab = () => ltab || (data.suggested.length ? "review" : "kept");
+const currentLtab = () => (view === "full" || ["review", "kept"].includes(ltab) ? ltab : null) || (data.suggested.length ? "review" : "kept");
 /** How a kept lesson is doing, as a word and a tone: from role effects, problems that came back, or being switched off. */
 function lessonStatus(l) {
   if (l.off) return { word: "Off", cls: "", line: "Kept, but agents aren't told it until you switch it back on." };
@@ -1714,7 +1767,7 @@ function lessonPane(l, tabKey) {
 }
 function lessonsView() {
   const lists = lessonLists(); const t = currentLtab();
-  const tabs = LTABS.map((x) => { const n = Array.isArray(lists[x.key]) ? lists[x.key].length : lists[x.key];
+  const tabs = LTABS.filter((x) => view === "full" || ["review", "kept"].includes(x.key)).map((x) => { const n = Array.isArray(lists[x.key]) ? lists[x.key].length : lists[x.key];
     return `<button role="tab" class="ltab" aria-selected="${x.key === t}" data-ltab="${x.key}">${x.label}<span class="lcount${(x.key === "review" || x.key === "changes") && n ? " hot" : ""}">${n}</span></button>`; }).join("");
   const help = LTABS.find((x) => x.key === t).help;
   const head = `<header class="homehead"><div><h1>Lessons</h1><p class="lead">What your agents are told${repo ? ` in ${esc(short(repo))}` : ""}. New ones wait here until you keep them.</p></div>${askBox()}</header>
@@ -2020,7 +2073,7 @@ const TOOL_HOW = {
   "claude-code": "Hooks when a session starts, when you type, when a command fails, and when a subagent starts.",
   antigravity: "Rules files in the repo and in each agent’s worktree, plus hooks for failing commands.",
   cursor: "Rules files in .cursor/rules, kept out of git.",
-  codex: "Hooks in ~/.codex/hooks.json.",
+  codex: "Sends saved lessons to Codex at startup once you approve the connection in Codex Settings → Hooks.",
 };
 const setRow = (title, sub, attrs, on) => `<li><div class="row"><div class="main" style="cursor:default"><div class="title">${title}</div><div class="sub">${sub}</div></div>
     <button class="switch" role="switch" aria-checked="${!!on}" aria-label="${esc(title.replace(/<[^>]+>/g, ""))}" ${attrs}></button></div></li>`;
@@ -2043,7 +2096,7 @@ function settingsView() {
     const s = data.schedule;
     body = `<ul class="group">${data.tools.map((t) => `<li><div class="row"><div class="main" style="cursor:default"><div class="title">${esc(t.name)}</div><div class="sub">${esc(TOOL_HOW[t.id] || "")}</div></div>
           <span class="status ${t.on ? "good" : t.missing ? "warn" : ""}">${esc(t.state)}</span>
-          ${t.missing ? `<button class="btn2" data-rules-back="${esc(t.id)}">Put it back</button>` : ""}</div></li>`).join("")}</ul>
+          ${t.missing ? `<button class="btn2" data-rules-back="${esc(t.id)}">Put it back</button>` : codexSetupButton(t)}</div></li>`).join("")}</ul>
       ${repo ? "" : `<p class="note">Pick a repo to see Cursor and Antigravity.</p>`}
       <p class="note">secondnature checks these on every scan and puts back anything that dropped off. The same check in a terminal: <code>muninn status</code>.</p>
       ${s?.supported ? `<ul class="group">${setRow("Check for new lessons every few hours", `For days spent in Cursor or Antigravity, where no hook runs when a session ends. A macOS background job looks every ${s.everyHours} hours whether a scan is due, and most of the time does nothing.`, "data-schedule", s.on)}</ul>` : ""}`;
@@ -2151,6 +2204,25 @@ document.addEventListener("click", async (e) => {
   const el = e.target.closest("button"); if (!el) return;
   const li = el.closest("li[data-id]");
   try {
+    if (el.dataset.view) {
+      view = el.dataset.view;
+      try { localStorage.setItem("muninn-view", view); } catch { /* storage can be unavailable */ }
+      if (view === "lite" && fullTab(tab)) { tab = "home"; runPage = null; }
+      if (view === "lite" && tab === "lessons" && ["changes", "lately"].includes(ltab)) ltab = null;
+      rememberPick(); draw();
+      const container = el.closest("#topbar") ? "#topbar" : "#side";
+      $(`${container} .viewpick [aria-pressed="true"]`)?.focus();
+      return;
+    }
+    if (el.dataset.codexSetup !== undefined) {
+      el.disabled = true;
+      try {
+        await api("/api/codex-hooks", {});
+        await refresh();
+        toast("Open Settings → Hooks in Codex to approve the Muninn entries.");
+      } finally { el.disabled = false; }
+      return;
+    }
     if (el.dataset.rulesBack) { el.disabled = true; await api("/api/rules", { repo, tool: el.dataset.rulesBack, on: true }); toast("Put back. Its agents are told your lessons again from their next chat."); await refresh(); return; }
     if (el.dataset.planBranch && el.dataset.tab === "plan" && el.dataset.planBranch !== data.plan?.branch) { planBranch = el.dataset.planBranch; tab = "plan"; runPage = null; rememberPick(); await refresh(); window.scrollTo(0, 0); return; }
     if (el.dataset.aiRetry !== undefined) { el.disabled = true; await api("/api/ai-retry", {}); toast("muninn will try your AI again on its next step."); await refresh(); return; }
@@ -2274,7 +2346,7 @@ document.addEventListener("click", async (e) => {
       drawAsk(); toast("Deleted that chat."); return;
     }
     if (el.dataset.runView) { runViewPick[runPage] = el.dataset.runView; draw(); return; }
-    if (el.dataset.tab) { tab = el.dataset.tab === "review" ? "lessons" : el.dataset.tab; if (el.dataset.ltab) ltab = el.dataset.ltab; if (el.dataset.sel) sel = el.dataset.sel; runPage = null; open = null; rememberPick(); draw(); window.scrollTo(0, 0); return; }
+    if (el.dataset.tab) { if (fullTab(el.dataset.tab) || ["changes", "lately"].includes(el.dataset.ltab)) view = "full"; if (el.dataset.stab) stab = el.dataset.stab; tab = el.dataset.tab === "review" ? "lessons" : el.dataset.tab; if (el.dataset.ltab) ltab = el.dataset.ltab; if (el.dataset.sel) sel = el.dataset.sel; runPage = null; open = null; rememberPick(); draw(); window.scrollTo(0, 0); return; }
     if (el.dataset.ltab) { ltab = el.dataset.ltab; sel = null; open = null; rememberPick(); draw(); return; }
     if (el.dataset.sel) { sel = el.dataset.sel; open = null; rememberPick(); draw(); if (matchMedia("(max-width: 900px)").matches) $(".lpane")?.scrollIntoView({ block: "start" }); return; }
     if (el.dataset.runOpen) { runPage = el.dataset.runOpen; tab = "activity"; rememberPick(); draw(); window.scrollTo(0, 0); return; }
