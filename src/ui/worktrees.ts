@@ -20,7 +20,7 @@ function warning(a: Change, b: Change, file: string) {
   const name = (t: Tree) => t.agent && !["agent","side session"].includes(t.agent.role) ? t.agent.role : t.main ? "main checkout" : plain(basename(t.path));
   const first = name(a.tree), second = name(b.tree);
   const label = (t: Tree) => t.agent && !["agent","side session"].includes(t.agent.role)
-    ? agentName(t.agent.role, t.agent.tool) : agentName(null, t.agent?.tool) + " in the " + name(t) + " worktree";
+    ? agentName(t.agent.role, t.agent.tool) : t.main ? "the main checkout" : "the " + name(t) + " worktree";
   const id = createHash("sha256").update(JSON.stringify([repo,target,a.tree.path,b.tree.path,file,first,second,a.dirty,b.dirty])).digest("hex");
   return { id, repo, branch: target, file: plain(file), first: label(a.tree), second: label(b.tree), previousOrder: orderText({first: "the " + first, second: "the " + second}), firstDirty: a.dirty, secondDirty: b.dirty, paths: [a.tree.path, b.tree.path] };
 }
