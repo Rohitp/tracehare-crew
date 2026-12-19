@@ -224,22 +224,16 @@ function age(at) {
   return minutes < 1 ? "just now" : minutes < 60 ? minutes + " min ago" : Math.floor(minutes / 60) + " h ago";
 }
 const working = (ws) =>
-  join(ws, (w) =>
-    row(
-      (w.from === "record" ? author(w.name, w.tool) : actor(w.name, w.tool)) + (["note", "record"].includes(w.from) && w.doing
-        ? " · " + esc(w.doing) + " · " + age(w.at)
-        : ": working, no note yet"),
-      short(w.repo || id) + (w.branch ? " · " + esc(w.branch) : ""),
-      w.state === "waiting"
-        ? tag("Waiting for you")
-        : w.state === "done"
-          ? "Done"
-          : w.state === "blocked"
-            ? "Waiting"
-            : '<i class="sn-busy"></i> Working',
-      page === "home" ? "agents" : "",
-    ),
-  ) || "No agents working right now.";
+  join(ws.filter(w => !w.at || Date.now() - Date.parse(w.at) <= 2 * 3600000), w => {
+    const status = w.state === "quiet" ? "No news for " + duration(w.at) :
+      w.state === "waiting" ? w.sent ? "Answer sent" : tag("Waiting for you") :
+      w.state === "done" ? "Done" : w.state === "blocked" ? "Waiting" : '<i class="sn-busy"></i> Working';
+    const note = ["note","record"].includes(w.from) && w.doing
+      ? " · " + esc(w.doing) + " · " + age(w.at)
+      : w.state === "quiet" ? "" : ": working, no note yet";
+    return row((w.from === "record" ? author(w.name,w.tool) : actor(w.name,w.tool)) + note,
+      short(w.repo || id) + (w.branch ? " · " + esc(w.branch) : ""),status,page === "home" ? "agents" : "");
+  }) || "No agents working right now.";
 function mountCorrections() {
   for (const el of main.querySelectorAll("[data-wrong]"))
     if (!el.firstChild) gotWrongForm(el, { session: el.dataset.wrong, step: el.dataset.step });
@@ -299,7 +293,7 @@ function homeNext() {
     <div class="sn-next__acts">${n ? link("review",data.added.length ? "Open Review" : "Review the suggestions","th-btn") : picture("settled")}</div></section>`);
 }
 function home() {
-  const w = waiting()[0];
+  const w = waiting().find(a => !a.sent);
   return (
     region("board", () => '<div id="home-next">' + homeNext() + "</div>" +
     sec("Agents right now", working(data.working), w ? "" : link("agents", "See all agents"))) +
@@ -508,7 +502,7 @@ function review() {
     body += `<p class="sn-row__sub">Update changes the kept lesson. Separate keeps “${esc(separate)}” alongside the original. Don’t keep leaves the original alone.</p>`;
   return (
     top +
-    `<article class="sn-card">${body}${evidence(t ? t.evidence : l.evidence, t ? l.fresh : [])}</article>` +
+    `<article class="sn-card" tabindex="0">${body}${evidence(t ? t.evidence : l.evidence, t ? l.fresh : [])}</article>` +
     (next
       ? `<div class="sn-under"><div class="th-cap">Next · ${kind(next)}</div><p class="sn-card__tell">${esc(next.edit?.after || next.text || next.title)}</p></div>`
       : "") + addedCards()
@@ -900,7 +894,13 @@ function when(at) {
 }
 const agentTool = tool => Object.hasOwn(tools, tool) ? mark(tool) : "";
 const meta = a => `<div class="sn-meta"><span>${short(a.repo)}</span>${a.worktree ? `<span>Worktree <span class="sn-wt">${esc(a.worktree)}</span></span>` : ""}${a.branch ? `<span>Branch <span class="sn-wt">${esc(a.branch)}</span></span>` : ""}${a.edits ? "<span>" + count(a.edits,"file") + " edited</span>" : ""}</div>`;
-const receipt = a => `<div class="sn-toast" role="status">Sent at ${clock(a.sent)}. ${a.delivered ? "Delivered when it next acted at " + clock(a.delivered) + "." : "Not delivered yet: it hasn't acted since."}</div>`;
+function receipt(a) {
+  const answer = (a.answer || "").trim();
+  const excerpt = answer.length > 120 ? answer.slice(0,119) + "…" : answer;
+  const delivery = a.delivered ? "Delivered when it next acted at " + clock(a.delivered) + "." :
+    answer ? "It gets it when it next acts." : "Not delivered yet.";
+  return `<div class="sn-toast" role="status">Sent to ${esc(agentName(a.name,a.tool))} at ${clock(a.sent)}${answer ? ": '" + esc(excerpt) + "'" : ""}. ${delivery}</div>`;
+}
 function answerCard(a, home = false) {
   const i = waiting().findIndex(w => w.repo === a.repo && w.noteBranch === a.noteBranch && w.who === a.who);
   const heading = home
@@ -918,7 +918,7 @@ function answerCard(a, home = false) {
 }
 const above = (i = 0, label = "Waiting for you, above") => btn("above",label,"quiet",i);
 function agentCard(a) {
-  if (a.state === "waiting" && a.sent) return actor(a.name,a.tool) + receipt(a);
+  if (a.state === "waiting" && a.sent) return receipt(a);
   if (a.state === "waiting") return `<div class="sn-quiet-line"><b>${actor(a.name, a.tool)}</b> is waiting for you. ${agentTool(a.tool)} ${above(a.question,"Its question is above")}</div>`;
   const state = a.state === "done" ? "Done" : a.state === "quiet" ? "No news for " + duration(a.at) : a.state === "blocked"
     ? (/wait.*review/i.test(a.doing) ? "Waiting for the review agent" : "Blocked: " + esc(a.doing)) : "Working";
@@ -982,7 +982,7 @@ function agents() {
   const unanswered = b?.waiting.filter(a => !a.sent) || [];
   return head("Agents",b ? "Done today · " + count(b.done?.count || 0,"item") + " across runs, plan notes, tasks and session hand-offs." : "") +
     region("board", () => (unanswered.length ? sec("Waiting for you · " + count(unanswered.length,"question"),join(unanswered,a => answerCard(a))) : "") +
-      agentChart(b.timeline,true)) + region("worktrees", warnings, !states.worktrees?.failed) + region("board", () => (!b.hasRuns && !b.agents.length && !b.tasks.length && !b.done?.count ?
+      (byTask ? join(b.waiting.filter(a => a.sent),receipt) : "") + agentChart(b.timeline,true)) + region("worktrees", warnings, !states.worktrees?.failed) + region("board", () => (!b.hasRuns && !b.agents.length && !b.tasks.length && !b.done?.count ?
       '<section class="th-empty"><div class="th-empty__text"><h2>No runs yet.</h2><p>A run shows here when an agent starts in a repo Tracehare Crew reads. Teams of agents that start each other show as one run, with lines between them.</p><p>See which repos Tracehare Crew reads</p><code>crew ui --repos</code></div>' + picture("sit") + '</section>' : "") +
     '<div id="board-body">' + boardBody(b) + '</div>' +
     sec("Last day · " + count(b.last.length,"finished run"),join(b.last,r => row("Ended " + when(r.end) + " · " + short(r.repo) + " · " + esc(r.branch || "Branch not recorded") + " · " + esc(r.roles.join(", ")), "", duration(r.start,r.end),path("run",r.id))) || "No runs finished in the last day."), true);
@@ -1254,6 +1254,14 @@ const views = { home, agents, run, review, lessons, lesson, branches, connection
 function update(root, html) {
   const template = document.createElement("template");
   template.innerHTML = html;
+  // Only change displayed words. Leave editor values, action payloads and saved notes intact.
+  if (/\bmuninn suggested\b/i.test(html)) {
+    const rewrite = node => {
+      if (node.nodeType === 3) node.data = node.data.replace(/\bmuninn suggested\b/gi,"Tracehare Crew suggested");
+      else if (node.nodeName !== "TEXTAREA") node.childNodes.forEach(rewrite);
+    };
+    rewrite(template.content);
+  }
   const key = n => n.nodeName + ":" + (n.dataset?.note || n.id || n.dataset?.part || n.dataset?.added ||
     n.dataset?.action || n.getAttribute?.("href") || n.classList?.[0] || "");
   function sync(parent, next) {
@@ -1556,11 +1564,13 @@ async function act(k, v, el) {
     if (!field.value.trim()) { field.value = ""; field.reportValidity(); return; }
     if (k === "copy-answer") return act("copy",field.value,el);
     const a = waiting()[Number(box.dataset.question)];
-    const result = await post("answers",{repo:a.repo,branch:a.noteBranch,who:a.who,at:a.at,text:field.value});
+    const answer = field.value.trim();
+    const result = await post("answers",{repo:a.repo,branch:a.noteBranch,who:a.who,at:a.at,text:answer});
     if (!box.isConnected) return;
-    a.sent = result.created_at;
-    const agent = data.board.agents.find(x => x.repo === a.repo && x.at === a.at && x.who === a.who);
-    if (agent) agent.sent = a.sent;
+    const matches = x => x.repo === a.repo && x.at === a.at && x.who === a.who && x.noteBranch === a.noteBranch;
+    for (const x of [a,...data.board.agents,...data.working]) {
+      if (matches(x)) Object.assign(x,{sent:result.created_at,answer});
+    }
     for (const t of data.board.tasks) if (t.question === Number(box.dataset.question)) t.waiting = false;
     for (const l of data.board.timeline?.rows || []) for (const m of l.marks)
       if (m.question === Number(box.dataset.question)) m.kind = "note";
@@ -1777,14 +1787,16 @@ document.onkeydown = (e) => {
     e.metaKey ||
     e.ctrlKey ||
     e.altKey ||
-    e.target.matches("input,textarea,select")
+    e.target.matches("input,textarea,select") || e.target.isContentEditable ||
+    !e.target.closest("article.sn-card")
   )
     return;
   if (["k", "s", "d", "e", "arrowright"].includes(key)) {
     e.preventDefault();
-    const added = e.target.closest("[data-added]")?.dataset.added || (!queue.length && data.added?.[0]?.id);
+    const card = e.target.closest("article.sn-card");
     const k = key === "arrowright" ? "→" : key;
-    perform(() => added ? chooseAdded(k, added) : choose(k), main.querySelector('[data-action="' + k + '"]'));
+    const button = card.querySelector('[data-action="' + k + '"]');
+    if (button && !button.disabled) perform(() => act(k,card.dataset.added,button),button);
   }
 };
 onhashchange = () => load().catch(error);

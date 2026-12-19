@@ -274,3 +274,42 @@ it("keeps ignored repos visible and requires a separate action to delete data",a
   await b.load();
   expect(b.main.querySelector('.th-danger [data-action="delete-data"]').dataset.value).toBe("junk");
 });
+
+it.each(["home","agents"])("removes waiting labels and shows the answer immediately on %s",async page => {
+  const a = {repo:"shop",name:"fixer",who:"fixer",noteBranch:"main",state:"waiting",at:new Date().toISOString(),doing:"Ship?"};
+  const b = browser(page,{board:{agents:[{...a}],waiting:[{...a}],tasks:[],last:[],asks:[]},answers:{created_at:a.at}});
+  await b.load();
+  expect(b.document.querySelector(".sn-nav").textContent).toContain("1 waiting for you");
+  b.main.querySelector("textarea").value = "Wait for <tests>";
+  await b.act("send-answer","",b.main.querySelector('[data-action="send-answer"]'));
+  expect(b.document.querySelector(".sn-root").textContent).not.toMatch(/waiting for you/i);
+  expect(b.main.textContent).toContain("Sent to the fixer agent at ");
+  expect(b.main.textContent).toContain("'Wait for <tests>'. It gets it when it next acts.");
+});
+
+it("rewrites old suggestions only in displayed text and keeps code paths intact",async () => {
+  const a = {name:"fixer",repo:"shop",state:"working",doing:"muninn suggested .codex/hooks.json",at:new Date().toISOString()};
+  const b = browser("home",{board:{agents:[a],waiting:[],tasks:[],last:[],asks:[]}});
+  await b.load();
+  expect(b.main.textContent).toContain("Tracehare Crew suggested .codex/hooks.json");
+  expect(a.doing).toBe("muninn suggested .codex/hooks.json");
+});
+
+it("limits Review shortcuts to the active card and leaves text fields alone",async () => {
+  const b = browser("review",{"lessons/added":[{id:"a",agent_name:"fixer",added:{tool:"codex"},triggers:[],text:"Check this"}]});
+  await b.load();
+  const card = b.main.querySelector("article.sn-card");
+  const press = (target:Element,key:string) => {
+    const preventDefault = vi.fn();
+    b.document.onkeydown({target,key,preventDefault});
+    return preventDefault;
+  };
+  const input = b.document.createElement("input");
+  card.append(input);
+  for (const key of ["k","e","d","ArrowRight"]) {
+    expect(press(b.main,key)).not.toHaveBeenCalled();
+    expect(press(input,key)).not.toHaveBeenCalled();
+  }
+  expect(press(card,"e")).toHaveBeenCalled();
+  expect(b.main.querySelector("textarea").value).toBe("Check this");
+});

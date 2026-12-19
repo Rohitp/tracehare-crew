@@ -51,7 +51,7 @@ function card(repo: string, n?: PlanNote, s?: Session, saved?: RunSession, run?:
     state: (n?.state || "working") as PlanNote["state"] | "quiet", doing: n && plain(n.text), at: n?.at || span?.end || saved?.ended_at,
     start: saved?.started_at || span?.start || n?.at,
     end: span?.end || saved?.ended_at || n?.at,
-    options: n?.options?.map(plain) || [], sent: n?.sent, delivered: n?.delivered,
+    options: n?.options?.map(plain) || [], sent: n?.sent, answer: n?.answer && plain(n.answer), delivered: n?.delivered,
   };
 }
 

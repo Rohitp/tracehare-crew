@@ -227,7 +227,6 @@ a.sn-lesson:hover{background:var(--band)}
   .sn-nav__item{flex:0 0 auto;padding:0 12px}
   .sn-nav__foot{display:none}
   .sn-top{padding:8px 16px}
-  .sn-top__who{display:none}
   .sn-notice{margin:12px 16px 0}
   .sn-main{padding:0 16px 140px}
   .sn-next{grid-template-columns:minmax(0,1fr)}
@@ -442,3 +441,9 @@ details.sn-word>span{position:static;width:auto}
 .sn-root button.sn-working:disabled{font-size:0;cursor:wait}
 button.sn-working>*{display:none}
 button.sn-working::before{content:attr(data-working);font:600 15px var(--font-body)}
+
+.sn-sec__head h2:has(.sn-word){text-transform:none;letter-spacing:normal}
+.sn-code,.th-mono,code,pre,.sn-wt{
+  letter-spacing:normal;word-spacing:normal;word-break:normal;overflow-wrap:anywhere;
+  font-variant-ligatures:none;text-transform:none
+}

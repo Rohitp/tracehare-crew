@@ -20,7 +20,7 @@ export const NOTE_STATES: NoteState[] = ["working", "blocked", "waiting", "done"
 export type PlanNote = {
   repo_id: string; branch: string; who: string; state: NoteState; text: string; at: string;
   session?: string | null; options?: string[]; tool?: string; worktree?: string | null;
-  sent?: string; delivered?: string;
+  sent?: string; delivered?: string; answer?: string;
 };
 export type WorkingRow = {
   name: string; kind: "session" | "subagent" | "note"; branch: string | null; at: string; state: NoteState | "active";
@@ -57,7 +57,7 @@ export async function setNote(db: Client, n: Omit<PlanNote, "at">): Promise<Plan
 /** A repo's notes that are still worth showing, newest first. */
 export async function recentNotes(db: Client, repo: string, at = Date.now()): Promise<PlanNote[]> {
   const { rows } = await db.execute({
-    sql: `SELECT n.*,a.created_at sent,a.delivered_at delivered FROM plan_notes n
+    sql: `SELECT n.*,a.created_at sent,a.delivered_at delivered,substr(a.text,1,121) answer FROM plan_notes n
           LEFT JOIN answers a ON a.repo_id=n.repo_id AND a.branch=n.branch AND a.who=n.who AND a.question_at=n.at
           WHERE n.repo_id=? AND (n.at>=? OR n.state='waiting' AND a.delivered_at IS NULL AND n.at>=?)
           ORDER BY n.at DESC`,
@@ -131,9 +131,9 @@ export async function rootsOf(db: Client, repo: string): Promise<string[]> {
 /** UI activity uses logs only for presence. Never copy task briefs or chat into the response. */
 export async function postedWorking(db: Client, repo: string, branch: string | null, at = Date.now()) {
   const notes = (await recentNotes(db, repo, at)).filter(n => !branch || n.branch === branch);
-  const rows: (Omit<WorkingRow, "from"> & { tool?: string; from: WorkingRow["from"] | "record" })[] = notes.map(n => ({
+  const rows: (Omit<WorkingRow, "from"> & { sent?: string; tool?: string; from: WorkingRow["from"] | "record" })[] = notes.map(n => ({
     name: n.who, tool: n.tool, branch: n.branch, state: n.state, doing: n.text,
-    at: n.at, from: "note", kind: "note",
+    at: n.at, sent: n.sent, from: "note", kind: "note",
   }));
   const records = await db.execute({
     sql: `SELECT who,branch,session,text,created_at,kind,tool FROM records WHERE repo_id=? AND removed_at IS NULL
