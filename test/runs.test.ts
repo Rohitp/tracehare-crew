@@ -223,3 +223,12 @@ describe("sessions one session started and directed", () => {
     expect(sent).toEqual([expect.objectContaining({ kind: "handoff", from_role: "coordinator", to_role: "builder, a subagent" })]);
   });
 });
+
+describe("agents named after a session's title", () => {
+  it("shows the app with the title, not 'the <title> agent'", async () => {
+    const { noteRole } = await import("../src/ui/words.js");
+    expect(agentName(noteRole("muninn on personal linka app"), "claude-code")).toBe("a Claude Code agent (muninn on personal linka app)");
+    expect(agentName(noteRole("Reviewer"))).toBe("the review agent");
+    expect(agentName(noteRole("tb2-backend"))).toBe("the tb2-backend agent");
+  });
+});

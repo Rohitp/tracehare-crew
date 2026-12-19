@@ -27,10 +27,15 @@ export async function adoptRepo(db: Client, id: string | null, cwd: string): Pro
 }
 
 /** Moves everything filed under one repo id to another. */
+export async function moveRepo(db: Client, top: string, id: string) { return move(db, top, id); }
 async function move(db: Client, top: string, id: string) {
   // The new repo row must exist before anything points at it.
   await db.execute({ sql: "INSERT OR IGNORE INTO repos (id, paths) SELECT ?, paths FROM repos WHERE id=?", args: [id, top] });
-  for (const table of ["records", "lessons", "handoffs", "plan_items", "plan_outcomes", "judged", "scan_counts", "memory_lines", "proposals", "chunks"]) {
+  // Runs are rebuilt from the session logs on every scan, and a run's id includes its repo, so the next scan has
+  // already filed them again under the new id. Moving the old ones would show every run twice.
+  await db.execute({ sql: "DELETE FROM runs WHERE repo_id=?", args: [top] }).catch(() => null);
+  for (const table of ["records", "lessons", "handoffs", "plan_items", "plan_outcomes", "judged", "scan_counts", "memory_lines", "proposals", "chunks",
+    "plan_notes", "tasks", "answers", "earlier_notes", "commands", "checkpoints", "live_loops", "ask_threads"]) {
     try { await db.execute({ sql: `UPDATE OR IGNORE ${table} SET repo_id=? WHERE repo_id=?`, args: [id, top] }); } catch { /* a table this version doesn't have */ }
   }
   // Per-repo settings live in meta under keys ending with the repo id, or with the id then "@branch".

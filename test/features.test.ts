@@ -512,6 +512,8 @@ describe("a repo that gets a remote", () => {
     await ensureRepo(db, oldId, cwd);
     const id = await createLesson(db, { repo_id: oldId, text: "Tokens expire every 8 hours.", source: "inferred", status: "live", by: "learn" });
     await db.execute({ sql: "INSERT INTO meta (key,value) VALUES (?,?)", args: [`plan_status:${oldId}@main`, '{"text":"Where it stands"}'] });
+    await db.execute({ sql: "INSERT INTO plan_notes (repo_id,branch,who,state,text,at) VALUES (?,?,?,?,?,?)", args: [oldId, "main", "coordinator", "working", "Renaming the repo.", "2026-12-19T10:00:00Z"] });
+    await db.execute({ sql: "INSERT INTO runs (id,repo_id,started_at,ended_at,team,data) VALUES (?,?,?,?,?,?)", args: ["old-run", oldId, "2026-12-19T09:00:00Z", "2026-12-19T09:30:00Z", 0, "{}"] });
     execFileSync("git", ["-C", cwd, "remote", "set-url", "origin", "git@github.com:someone/new-name.git"]);
     forgetIdentities();
     const newId = repoIdentity(cwd)!;
@@ -520,6 +522,9 @@ describe("a repo that gets a remote", () => {
     expect((await listLessons(db, { repo: newId })).map((l) => l.id)).toEqual([id]);
     expect((await db.execute({ sql: "SELECT 1 FROM meta WHERE key=?", args: [`plan_status:${newId}@main`] })).rows).toHaveLength(1);
     expect((await db.execute({ sql: "SELECT 1 FROM repos WHERE id=?", args: [oldId] })).rows).toHaveLength(0);
+    // Plan notes move with the repo; runs under the old name go, because scans file them again under the new one.
+    expect((await db.execute({ sql: "SELECT repo_id FROM plan_notes" })).rows.map((r) => r.repo_id)).toEqual([newId]);
+    expect((await db.execute({ sql: "SELECT 1 FROM runs WHERE repo_id=?", args: [oldId] })).rows).toHaveLength(0);
   });
 });
 
