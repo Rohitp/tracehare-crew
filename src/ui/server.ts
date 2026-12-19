@@ -563,12 +563,23 @@ export const routes: Record<string, Handler> = {
     const r = await t.share(db, repo);
     return { files: r.files, lessons: r.lessons, on: true };
   },
-  // Leave a repo alone (this deletes what Tracehare Crew kept for it), or read it again.
   "POST /api/ignore": async (db, _q, b) => {
-    const repo = String(b.repo ?? ""); if (!repo) throw new Error("Which repo?");
+    if (typeof b.repo !== "string" || !b.repo || typeof b.on !== "boolean") throw Error("Choose a repo and whether to read it.");
     const ig = await import("../store/ignore.js");
-    if (b.on) return { removed: await ig.ignoreRepo(db, repo) };
-    await ig.unignoreRepo(db, repo); return { removed: 0 };
+    await (b.on ? ig.ignoreRepo : ig.unignoreRepo)(db, b.repo);
+    return { ok: true };
+  },
+  "GET /api/repo-data": async (db, q) => {
+    const repo = q.get("repo");
+    if (!repo) throw Error("Choose a repo.");
+    return (await import("../store/ignore.js")).repoDataCounts(db, repo);
+  },
+  "POST /api/repo-data/delete": async (db, _q, b) => {
+    if (typeof b.repo !== "string" || !b.repo.trim()) throw Error("Choose a repo.");
+    const ig = await import("../store/ignore.js");
+    if (b.forget === true) await ig.ignoreRepo(db, b.repo);
+    await ig.deleteRepoData(db, b.repo);
+    return { ok: true };
   },
   "GET /api/version": async () => ({ boot: BOOT, page: pageHash() }),
   // Scans: when the last one finished, whether one is running, and "Check now".
@@ -619,7 +630,7 @@ for (const name of ["impact", "insights"]) {
 }
 // Also catch decisions made through Review, including undo and edits to agent lessons.
 for (const [path, handle] of Object.entries(routes)) {
-  if (!/^POST \/api\/(decide|review|lessons\/|sessions\/|ignore|proposals|lesson-file|share|memory)/.test(path)) continue;
+  if (!/^POST \/api\/(decide|review|lessons\/|sessions\/|ignore|repo-data\/delete|proposals|lesson-file|share|memory)/.test(path)) continue;
   routes[path] = async (db, q, body) => {
     const result = await handle(db, q, body);
     void checkScan(db, true).catch(() => {});
@@ -721,6 +732,8 @@ async function serveNow(args: string[], want: number) {
       res.end(readFileSync(file));return;
     }
     if (!same(String(req.headers["x-crew-token"] ?? ""), token)) return send(403, { error: "Missing token." });
+    if (req.method === "POST" && req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)
+      return send(403, { error: "Wrong origin." });
     // The answer as it happens: one JSON line per stage (searching, what was found, writing), then the answer.
     if (req.method === "POST" && url.pathname === "/api/answer-stream") {
       res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-content-type-options": "nosniff" });
