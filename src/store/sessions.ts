@@ -103,13 +103,14 @@ export async function indexSessions(db: Client, sessions: Session[], embed: Embe
 export const archiveDir = () => join(ensureHome(), "archive");
 
 /** Copies new and grown Claude Code and Codex logs into the archive, compressed. Returns how many were copied. */
-export async function archiveLogs(db: Client): Promise<number> {
+export async function archiveLogs(db: Client, allowed?: Set<string | undefined>): Promise<number> {
   const roots = logRoots();
   let n = 0;
   for (const [tool, root, pattern] of [["claude", roots.claude, "*/*.jsonl"], ["codex", roots.codex, "**/rollout-*.jsonl"]] as const) {
     if (!existsSync(root)) continue;
     for (const rel of globSync(pattern, { cwd: root })) {
       const file = join(root, rel);
+      if (allowed && !allowed.has(file)) continue;
       const size = statSync(file).size;
       const row = (await db.execute({ sql: "SELECT archived_size FROM session_files WHERE file=?", args: [file] })).rows[0];
       if (row && Number(row.archived_size) === size) continue;
@@ -145,12 +146,12 @@ const PLAN_LABEL: Record<string, string> = { decision: "DECISION", done: "DONE",
  * The plan's goals, decisions and finished work, stored like exchanges (tool "plan") so one search covers them too.
  * Only new items are embedded; removed ones are taken out.
  */
-export async function indexPlan(db: Client, embed: Embed): Promise<number> {
+export async function indexPlan(db: Client, embed: Embed, ignored = new Set<string>()): Promise<number> {
   const items = (await db.execute("SELECT id, repo_id, branch, kind, text, status, coalesce(closed_at, created_at) ts FROM plan_items WHERE status != 'removed' AND (kind IN ('decision','done','goal') OR (kind='open' AND status='closed'))")).rows;
   const have = new Set((await db.execute("SELECT id FROM chunks WHERE tool='plan'")).rows.map((r) => String(r.id)));
   const want = new Set(items.map((i) => `plan:${i.id}`));
   for (const id of have) if (!want.has(id)) { await db.execute({ sql: "DELETE FROM chunks WHERE id=?", args: [id] }); await db.execute({ sql: "DELETE FROM chunks_fts WHERE chunk_id=?", args: [id] }); }
-  const fresh = items.filter((i) => !have.has(`plan:${i.id}`)).map((i) => ({ id: String(i.id), repo_id: String(i.repo_id), branch: i.branch ? String(i.branch) : null, ts: String(i.ts), line: `${PLAN_LABEL[String(i.kind)]}${i.branch ? ` on ${i.branch}` : ""}: ${redact(String(i.text))}` }));
+  const fresh = items.filter((i) => !ignored.has(String(i.repo_id)) && !have.has(`plan:${i.id}`)).map((i) => ({ id: String(i.id), repo_id: String(i.repo_id), branch: i.branch ? String(i.branch) : null, ts: String(i.ts), line: `${PLAN_LABEL[String(i.kind)]}${i.branch ? ` on ${i.branch}` : ""}: ${redact(String(i.text))}` }));
   if (!fresh.length) return 0;
   const vectors = await embed(fresh.map((f) => f.line));
   for (const f of fresh) {

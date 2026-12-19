@@ -1,3 +1,4 @@
+import { ignoredRepos } from "../store/ignore.js";
 import type { Client } from "@libsql/client";
 import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { WAIT } from "../learn/cost-signals.js";
@@ -81,6 +82,9 @@ export async function watchSession(input: { session_id?: string; transcript_path
   const seen = seenIn(tailLines(file));
   if (seen.context < WATCH.levels[0]! && seen.waits < WATCH.waitsAt) return null;
   const db = await openDb();
+  const { repoIdentity } = await import("../repo/identity.js");
+  const repo = input.cwd ? repoIdentity(input.cwd) : null;
+  if (repo && (await ignoredRepos(db)).has(repo)) return null;
   const key = `watch:${session}`;
   const row = (await db.execute({ sql: "SELECT value FROM meta WHERE key=?", args: [key] })).rows[0];
   const done = new Set<string>(row ? (JSON.parse(String(row.value)) as string[]) : []);
@@ -88,8 +92,6 @@ export async function watchSession(input: { session_id?: string; transcript_path
   if (!ws.length) return null;
   for (const w of ws) done.add(w.key);
   await db.execute({ sql: "INSERT OR REPLACE INTO meta (key,value) VALUES (?,?)", args: [key, JSON.stringify([...done])] });
-  const { repoIdentity } = await import("../repo/identity.js");
-  const repo = input.cwd ? repoIdentity(input.cwd) : null;
   // A note on the plan, so the engineer sees it under Working now, whatever the dial says.
   try {
     if (repo) {

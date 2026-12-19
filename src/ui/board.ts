@@ -1,3 +1,4 @@
+import { ignoredRepos } from "../store/ignore.js";
 import { agentName } from "../actor.js";
 import type { Client } from "@libsql/client";
 import type { Handoff } from "../handoff/handoff.js";
@@ -51,7 +52,7 @@ function card(repo: string, n?: PlanNote, s?: Session, saved?: RunSession, run?:
     state: (n?.state || "working") as PlanNote["state"] | "quiet", doing: n && plain(n.text), at: n?.at || span?.end || saved?.ended_at,
     start: saved?.started_at || span?.start || n?.at,
     end: span?.end || saved?.ended_at || n?.at,
-    options: n?.options?.map(plain) || [], sent: n?.sent, delivered: n?.delivered,
+    options: n?.options?.map(plain) || [], sent: n?.sent, answer: n?.answer && plain(n.answer), delivered: n?.delivered,
   };
 }
 
@@ -111,7 +112,8 @@ export async function board(db: Client, repo: string | null, until = 0) {
     args:[new Date(from).toISOString(),since,new Date(to).toISOString(),repo,repo],
   })).rows.map(r => JSON.parse(String(r.data)) as Run) : [];
   const agents: Agent[] = [];
-  for (const id of ids) agents.push(...await presence(db, id, runs.filter(r => r.repo_id === id)));
+  const ignored = await ignoredRepos(db);
+  for (const id of ids) if (!ignored.has(id)) agents.push(...await presence(db, id, runs.filter(r => r.repo_id === id)));
   const roles = new Map(runs.flatMap(r => r.sessions.map(s => [s.id, s.role] as const)));
   for (const a of agents) if (a.session) roles.set(a.session, a.name);
   const waiting = agents.filter(a => a.state === "waiting").sort((a,b) => String(a.at).localeCompare(String(b.at)));

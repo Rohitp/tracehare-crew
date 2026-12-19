@@ -5,6 +5,7 @@ import { learnRepo } from "../learn/pipeline.js";
 import { writersWords, writerName, pickRunner, pickWriter, saveUsage } from "../learn/writer.js";
 import { fillExplanations } from "../learn/explain.js";
 import { latestHandoff, makeHandoff, needsHandoff } from "../handoff/handoff.js";
+import { ignoredRepos } from "../store/ignore.js";
 import { scanLogs } from "../logs/discover.js";
 import { repoIdentity } from "../repo/identity.js";
 import { openDb } from "../store/db.js";
@@ -28,7 +29,7 @@ export async function learn(opts: { allRepos?: boolean; auto?: boolean; noReview
   const db0 = await openDb();
   const since = String((await db0.execute("SELECT value FROM meta WHERE key='last_learn'")).rows[0]?.value ?? "");
   const started = new Date().toISOString();
-  const pre = scanLogs();
+  const pre = scanLogs(await ignoredRepos(db0));
   const fresh = pre.sessions.filter((s) => (!here || s.cwd && repoIdentity(s.cwd) === here) && (s.events.at(-1)?.ts ?? "") > since);
   const byTool = new Map<string, number>(); for (const s of fresh) byTool.set(s.tool, (byTool.get(s.tool) ?? 0) + 1);
   const NAMES: Record<string, string> = { "claude-code": "Claude Code", codex: "Codex", cursor: "Cursor", antigravity: "Antigravity" };
@@ -86,9 +87,8 @@ export async function mergeWaitingCommand(opts: { allRepos?: boolean; dryRun?: b
 async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?: boolean; verbose?: boolean; review?: boolean }, here: string | null, summaryNotes?: string[]): Promise<number> {
   const cfg = settings();
 
-  const scan = scanLogs();
-  const { ignoredRepos } = await import("../store/ignore.js");
   const ignored = await ignoredRepos(await openDb());
+  const scan = scanLogs(ignored);
   const repos = (here ? (scan.byRepo.has(here) ? [here] : []) : [...scan.byRepo.keys()]).filter((r) => !ignored.has(r));
   const count = repos.reduce((n, r) => n + scan.byRepo.get(r)!.length, 0);
   if (!opts.auto) {
@@ -190,8 +190,8 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
   // Every session kept as searchable exchanges, and the raw logs copied before the tool deletes them.
   try {
     const st = await import("../store/sessions.js");
-    const archived = await st.archiveLogs(db);
-    await st.indexPlan(db, embed);
+    const archived = await st.archiveLogs(db, ignored.size ? new Set(scan.sessions.map(s => s.file)) : undefined);
+    await st.indexPlan(db, embed, ignored);
     const all = repos.flatMap((r) => scan.byRepo.get(r)!);
     let shown = -1;
     const r = await st.indexSessions(db, all, embed, { ignored, onProgress: opts.auto || !opts.verbose ? undefined : (done, total) => { const pct = Math.floor((done / total) * 10); if (process.stdout.isTTY && pct !== shown) { shown = pct; process.stdout.write(`\rStoring sessions for search: ${done}/${total}`); } } });

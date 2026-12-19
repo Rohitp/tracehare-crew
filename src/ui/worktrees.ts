@@ -1,3 +1,4 @@
+import { ignoredRepos } from "../store/ignore.js";
 import { agentName } from "../actor.js";
 import type { Client } from "@libsql/client";
 import { basename, sep } from "node:path";
@@ -92,7 +93,8 @@ async function forRepo(db: Client, repo: string): Promise<Tree[]> {
 
 export async function worktrees(db: Client, repo: string | null) {
   const ids = (await db.execute({sql:"SELECT id FROM repos WHERE excluded=0 AND (? IS NULL OR id=?) ORDER BY id",args:[repo,repo]})).rows;
-  const trees = (await Promise.all(ids.map(r => forRepo(db,String(r.id))))).flat();
+  const ignored = await ignoredRepos(db);
+  const trees = (await Promise.all(ids.filter(r => !ignored.has(String(r.id))).map(r => forRepo(db,String(r.id))))).flat();
   const found = await clashes(trees);
   // A merge order already sent stays sent after a reload.
   const sent = (await db.execute("SELECT repo_id,branch,text FROM records WHERE kind='decision' AND removed_at IS NULL AND text LIKE 'Merge %'")).rows;

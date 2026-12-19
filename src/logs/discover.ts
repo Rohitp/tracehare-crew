@@ -35,8 +35,17 @@ export function readAny(file: string): Session {
 }
 
 /** Reads every available log and groups sessions by repo. Agent subprocess logs are skipped. */
-export function scanLogs(): Scan {
+export function scanLogs(ignored = new Set<string>()): Scan {
   const f = logFiles();
+  // Check the folder in the log header before parsing a stopped repo's transcript.
+  if (ignored.size) {
+    for (const tool of ["claude","codex","cursor","claudeSub"] as const) {
+      f[tool] = f[tool].filter(file => {
+        const dir = folderOf(file, tool === "claudeSub" ? "claude" : tool, f.roots.cursor);
+        return !dir || !ignored.has(repoIdentity(dir) ?? "");
+      });
+    }
+  }
   const scan: Scan = { sessions: [], byRepo: new Map(), missingFolder: 0, ownRuns: 0, files: { claude: f.claude.length, codex: f.codex.length, cursor: f.cursor.length, antigravity: f.antigravity.length } };
   const all = [...f.claude.map(readClaude), ...f.codex.map(readCodex), ...f.cursor.map((x) => readCursor(x, f.roots.cursor)), ...f.antigravity.map(readAntigravity)];
   // Sessions whose log the tool has since deleted, read from Tracehare Crew's compressed copy.
@@ -68,6 +77,7 @@ export function scanLogs(): Scan {
     if (isOwnRun(s)) { scan.ownRuns++; continue; }
     const repo = s.cwd ? repoIdentity(s.cwd) : null;
     if (!repo) { scan.missingFolder++; continue; }
+    if (ignored.has(repo)) continue;
     scan.sessions.push(s);
     if (!scan.byRepo.has(repo)) scan.byRepo.set(repo, []);
     scan.byRepo.get(repo)!.push(s);

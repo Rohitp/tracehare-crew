@@ -1,3 +1,4 @@
+import { ignoredRepos } from "../store/ignore.js";
 import { syncRules } from "./rule-files.js";
 import type { Client } from "@libsql/client";
 import { execFileSync } from "node:child_process";
@@ -78,7 +79,8 @@ export async function enableCursor(db: Client, repo: string) {
 }
 /** Rewrites the files agents read, for every repo that has them on: Cursor rules and CLAUDE.local.md. Called after lessons change. */
 export async function syncCursor(db: Client) {
-  for (const repo of await enabled(db)) { try { await writeCursorRules(db, repo); } catch { /* a moved or deleted repo shouldn't stop the rest */ } }
+  const ignored = await ignoredRepos(db);
+  for (const repo of await enabled(db)) if (!ignored.has(repo)) { try { await writeCursorRules(db, repo); } catch { /* a moved or deleted repo shouldn't stop the rest */ } }
   const { syncLessonFiles } = await import("./local-file.js");
   await syncLessonFiles(db);
   const { syncAntigravity } = await import("./antigravity.js");

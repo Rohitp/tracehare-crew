@@ -22,9 +22,9 @@ import { keepLine, openFlags, removeLine, restoreLine, rootOf } from "../memory/
 import { writerNotice as aiState, writerState, writerNames, clearAiOut, pickRunner, saveUsage } from "../learn/writer.js";
 import { cachedReport, checkScan, insights, savedProof } from "./reports.js";
 import { defaultRoute, isPreference, similar, suggestKeyword, usefulKeyword, worthSentence } from "../commands/review.js";
-import { currentProvider, keyInfo, modelName, provider } from "../learn/keys.js";
+import { currentProvider, keyInfo, modelName, provider, providers, savedKey } from "../learn/keys.js";
 import { anthropicModel } from "../learn/api.js";
-import { changeKey, testKey } from "../commands/key.js";
+import { changeKey, testDraft } from "../commands/key.js";
 import { crewEnv, home, saveSettings, settings } from "../config.js";
 import { syncCursor } from "../deliver/cursor.js";
 import { lessonFileMode, setLessonFile } from "../deliver/local-file.js";
@@ -524,11 +524,16 @@ export const routes: Record<string, Handler> = {
     return {
       usage:(await db.execute({sql:"SELECT provider,count(*) calls,sum(cost_usd) cost,count(cost_usd) priced FROM llm_calls WHERE ts>=? GROUP BY provider",args:[new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString()]})).rows,
       lastTold: (await db.execute({sql: "SELECT tool,max(ts) at FROM deliveries WHERE outcome='sent' AND lesson_id IS NOT NULL AND (? IS NULL OR repo=?) GROUP BY tool", args:[repo,repo]})).rows,
+      dials:Object.fromEntries((await db.execute("SELECT substr(key,6) repo,value FROM meta WHERE key GLOB 'dial:*'")).rows.map(r => [r.repo,r.value])),
       dial:await getDial(db,repo), repoLessons:cfg.repoLessons,sharedLessons:cfg.sharedLessons,
       who: whoAmI(), maxPerDelivery: cfg.maxPerDelivery, tokensPerSession: cfg.tokensPerSession, handOver: cfg.handOver !== false, warnFails: cfg.warnFails !== false,
       writer: crewEnv("WRITER") || cfg.writer, found: Object.fromEntries(writerStates.filter(w => w.name !== "api").map(w => [w.name, w.state !== "not installed"])),
       writers: cfg.writers, writerStates, writerFromEnv: !!crewEnv("WRITER"),
       apiProvider, apiModel: cfg.apiModel, key: keyInfo(apiProvider),
+      keys: Object.fromEntries(Object.keys(providers).map(name => {
+        const p = provider(name);
+        return [p, { saved:!!savedKey(p), environment:keyInfo(p).from === "env" }];
+      })),
       defaults: { background: anthropicModel("background"), judge: anthropicModel("judge") },
       cost: { calls: Number(c.n ?? 0), usd: c.priced ? Number(c.cost ?? 0) : null, unpriced: Number(c.n ?? 0) - Number(c.priced ?? 0) },
       kept: { exchanges, bytes }, home: home(), ignored: [...(await ignoredRepos(db))], shared,
@@ -563,12 +568,23 @@ export const routes: Record<string, Handler> = {
     const r = await t.share(db, repo);
     return { files: r.files, lessons: r.lessons, on: true };
   },
-  // Leave a repo alone (this deletes what Tracehare Crew kept for it), or read it again.
   "POST /api/ignore": async (db, _q, b) => {
-    const repo = String(b.repo ?? ""); if (!repo) throw new Error("Which repo?");
+    if (typeof b.repo !== "string" || !b.repo || typeof b.on !== "boolean") throw Error("Choose a repo and whether to read it.");
     const ig = await import("../store/ignore.js");
-    if (b.on) return { removed: await ig.ignoreRepo(db, repo) };
-    await ig.unignoreRepo(db, repo); return { removed: 0 };
+    await (b.on ? ig.ignoreRepo : ig.unignoreRepo)(db, b.repo);
+    return { ok: true };
+  },
+  "GET /api/repo-data": async (db, q) => {
+    const repo = q.get("repo");
+    if (!repo) throw Error("Choose a repo.");
+    return (await import("../store/ignore.js")).repoDataCounts(db, repo);
+  },
+  "POST /api/repo-data/delete": async (db, _q, b) => {
+    if (typeof b.repo !== "string" || !b.repo.trim()) throw Error("Choose a repo.");
+    const ig = await import("../store/ignore.js");
+    if (b.forget === true) await ig.ignoreRepo(db, b.repo);
+    await ig.deleteRepoData(db, b.repo);
+    return { ok: true };
   },
   "GET /api/version": async () => ({ boot: BOOT, page: pageHash() }),
   // Scans: when the last one finished, whether one is running, and "Check now".
@@ -583,7 +599,7 @@ export const routes: Record<string, Handler> = {
     changeKey(p, null);
     return { ok: true, key: keyInfo(p) };
   },
-  "POST /api/key-test": async () => testKey(),
+  "POST /api/key-test": async (_db, _q, b) => testDraft(b),
   "POST /api/ai-retry": async () => { clearAiOut(); return { ok: true }; },
   "POST /api/scan": async () => ({ started: startAutoScan({ force: true }), running: true }),
   // What a run of autonomous work shows: kept findings for runs the page lists, or one call to your Claude for a run.
@@ -619,7 +635,7 @@ for (const name of ["impact", "insights"]) {
 }
 // Also catch decisions made through Review, including undo and edits to agent lessons.
 for (const [path, handle] of Object.entries(routes)) {
-  if (!/^POST \/api\/(decide|review|lessons\/|sessions\/|ignore|proposals|lesson-file|share|memory)/.test(path)) continue;
+  if (!/^POST \/api\/(decide|review|lessons\/|sessions\/|ignore|repo-data\/delete|proposals|lesson-file|share|memory)/.test(path)) continue;
   routes[path] = async (db, q, body) => {
     const result = await handle(db, q, body);
     void checkScan(db, true).catch(() => {});
@@ -721,6 +737,8 @@ async function serveNow(args: string[], want: number) {
       res.end(readFileSync(file));return;
     }
     if (!same(String(req.headers["x-crew-token"] ?? ""), token)) return send(403, { error: "Missing token." });
+    if (req.method === "POST" && req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)
+      return send(403, { error: "Wrong origin." });
     // The answer as it happens: one JSON line per stage (searching, what was found, writing), then the answer.
     if (req.method === "POST" && url.pathname === "/api/answer-stream") {
       res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-content-type-options": "nosniff" });

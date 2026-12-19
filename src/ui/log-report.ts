@@ -1,3 +1,4 @@
+import { ignoredRepos } from "../store/ignore.js";
 // Only detailed spending and output trims need raw events. Keep the synchronous
 // transcript readers off the HTTP thread and share one read between reports.
 import { parentPort } from "node:worker_threads";
@@ -7,7 +8,7 @@ import { insightsData, insightsText } from "../commands/insights.js";
 import { proofData, sessionStarts } from "../learn/proof.js";
 
 const db = await openDb({ migrate: false });
-const sessions = scanLogs().sessions;
+const sessions = scanLogs(await ignoredRepos(db)).sessions;
 parentPort!.on("message", async ({ id, repo, days, starts }) => {
   try {
     const value = starts ? sessionStarts(sessions) : days == null ? await proofData(db, repo, sessions)

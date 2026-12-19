@@ -151,20 +151,44 @@ describe("insights", () => {
 });
 
 describe("ignoring a repo", () => {
-  it("removes what Tracehare Crew kept for it, keeps it off the list, and tells agents nothing there", async () => {
-    const { ignoreRepo, unignoreRepo } = await import("../src/store/ignore.js");
+  it("keeps saved lessons and stops telling agents until reading resumes", async () => {
+    const { routes } = await import("../src/ui/server.js");
     const { createLesson, decide } = await import("../src/store/lessons.js");
     const { deliver } = await import("../src/deliver/hook.js");
     const db = await openDb();
     const id = await createLesson(db, { repo_id: repo, text: "Quote === in zsh", source: "manual", status: "live", by: "person" });
     await decide(db, id, { alwaysOn: true });
-    expect(await ignoreRepo(db, repo)).toBe(1);
-    expect((await db.execute({ sql: "SELECT 1 FROM repos WHERE id=?", args: [repo] })).rows).toHaveLength(0);
+    await routes["POST /api/ignore"]!(db, new URLSearchParams(), {repo,on:true});
+    expect((await db.execute("SELECT id FROM lessons")).rows[0]?.id).toBe(id);
+    expect((await db.execute({ sql: "SELECT 1 FROM repos WHERE id=?", args: [repo] })).rows).toHaveLength(1);
     await ensureRepo(db, repo, root);
-    expect((await db.execute({ sql: "SELECT 1 FROM repos WHERE id=?", args: [repo] })).rows).toHaveLength(0);
+    expect((await db.execute({ sql: "SELECT 1 FROM repos WHERE id=?", args: [repo] })).rows).toHaveLength(1);
     expect(await deliver(db, "claude-code", { hook_event_name: "SessionStart", source: "startup", session_id: "s", cwd: root })).toBeNull();
-    await unignoreRepo(db, repo);
+    await routes["POST /api/ignore"]!(db, new URLSearchParams(), {repo,on:false});
     await ensureRepo(db, repo, root);
     expect((await db.execute({ sql: "SELECT 1 FROM repos WHERE id=?", args: [repo] })).rows).toHaveLength(1);
   });
+});
+
+it("counts and deletes one repo, keeping a longer repo id and its settings", async () => {
+  const { routes } = await import("../src/ui/server.js");
+  const { createLesson } = await import("../src/store/lessons.js");
+  const { ignoredRepos } = await import("../src/store/ignore.js");
+  const db = await openDb();
+  for (const id of ["abc","abcdef"]) {
+    await ensureRepo(db,id,root);
+    await createLesson(db,{repo_id:id, text:id, source:"manual", status:"live", by:"person"});
+    await db.execute({sql:"INSERT INTO meta VALUES (?, 'quiet')",args:["dial:"+id]});
+    await db.execute({sql:"INSERT INTO plan_notes(repo_id,branch,who,state,text,at) VALUES (?,'main','fixer','working','note','now')",args:[id]});
+    await db.execute({sql:"INSERT INTO chunks(id,repo_id,session,tool,ts,seq,text) VALUES (?1,?1,?1,'codex','now',1,'text')",args:[id]});
+  }
+  const counts = (repo:string) => routes["GET /api/repo-data"]!(db,new URLSearchParams({repo}),{});
+  const before = {lessons:1,planNotes:1,sessions:1};
+  expect(await counts("abc")).toMatchObject(before);
+  await routes["POST /api/repo-data/delete"]!(db,new URLSearchParams(),{repo:"abc",forget:true});
+  expect(await counts("abc")).toMatchObject({lessons:0,planNotes:0,sessions:0});
+  expect(await counts("abcdef")).toMatchObject(before);
+  expect((await db.execute("SELECT key FROM meta WHERE key LIKE 'dial:%'")).rows.map(r=>r.key)).toEqual(["dial:abcdef"]);
+  expect(await ignoredRepos(db)).toEqual(new Set(["abc"]));
+  db.close();
 });

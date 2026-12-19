@@ -87,3 +87,10 @@ it("names the coding agent on Review and the LLM in the paused notice", () => {
   }
   expect(render('data.added[0].agent_name = "reviewer"; review()')).toContain("The review agent ·");
 });
+
+it("reports quiet agents accurately on Home and hides them after two hours",() => {
+  const html = render(`working([30,121].map(min => ({state:"quiet",name:"builder" + min,from:"log",
+    at:new Date(Date.now()-min*60000).toISOString()})))`);
+  expect(html).toContain("No news for 30 min");
+  expect(html).not.toMatch(/working|builder121/i);
+});

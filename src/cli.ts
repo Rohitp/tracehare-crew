@@ -48,7 +48,7 @@ const USAGE = `Tracehare Crew: lessons that carry across coding sessions
   crew antigravity on|off     Kept lessons as Antigravity rules in this repo (on by itself once you use it here)
   crew keywords               Keywords in use, and how many lessons each has
   crew mcp install            Ask about your work from any chat with Claude (adds Tracehare Crew's MCP server)
-  crew ignore-repo [name] [--undo]  Leave a repo alone: not listed, scanned or told
+  crew ignore-repo [name] [--undo]  Leave a repo alone: no scans or lessons, saved data stays
   crew changes [check|apply <id>|dismiss <id>|undo <id>]
                                 Changes Tracehare Crew proposes: ask-first rules, skills, edits to CLAUDE.md
   crew pr [--apply]           Write the "why" for this branch's pull request from your sessions
@@ -151,8 +151,8 @@ async function ignoreRepoCmd(args: string[]) {
   const id = named ? all.find((r) => r === named || r.split("/").filter(Boolean).pop() === named) ?? named : repoIdentity(process.cwd());
   if (!id) { console.error("Run this inside the repo, or name it: crew ignore-repo <name>"); process.exitCode = 1; return; }
   if (args.includes("--undo")) { await ig.unignoreRepo(db, id); console.log(`Tracehare Crew will read ${id} again from its next scan.`); return; }
-  const n = await ig.ignoreRepo(db, id);
-  console.log(`Tracehare Crew now leaves ${id} alone: it isn't listed or scanned, and agents there aren't told anything. Removed ${n} lesson(s) and its plan. Undo with "crew ignore-repo ${named ?? ""} --undo".`.replace("  ", " "));
+  await ig.ignoreRepo(db, id);
+  console.log(`Tracehare Crew now leaves ${id} alone: it isn't scanned and agents there aren't told anything. Saved data stays in place. Undo with "crew ignore-repo ${named ?? ""} --undo".`.replace("  ", " "));
 }
 
 /** Tracehare Crew uses Node 22 features (fs.globSync among them). On older Node, say so plainly instead of crashing on an import. */
