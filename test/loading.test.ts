@@ -33,7 +33,7 @@ function browser(hash: string, override: Record<string, unknown> = {}) {
     return {ok:true,json:async () => typeof result === "function" ? result(init) : result};
   });
   const scrollTo = vi.fn();
-  const ui = runInNewContext(artwork + source + "\n({ load, api, act, refresh, perform })", {
+  const ui = runInNewContext(artwork + source + "\n({ load, api, act, refresh, perform, localStorage, sessionStorage, dark, contrast })", {
     document, location, fetch, AbortController, setTimeout, clearTimeout, URLSearchParams, scrollTo,
     matchMedia: () => ({matches:true}), localStorage:{}, sessionStorage:{}, performance,
     requestAnimationFrame:vi.fn(),
@@ -218,4 +218,59 @@ it("starts the clash check after the board arrives",async () => {
   finish({agents:[],waiting:[],tasks:[],last:[],asks:[]});
   await done;
   expect(b.fetch.mock.calls.some(([url]) => url.includes("clashes=1"))).toBe(true);
+});
+
+it("keeps one settings section open and stores and applies theme choices immediately",async () => {
+  const b = browser("settings/appearance");
+  await b.load();
+  expect(b.document.querySelector('header [data-control="theme"]')).toBeNull();
+  expect(b.main.querySelectorAll('[data-action="theme"]')).toHaveLength(4);
+  expect(b.main.querySelector("#api-key")).toBeNull();
+  const menu = b.main.querySelector(".th-snav");
+  await b.act("theme","dark");
+  expect(b.localStorage.theme).toBe("dark");
+  expect(b.document.documentElement.dataset.theme).toBe("dark");
+  b.contrast.matches = b.dark.matches = false;
+  b.dark.onchange();
+  expect(b.document.documentElement.dataset.theme).toBe("dark");
+  await b.act("theme","system");
+  expect(b.document.documentElement.dataset.theme).toBe("light");
+  b.dark.matches = true;
+  b.dark.onchange();
+  expect(b.document.documentElement.dataset.theme).toBe("dark");
+  b.location.hash = "#settings/llm";
+  await b.load();
+  expect(b.main.querySelector(".th-snav")).toBe(menu);
+  expect(b.main.querySelector(".is-on").textContent).toBe("LLM");
+  expect(b.main.querySelector('[data-action="theme"]')).toBeNull();
+});
+
+it("saves the lesson timing for the repo shown in the row even when the side picker changes",async () => {
+  const b = browser("settings/lessons",{repos:[{id:"shop"},{id:"docs"}]});
+  const change = (control:string,value:string) => b.document.onchange({target:{dataset:{control},value}});
+  await change("repo","shop");
+  b.location.hash = "#settings/lessons";
+  await b.load();
+  expect(b.main.textContent).toContain("For shop.");
+  await change("dial-repo","docs");
+  await change("repo","");
+  expect(b.main.textContent).toContain("For docs.");
+  const dial = b.main.querySelector('[data-control="dial"]');
+  dial.querySelector('[value="quiet"]').selected = true;
+  await b.document.onchange({target:dial});
+  const call = b.fetch.mock.calls.find(([url]:string[]) => url.startsWith("/api/dial?"));
+  expect(JSON.parse(call[1].body)).toEqual({repo:"docs",dial:"quiet"});
+});
+
+it("keeps ignored repos visible and requires a separate action to delete data",async () => {
+  const b = browser("settings/repos");
+  b.replies.settings.ignored = ["junk"];
+  await b.load();
+  expect(b.main.textContent).toContain("Not reading");
+  expect(b.main.textContent).toContain("Start reading again");
+  expect(b.main.querySelector('[data-action="forget"]').dataset.value).toBe("junk");
+  expect(b.main.querySelector('[data-action="delete-data"]')).toBeNull();
+  b.location.hash = "#settings/privacy";
+  await b.load();
+  expect(b.main.querySelector('.th-danger [data-action="delete-data"]').dataset.value).toBe("junk");
 });

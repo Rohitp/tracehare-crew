@@ -188,7 +188,7 @@ function shell() {
       '<span>Ask about your agents, lessons and branches</span><span class="th-kbd">⌘K</span>',
       "sn-askbox",
     ) +
-    `<select aria-label="Theme" data-control="theme">${options({ system: "System theme", light: "Light", dark: "Dark", contrast: "High contrast" }, theme)}</select><div class="sn-top__who"><span class="sn-avatar">${esc(s.who[0])}</span>You</div>`);
+    `<div class="sn-top__who"><span class="sn-avatar">${esc(s.who[0])}</span>You</div>`);
   update($("#notices"), notice(a, false) + notice(scan.stalled, true));
 }
 function notice(a, stalled) {
@@ -719,16 +719,6 @@ function connections() {
   return (
     head("Connections", "How agents in each tool get your lessons, and whether that is working.") +
     sec(
-      "The LLM that writes Tracehare Crew's notes and lessons",
-      '<div class="sn-writer">' +
-        join(s.writerStates, ({ name, label, state }) => {
-          const u = s.usage.find(x => x.provider === (name === "api" ? "api:" + s.apiProvider : name));
-          return `<div>${esc(label)} · <b>${esc(state)}</b><p>${u ? `This month, ${count(u.calls, "call")}. ${u.priced ? "About $" + u.cost.toFixed(2) + " at API prices" + (u.priced < u.calls ? " for " + count(u.priced, "priced call") : "") + "." : "Can't tell the cost yet. The tool didn't report a price."}` : "No calls recorded this month."}</p></div>`;
-        }) +
-        "</div>",
-      "Summaries, suggestions and answers in Ask",
-    ) +
-    sec(
       "Your tools",
       join(Object.keys(tools), (t) => {
         const state = data.tools.find((x) => x.id === t),
@@ -760,81 +750,140 @@ function connections() {
     )
   );
 }
-const setting = (name, help, control = "") =>
-  `<div class="th-setting"><div class="th-setting__name">${name}</div><div><div class="th-setting__help">${help}</div>${control}</div></div>`;
+const setting = (name, help, control) =>
+  `<div class="th-setting"><div class="th-setting__label"><div class="th-cap th-setting__name">${name}</div>
+    <div class="th-setting__help">${help}</div></div><div class="th-setting__control">${control}</div></div>`;
+const sections = {llm:"LLM", lessons:"Lessons", repos:"Repos", privacy:"Privacy", appearance:"Appearance"};
+const themes = {system:"System", light:"Light", dark:"Dark", contrast:"High contrast"};
+const providers = {anthropic:"Anthropic", openai:"OpenAI", openrouter:"OpenRouter"};
+let draftProvider, dialRepo;
+function segment(action, label, choices, value) {
+  return `<div class="th-seg" role="group" aria-label="${label}">${join(Object.entries(choices), ([key,text]) =>
+    `<button data-action="${action}" data-value="${key}" aria-pressed="${String(value) === key}">${text}</button>`)}</div>`;
+}
 function writerSettings(s) {
-  const key = s.key;
-  return join(s.writerStates, ({ label, state }, i) =>
-    setting(esc(label), esc(state), s.writerFromEnv ? "Order set in the terminal." :
-      (i ? btn("move-up", "Move up", "quiet", i) : "") +
-      (i < s.writerStates.length - 1 ? btn("move-down", "Move down", "quiet", i) : ""))) +
-    '<p>With an API key, Tracehare Crew sends excerpts of your session logs (with secrets it can spot removed) to that provider to write lessons and summaries. The provider bills you per use.</p>' +
-    setting("API provider", "Changing providers clears the model choice.",
-      `<select aria-label="API provider" data-control="apiProvider">${options({ anthropic: "Anthropic", openai: "OpenAI", openrouter: "OpenRouter" }, s.apiProvider)}</select>`) +
-    setting("Model", s.apiProvider === "anthropic" ? `Leave blank for ${esc(s.defaults.background)} for summaries and ${esc(s.defaults.judge)} for lessons.` : "Choose a model before using this provider.",
-      `<input aria-label="Model" id="api-model" maxlength="100" value="${esc(s.apiModel)}"> ${btn("model-save", "Save model")}`) +
-    setting("API key", key.set ? `••••${esc(key.last4)} · ${key.from === "env" ? "From the environment. This takes priority over a saved key." : "Saved on this Mac."}` : "No key saved.",
-      `<input type="password" autocomplete="new-password" id="api-key" aria-label="API key" placeholder="Paste a key"> ${btn("key-set", "Set")} ${btn("key-remove", "Remove saved key")} ${btn("key-test", "Test")}<p role="status" id="key-result"></p>`);
+  const active = s.writerStates.find(w => w.state === "in use");
+  const stateOf = state => ({"in use":"Ready",working:"Ready","no key":"Not set up · no key saved","not installed":"Not installed",
+    "choose a model":"Choose a model",off:"Off"})[state] || cap(state);
+  const headline = active ? "Notes are written by: " + esc(active.label) + " ✓" :
+    s.writerStates.every(w => w.state === "off") ? "Notes aren’t being written because the LLM is off." :
+      "No LLM is ready. " + join(s.writerStates, w => esc(w.label) + " · " + esc(stateOf(w.state)) + ". ");
+  const order = join(s.writerStates, ({label,state},i) => "<li>" + setting(esc(label),esc(stateOf(state)),
+    (s.writerFromEnv || s.writer === "none") ? "" :
+    (i ? btn("use-first","Use first","outline",i) + btn("move-up","Move up","quiet",i) : "") +
+    (i + 1 < s.writerStates.length ? btn("move-down","Move down","quiet",i) : "")) + "</li>");
+  const usage = join(s.usage,u => {
+    const label = providers[u.provider.replace(/^api:/,"")] || s.writerStates.find(w => w.name === u.provider)?.label || u.provider;
+    const cost = u.priced ? "About $" + u.cost.toFixed(2) + " at API prices" +
+      (u.priced < u.calls ? " for " + count(u.priced,"priced call") : "") : "Cost unknown. No price was reported.";
+    return row(esc(label),count(u.calls,"call"),cost);
+  });
+  const p = draftProvider || s.apiProvider || "anthropic", key = s.keys?.[p] || {};
+  return `<h2 class="th-h2">${headline}</h2>
+    <p>${s.writerFromEnv ? "The terminal sets which LLM goes first." : "Tracehare Crew tries each LLM in order until one can write your notes."}</p>
+    <ol class="sn-order">${order}</ol>
+    <details class="sn-api"><summary>Use your own API key</summary>
+    <p>With a key, Tracehare Crew sends excerpts of your session logs to that provider. The provider bills you per use.</p>
+    ${setting("Provider","Choose who receives the excerpts.",`<select aria-label="Provider" data-control="apiProvider">${options(providers,p)}</select>`)}
+    ${setting("Model",p === "anthropic" ? "Leave blank to use the default models." : "Enter the provider’s model name.",
+      `<input aria-label="Model" id="api-model" maxlength="100" value="${esc(p === s.apiProvider ? s.apiModel : "")}">`)}
+    ${setting("API key",key.environment ? "A key set in the terminal takes priority over a saved key." : key.saved ? "Leave blank to test your saved key." : "No key saved.",
+      `<input type="password" autocomplete="new-password" id="api-key" aria-label="API key" placeholder="Paste a key">
+      <div class="sn-choices">${btn("key-test","Test and save","")}${key.saved ? btn("key-remove","Remove saved key","quiet") : ""}</div>
+      <div role="status" id="key-result"></div>`)}
+    </details>` + sec("LLM calls and cost this month",usage || "No calls recorded this month.");
+}
+function lessonSettings(s) {
+  const target = dialRepo ?? repo;
+  const repos = Object.fromEntries(data.repos.map(r => [r.id,r.id]));
+  const budget = (key,label,values) => segment(key,label,Object.fromEntries(values.map(v => [v,v])),s[key]);
+  return setting("Per repo","Places for lessons told " + word("always") + ".",budget("repoLessons","Per repo",[5,10,15])) +
+    setting("Every repo","Places shared by all repos. Changing the budget leaves existing lessons in place.",budget("sharedLessons","Every repo",[3,5,8])) +
+    setting("When agents hear lessons","For " + esc(target || "all repos without their own setting") + ".",
+      `<select data-control="dial-repo" aria-label="Repo for lessons">${options({"":"All repos",...repos},target)}</select>
+       <select data-control="dial" data-repo="${esc(target)}" aria-label="When agents hear lessons">${options({quiet:"Only when asked",start:"At session start",anytime:"At the start and during a session"},s.dials?.[target || "*"] ?? s.dials?.["*"] ?? "anytime")}</select>`);
+}
+function repoSettings(s, privacy) {
+  const ids = [...new Set([...data.repos.map(r => r.id),...s.ignored])];
+  const empty = '<div class="th-empty">No repos yet. Start a session in a repo to see it here.' + picture("sit") + '</div>';
+  if (!privacy) return "<p>Stopping keeps your saved data. Tracehare Crew stops scanning the repo and telling agents there about lessons.</p>" +
+    (join(ids,r => {
+      const stopped = s.ignored.includes(r);
+      return setting(short(r),esc(r) + "<br>" + (stopped ? "Not reading" : "Reading"),
+        btn("ignore",stopped ? "Start reading again" : "Stop reading","outline",r) + btn("forget","Forget this repo","quiet",r));
+    }) || empty);
+  return `<p>${count(s.kept.exchanges,"exchange")} saved on this Mac in <code>${esc(s.home)}</code>.</p>
+    <p>Tracehare Crew hides recognised keys, passwords and email addresses. It can miss sensitive text.</p>
+    <div class="th-danger"><h3 class="th-h3">Delete saved data</h3>
+    <p class="th-danger__text">Choose a repo to see what will be deleted. Your original session logs and repo files stay in place.</p>
+    <div class="th-danger__act">${join(ids,r => setting(short(r),esc(r),btn("delete-data","Delete saved data…","danger",r))) || empty}</div></div>`;
 }
 function settings() {
-  const s = data.settings;
-  const segment = (key, vals) =>
-    `<div class="th-seg">${join(vals, (n) => `<button data-action="${key}" data-value="${n}" aria-pressed="${s[key] === n}">${n}</button>`)}</div>`;
-  const groups = {
-    writers: "LLM",
-    budget: "Lessons",
-    repos: "Repos Tracehare Crew reads",
-    privacy: "Privacy",
-    dial: "When Tracehare Crew speaks up",
+  const s = data.settings, section = Object.hasOwn(sections,id) ? id : "llm";
+  const menu = join(Object.entries(sections),([key,label]) =>
+    `<a href="#settings/${key}" class="th-snav__item${key === section ? " is-on" : ""}" ${key === section ? 'aria-current="page"' : ""}>${label}</a>`);
+  const content = section === "llm" ? writerSettings(s) : section === "lessons" ? lessonSettings(s) :
+    section === "appearance" ? setting("Theme","System follows your device’s colour and contrast settings.",segment("theme","Theme",themes,theme)) :
+    repoSettings(s,section === "privacy");
+  return head("Settings") + `<div class="th-settings"><nav class="th-snav" aria-label="Settings">
+    <div class="th-snav__group">${menu}</div><div class="th-snav__compact"><select class="th-snav__select" aria-label="Settings section" data-control="section">${options(sections,section)}</select></div></nav>
+    <section id="settings-${section}">${section === "llm" ? "" : '<h2 class="th-h2">' + sections[section] + '</h2>'}${content}</section></div>`;
+}
+
+function confirmDeletion(target, forget, opener) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "th-dialog sn-delete";
+  dialog.setAttribute("aria-labelledby","delete-title");
+  dialog.innerHTML = `<h2 id="delete-title" class="th-h2">${forget ? "Forget" : "Delete saved data for"} ${esc(target)}?</h2>
+    <div role="status"></div><p>This cannot be undone. ${forget || data.settings.ignored.includes(target) ? "Tracehare Crew won’t read this repo again unless you restart reading." : "Future scans can read the original logs again."}</p>
+    <div class="th-dialog__actions"><button class="th-btn th-btn--outline" autofocus>Cancel</button>
+    <button class="th-btn th-btn--danger" disabled>${forget ? "Delete data and forget repo" : "Delete saved data"}</button></div>`;
+  document.body.append(dialog);
+  const [cancel,confirm] = dialog.querySelectorAll("button"), status = dialog.querySelector('[role="status"]');
+  let deleting = false;
+  function close() {
+    if (deleting || dialog.classList.contains("closing")) return;
+    dialog.classList.add("closing");
+    setTimeout(() => { dialog.close(); dialog.remove(); opener.focus({preventScroll:true}); },matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 120);
+  }
+  dialog.oncancel = e => { e.preventDefault(); close(); };
+  dialog.onclick = e => {
+    const r = dialog.getBoundingClientRect();
+    if (e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) close();
   };
-  return (
-    head("Settings", "Saved on this Mac, in " + esc(s.home) + ".") +
-    `<div class="th-settings"><div class="th-snav">${join(Object.entries(groups), ([k, v]) => btn("jump", v, "quiet", k).replace("th-btn th-btn--quiet", "th-snav__item"))}${link("connections", "Connections", "th-snav__item")}</div><div>${join(
-      Object.entries(groups),
-      ([k, v]) =>
-        `<section id="${k}"><h2 class="th-h2">${v}</h2>${
-          k === "writers" ? writerSettings(s) : k === "budget"
-            ? setting(
-                "Per repo",
-                "Places for lessons told " + word("always") + ".",
-                segment("repoLessons", [5, 10, 15]),
-              ) +
-              setting(
-                "Every repo",
-                "Places shared by all repos. Changing the budget leaves existing lessons in place.",
-                segment("sharedLessons", [3, 5, 8]),
-              ) +
-              setting("Suggestions shown at a time", "5, best first. The rest wait in order.") +
-              setting("Lessons you didn’t keep", "Block look-alikes from coming back.")
-            : k === "repos"
-              ? join([...new Set([...data.repos.map((r) => r.id), ...s.ignored])], (r) =>
-                  setting(
-                    short(r),
-                    esc(r),
-                    `<button class="th-switch" role="switch" aria-label="Read ${esc(r)}" aria-checked="${!s.ignored.includes(r)}" data-action="ignore" data-value="${esc(r)}"><span class="th-switch__track"></span></button>`,
-                  ),
-                )
-              : k === "privacy"
-                ? setting(
-                    "What Tracehare Crew keeps",
-                    count(s.kept.exchanges, "exchange") + " stored on this Mac in " + esc(s.home) + ".",
-                  ) +
-                  setting(
-                    "Private details",
-                    "Tracehare Crew hides recognised keys, passwords and email addresses. Redaction can miss sensitive text.",
-                  ) +
-                  setting(
-                    "Writing notes",
-                    "The first available LLM receives session excerpts to write notes, lessons and answers.",
-                  )
-                : setting(
-                    repo ? short(repo) : "All repos",
-                    "Choose when agents hear lessons.",
-                    `<select data-control="dial" aria-label="When Tracehare Crew speaks up">${options({ quiet: "Only when asked", start: "At session start", anytime: "At the start and during a session" }, s.dial)}</select>`,
-                  )
-        }</section>`,
-    )}</div></div>`
-  );
+  cancel.onclick = close;
+  dialog.showModal();
+  async function preview() {
+    status.textContent = "";
+    const blocks = setTimeout(() => status.innerHTML = '<div class="sn-skel"></div>',150);
+    const slow = setTimeout(() => status.innerHTML = '<div class="sn-progress">Still counting saved data…</div>',1000);
+    try {
+      const c = await api("repo-data",{repo:target});
+      status.textContent = [count(c.lessons,"lesson"),count(c.planNotes,"plan note"),count(c.planItems,"plan item"),count(c.sessions,"session") + " read",
+        count(c.records,"record"),count(c.tasks,"task"),count(c.threads,"Ask conversation")].join(", ") + ". This also removes saved answers, hand-offs, search entries and repo settings.";
+      confirm.disabled = false;
+    } catch {
+      status.innerHTML = 'Couldn’t count saved data. <button class="th-btn th-btn--outline">Retry</button>';
+      status.querySelector("button").onclick = preview;
+    } finally { clearTimeout(blocks); clearTimeout(slow); }
+  }
+  confirm.onclick = async () => {
+    deleting = cancel.disabled = confirm.disabled = true;
+    confirm.textContent = "Deleting…";
+    try {
+      await post("repo-data/delete",{repo:target,forget});
+      if (repo === target) sessionStorage.repo = repo = "";
+      pages.clear();
+      deleting = false;
+      close();
+      await load();
+    } catch (e) {
+      deleting = cancel.disabled = false;
+      status.textContent = e.message;
+      confirm.hidden = true;
+    }
+  };
+  void preview();
 }
 
 const clock = at => new Date(at).toLocaleTimeString("en-GB", { hour:"2-digit", minute:"2-digit" });
@@ -1220,6 +1269,7 @@ function update(root, html) {
         if (old.data !== fresh.data) old.data = fresh.data;
       } else if (!old.matches("textarea,input") && old.dataset?.pose !== "run" &&
         !(old.dataset?.wrong && old.dataset.wrong === fresh.dataset.wrong && old.dataset.step === fresh.dataset.step)) {
+        const selected = old.nodeName === "SELECT" && old.closest(".th-settings") ? fresh.value : null;
         for (const a of [...old.attributes])
           if (!fresh.hasAttribute(a.name) && !["open","data-working","disabled","aria-busy"].includes(a.name)) old.removeAttribute(a.name);
         for (const a of fresh.attributes)
@@ -1228,6 +1278,7 @@ function update(root, html) {
             if (a.name === "class" && old.dataset?.working) old.classList.add("sn-working");
           }
         if (!old.isEqualNode(fresh) && !["key-result","answer-extra"].includes(old.id)) sync(old, fresh);
+        if (selected != null && old.value !== selected) old.querySelectorAll("option").forEach(o => o.selected = o.value === selected);
       }
       old = old.nextSibling;
     }
@@ -1402,13 +1453,17 @@ function load() {
   const before = page, beforeId = id;
   [page, id, part] = location.hash.slice(1).split("/").map(decodeURIComponent);
   if (!Object.hasOwn(views, page)) page = "home";
-  const key = JSON.stringify([repo,page,id,part]);
+  if (page === "settings" && (before !== page || beforeId !== id)) {
+    draftProvider = undefined;
+    dialRepo = repo;
+  }
+  const key = JSON.stringify([repo,page,page === "settings" ? null : id,part]);
   const switching = current !== key;
   current = key;
   if (switching) {
     editing = false;
     choices = [];
-    if (before === page && !beforeId && !id) {
+    if (before === page && (page === "settings" || !beforeId && !id)) {
       previousParts = new Map([...main.querySelectorAll('[data-part][aria-busy="false"]')].map(el => [el.dataset.part, el.innerHTML]));
     } else {
       main.replaceChildren();
@@ -1457,10 +1512,12 @@ async function act(k, v, el) {
     select.showPicker?.();
     return;
   }
-  if (k === "jump") {
-    document.querySelectorAll(".th-snav__item").forEach((a) => a.classList.toggle("is-on", a === el));
-    return document.getElementById(v).scrollIntoView();
+  if (k === "theme") {
+    localStorage.theme = theme = v;
+    paint();
+    return render();
   }
+  if (k === "forget" || k === "delete-data") return confirmDeletion(v,k === "forget",el);
   if (k === "fix") return document.getElementById(v).classList.toggle("expanded");
   if (k === "example") {
     $("form input").value = v;
@@ -1580,24 +1637,29 @@ async function act(k, v, el) {
       return;
     }
   }
-  if (k === "move-up" || k === "move-down") {
+  if (["use-first","move-up","move-down"].includes(k)) {
     const writers = data.settings.writerStates.map(w => w.name);
-    const i = Number(v), j = i + (k === "move-up" ? -1 : 1);
-    [writers[i], writers[j]] = [writers[j], writers[i]];
+    const i = Number(v), j = k === "use-first" ? 0 : i + (k === "move-up" ? -1 : 1);
+    writers.splice(j,0,...writers.splice(i,1));
     await post("settings", { writers });
   }
-  if (k === "model-save") await post("settings", { apiModel: $("#api-model").value });
-  if (k === "key-set") {
-    const input = $("#api-key"), key = input.value;
-    await post("key", { provider: data.settings.apiProvider, key });
-    if (input.value === key) input.value = "";
-  }
-  if (k === "key-remove") await post("key-remove", { provider: data.settings.apiProvider });
-  if (k === "key-test") {
-    const shown = $("#key-result");
+  if (k === "key-remove" || k === "key-test") {
+    const shown = $("#key-result"), input = $("#api-key"), model = $("#api-model"), select = $('[data-control="apiProvider"]');
+    const provider = draftProvider || data.settings.apiProvider;
     shown.textContent = "";
-    try { shown.textContent = (await post("key-test")).words; }
-    catch (e) { shown.textContent = "Couldn't test the key. Try again."; throw e; }
+    input.disabled = model.disabled = select.disabled = true;
+    try {
+      const result = k === "key-test" ? await post("key-test",{provider,model:model.value,key:input.value,save:true}) :
+        await post("key-remove",{provider});
+      shown.textContent = result.words || "Saved key removed.";
+      shown.classList.toggle("sn-failed",!result.ok);
+      if (!result.ok || token !== epoch) return;
+      input.value = "";
+      await refreshBase("settings","scan");
+    } catch (e) {
+      shown.classList.add("sn-failed");
+      shown.textContent = e.message;
+    } finally { input.disabled = model.disabled = select.disabled = false; }
     return;
   }
   if (k === "retry") await post("ai-retry");
@@ -1607,21 +1669,12 @@ async function act(k, v, el) {
   if (k === "repoLessons" || k === "sharedLessons") await post("settings", { [k]: Number(v) });
   if (k === "ignore") {
     const on = !data.settings.ignored.includes(v);
-    if (
-      on &&
-      !confirm(
-        "Stop reading " +
-          v +
-          "? This removes its saved lessons, plans and session history. Turning it back on will not restore them.",
-      )
-    )
-      return;
     await post("ignore", { repo: v, on });
     if (token === epoch && repo === v) sessionStorage.repo = repo = "";
+    if (dialRepo === v) dialRepo = undefined;
   }
   if (token !== epoch) return;
-  if (k === "key-set" || k === "key-remove") $("#key-result").textContent = "";
-  if (k === "ignore") { pages.clear(); current = JSON.stringify([repo,page,id,part]); pages.set(current, data); }
+  if (k === "ignore") { pages.clear(); current = JSON.stringify([repo,page,null,part]); pages.set(current, data); }
   if (k === "delete") return refresh(["threads"]);
   if (k === "unapply") return refresh(["applied","impact"]);
   if (k === "ignore") return refresh(["base","review"]);
@@ -1670,21 +1723,30 @@ document.onclick = (e) => {
 document.onchange = (e) => {
   const k = e.target.dataset.control,
     v = e.target.value;
-  if (k === "apiProvider" || k === "dial") return perform(async () => {
-    const token = epoch;
-    if (k === "apiProvider") {
-      await post("settings",{apiProvider:v});
-      if (token !== epoch) return;
-      $("#key-result").textContent = $("#api-model").value = $("#api-key").value = "";
-    } else await post("dial",{repo,dial:v});
-    if (token === epoch) await refreshBase("settings","scan");
-  },e.target);
-  if (k === "theme") {
-    localStorage.theme = theme = v;
-    paint();
+  if (k === "section") location.hash = "settings/" + v;
+  if (k === "apiProvider") {
+    draftProvider = v;
+    $("#api-model").value = v === data.settings.apiProvider ? data.settings.apiModel : "";
+    $("#api-key").value = $("#key-result").textContent = "";
+    return render();
   }
+  if (k === "dial-repo") {
+    dialRepo = v;
+    return render();
+  }
+  if (k === "dial") return perform(async () => {
+    const target = e.target.dataset.repo, token = epoch;
+    try {
+      await post("dial",{repo:target,dial:v});
+      if (token === epoch) await refreshBase("settings");
+    } catch (error) {
+      e.target.value = data.settings.dials[target || "*"] ?? data.settings.dials["*"] ?? "anytime";
+      throw error;
+    }
+  },e.target);
   if (k === "repo") {
     sessionStorage.repo = repo = v;
+    if (page === "settings") return load().catch(error);
     const next = { run: "agents", lesson: "lessons" }[page] || page;
     if (location.hash === "#" + next) load().catch(error);
     else location.hash = next;
