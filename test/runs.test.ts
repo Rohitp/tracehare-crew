@@ -1,3 +1,4 @@
+import { agentName } from "../src/actor.js";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -111,6 +112,12 @@ describe("edges and roles in a run", () => {
     expect(run!.handoffs.map((h) => `${h.from_role}→${h.to_role}:${h.kind}`)).toEqual(["main→explorer:started", "main→designer:started", "main→explorer:started"]);
     expect(run!.bounces).toBe(1);
   });
+  it("names a subagent by its job, never by a plugin's internal type", () => {
+    expect(roleOf(session("x", "/nowhere", [0], { parent: "p", agentType: "codex:codex-rescue", task: "Fix it" }))).toBe("codex");
+    expect(agentName(roleOf(session("x", "/nowhere", [0], { parent: "p", agentType: "codex:codex-rescue", task: "Fix it" })))).toBe("a Codex agent");
+    expect(roleOf(session("x", "/nowhere", [0], { parent: "p", agentType: "Explore", task: "Find the hooks" }))).toBe("search");
+    expect(agentName(roleOf(session("x", "/nowhere", [0], { parent: "p", agentType: "general-purpose", task: "You build one feature" })), "claude-code")).not.toMatch(/general-purpose/);
+  });
   it("read a general-purpose subagent's job from how its task opens", async () => {
     const { roleFromTask } = await import("../src/workflow/runs.js");
     expect(roleFromTask("Builder: implement the cart")).toBe("builder");
@@ -120,7 +127,7 @@ describe("edges and roles in a run", () => {
     expect(roleFromTask("Data migrator: move rows")).toBe("data migrator");
     expect(roleFromTask("Summarise the thread")).toBeNull();
     expect(roleOf(session("x", "/nowhere", [0], { parent: "p", agentType: "general-purpose", task: "Tester: run the suite" }))).toBe("tester");
-    expect(roleOf(session("y", "/nowhere", [0], { parent: "p", agentType: "Explore", task: "Builder: x" }))).toBe("Explore");
+    expect(roleOf(session("y", "/nowhere", [0], { parent: "p", agentType: "Explore", task: "Builder: x" }))).toBe("search");
   });
 });
 

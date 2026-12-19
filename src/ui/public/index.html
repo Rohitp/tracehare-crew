@@ -1057,7 +1057,7 @@ function warnings() {
       <b>${cap(first)} and ${second} both changed <span class="sn-code">${esc(c.file)}</span>${c.count > 1 ? " and " + count(c.count - 1,"other file") : ""}.</b>
       <p>${status} Merging both may clash.</p><div role="status">${sentOrders.has(c.id) || c.sent
         ? `Sent. The coordinator agent will merge ${first}'s change, then ${second}'s.`
-        : c.branch ? btn("merge-order",`Ask the coordinator agent to merge ${first}'s first`,"outline",c.id)
+        : c.branch ? btn("merge-order",`Ask the coordinator agent to merge ${first}'s change first`,"outline",c.id)
         : "Can't record a decision because neither worktree has a branch."}</div></section>`;
   };
   return join(all.slice(0, 2), one) + (all.length > 2 ? `<details class="sn-fold"><summary>Show ${all.length - 2} more ${all.length === 3 ? "clash" : "clashes"}</summary>${join(all.slice(2), one)}</details>` : "");

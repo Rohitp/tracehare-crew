@@ -1,5 +1,6 @@
 import { stripPrivate } from "../logs/types.js";
 import { redact } from "../privacy/redact.js";
+import { typeRole } from "../actor.js";
 
 export const verbs: Record<string, string> = {
   search_history: "searched past sessions", recall: "searched past sessions", ask: "looked up past work",
@@ -12,7 +13,7 @@ export const verbs: Record<string, string> = {
 };
 const internal = new RegExp(String.raw`\b(?:local-agent-mode-[\w-]+|mcp__[\w-]+|agent_queries|plan_notes|task_notes|${Object.keys(verbs).filter(k => k.includes("_")).join("|")})\b`, "gi");
 export const plain = (s: string) => redact(stripPrivate(s)).replace(internal, "Tracehare Crew");
-export const roleName = (s?: string | null) => !s || s === "main" || plain(s) === "Tracehare Crew" ? "agent" : plain(s);
+export const roleName = (s?: string | null) => !s || s === "main" || plain(s) === "Tracehare Crew" ? "agent" : /^[\w-]+:[\w-]+$/.test(s) || /^general-purpose$/i.test(s) ? typeRole(s) ?? "agent" : plain(s);
 
 // A plan author supplied a role explicitly. A capital letter doesn't make it a session title.
 export function noteRole(who: string) {

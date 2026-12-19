@@ -5,6 +5,7 @@ import { basename } from "node:path";
 import { effortMoments } from "../learn/signals.js";
 import { costOf } from "./prices.js";
 import { spanOf, type Session } from "../logs/types.js";
+import { typeRole } from "../actor.js";
 
 /**
  * A workflow run: sessions in one repo that worked at the same time or one after another, with each one's role.
@@ -88,7 +89,8 @@ export function roleFromTask(task: string | undefined): string | null {
   for (const w of head.toLowerCase().split(/[^a-z-]+/).filter(Boolean).slice(0, 6)) { const hit = JOBS.find(([re]) => re.test(w)); if (hit) return hit[1]; }
   return null;
 }
-const GENERIC = new Set(["general-purpose", "subagent", "fork", "agent", "workflow-subagent"]);
+const GENERIC = new Set(["general-purpose", "subagent", "fork", "agent", "workflow-subagent", "claude"]);
+
 /** A worktree name the desktop app made up ("mystifying-payne-2e557b"): it says nothing about the work. */
 export const MADE_UP = /^[a-z]+-[a-z]+-[0-9a-f]{6}$/;
 /**
@@ -107,7 +109,7 @@ function topRole(s: Session): string | null {
   return roleFromTask(s.events.find((e) => e.k === "typed")?.text) ?? "side session";
 }
 export const roleOf = (s: Session) => s.teammate ?? (s.parent
-  ? ((!s.agentType || GENERIC.has(s.agentType) ? roleFromTask(s.workflow?.label ?? s.task) : null) ?? s.agentType ?? worktreeOf(s.cwd) ?? "subagent")
+  ? ((typeRole(s.agentType) === null ? roleFromTask(s.workflow?.label ?? s.task) : null) ?? typeRole(s.agentType) ?? worktreeOf(s.cwd) ?? "subagent")
   : topRole(s) ?? ((s.coordinator ?? coordinates(s)) ? "coordinator" : "main"));
 
 /**

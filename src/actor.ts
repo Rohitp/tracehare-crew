@@ -1,6 +1,20 @@
+/** Subagent types that are a job rather than a name ("Explore"), or a plugin's internal name ("codex:codex-rescue"). */
+const TYPE_ROLE: Record<string, string> = { explore: "search", plan: "planning", "codex-rescue": "codex", "claude-code-guide": "docs", "statusline-setup": "setup" };
+const GENERIC_TYPES = new Set(["general-purpose", "subagent", "fork", "agent", "workflow-subagent", "claude"]);
+/** The role a subagent type gives, without a plugin prefix; null when the type says nothing (general-purpose). */
+export function typeRole(type?: string | null): string | null {
+  const name = (type ?? "").replace(/^[\w-]+:/, "").trim().toLowerCase();
+  if (!name || GENERIC_TYPES.has(name)) return null;
+  return TYPE_ROLE[name] ?? name;
+}
 // Also embedded in the page. Keep this function self-contained and return plain text.
 export function agentName(role?: string | null, tool?: string | null): string {
-  const name = (role || "").trim().replace(/^agent:/i, "");
+  const raw = (role || "").trim().replace(/^agent:/i, "");
+  // Runs saved before roles were cleaned up can still hold a subagent's type ("codex:codex-rescue", "general-purpose").
+  // Kept inside this function because the web page gets its source text (see typeRole for the same rules).
+  const bare = /^[\w-]+:[\w-]+$/.test(raw) ? raw.replace(/^[\w-]+:/, "").toLowerCase() : raw;
+  const types: Record<string, string> = { explore: "search", plan: "planning", "codex-rescue": "codex", "claude-code-guide": "docs", "statusline-setup": "setup", "general-purpose": "", "workflow-subagent": "" };
+  const name = types[bare.toLowerCase()] ?? bare;
   if (name.includes(", ")) return new Intl.ListFormat("en-GB").format(name.split(", ").map(r => agentName(r)));
   if (/^(a|an|the) (.* )?(sub)?agent$/i.test(name)) return name;
   if (/ agent$/i.test(name)) return "the " + name;
@@ -16,7 +30,7 @@ export function agentName(role?: string | null, tool?: string | null): string {
   };
   const knownApp = app(name);
   if (knownApp) return knownApp;
-  if (!name || /^(main|agent|session|side session|another session|unknown)$/i.test(name))
+  if (!name || /^(main|agent|subagent|session|side session|another session|unknown)$/i.test(name))
     return app(tool || "") || "an agent";
   switch (name.toLowerCase()) {
     case "engineer": case "engineering": return "the engineering agent";
