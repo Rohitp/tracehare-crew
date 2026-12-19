@@ -113,7 +113,7 @@ it("shows the waiting agent first, its parent, and a run with grouped commands, 
     {type:"user",timestamp:at(i/2),message:{content:[{type:"tool_result",tool_use_id:String(i),is_error:i<5,content:"private output"}]}}
   ]).flat());
   await db.execute({sql:"INSERT INTO session_files(file,session,tool,size) VALUES (?,'builder','claude-code',1)",args:[file]});
-  await db.execute({sql:"INSERT INTO agent_queries(id,ts,repo,session,tool,surface,query,results,ms) VALUES ('q',?,?,'builder','local-agent-mode-muninn','search_history','refund limit',3,1)",args:[at(1),repo]});
+  await db.execute({sql:"INSERT INTO agent_queries(id,ts,repo,session,tool,surface,query,results,ms) VALUES ('q',?,?,'builder','local-agent-mode-tracehare-crew','search_history','refund limit',3,1)",args:[at(1),repo]});
   const lesson = await createLesson(db,{repo_id:repo,source:"manual",by:"person",status:"live",text:"Check zero."});
   await db.execute({sql:"INSERT INTO deliveries(id,ts,session,event,tool,lesson_id,outcome) VALUES ('d',?,'builder','SessionStart','codex',?,'sent')",args:[at(0),lesson]});
   await db.execute({sql:"INSERT INTO feedback VALUES ('f',?,?,NULL,'builder','helped')",args:[at(2),lesson]});
@@ -124,7 +124,7 @@ it("shows the waiting agent first, its parent, and a run with grouped commands, 
     expect.objectContaining({text:"Waited 8 min for the review agent.",until:at(12)})]));
   expect(page.asks[0]?.text).toBe("The builder agent searched past sessions for “refund limit” and found 3 matches.");
   expect(JSON.stringify(page)).not.toMatch(/local-agent-mode|search_history|private output/);
-  expect(askSentence({surface:"mcp__private",query:"get_runs",branch:null,results:0},"local-agent-mode-muninn")).toBe("An agent asked muninn for help.");
+  expect(askSentence({surface:"mcp__private",query:"get_runs",branch:null,results:0},"local-agent-mode-tracehare-crew")).toBe("An agent asked Tracehare Crew for help.");
 });
 
 it("delivers on the next Antigravity invocation even without a typed prompt", async () => {

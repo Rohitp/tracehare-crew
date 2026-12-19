@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import { OWN_RUN_MARK } from "../logs/types.js";
-import { ensureHome, home, settings } from "../config.js";
+import { crewEnv, ensureHome, home, settings } from "../config.js";
 import { callApi, callApiSync, request, SYSTEM, type Reply } from "./api.js";
 import { currentProvider, keyFor, providers, redactKeys } from "./keys.js";
 import type { Moment } from "./signals.js";
@@ -63,7 +63,7 @@ Items of kind "sent_back" come from a team of agents: one role's work was sent b
 
 Items of kind "missed" are for a role that checks other agents' work (a reviewer, checker or qa agent): it approved work that still needed fixes afterwards. Write the lesson as an instruction to that role, saying what to check before approving, from what the fixes show was missed ("Before approving, test with invalid and missing values for every input the change parses"). Return null if the fixes don't share a cause. Scope is "repo".
 
-Items of kind "unanswered" are questions coding agents asked muninn (the engineer's memory tool) more than once, that found nothing. "quotes" are the questions; "context" is what muninn holds now that comes close. Return a note only if the context actually answers the question: write the answer in 2 to 6 plain sentences for a future agent, keeping names, paths, commands and numbers exactly, and return "keywords": 1 to 3 words an agent would use when asking it. Return null if the context doesn't answer it; never guess an answer. Scope is "repo".
+Items of kind "unanswered" are questions coding agents asked Tracehare Crew (the engineer's memory tool) more than once, that found nothing. "quotes" are the questions; "context" is what Tracehare Crew holds now that comes close. Return a note only if the context actually answers the question: write the answer in 2 to 6 plain sentences for a future agent, keeping names, paths, commands and numbers exactly, and return "keywords": 1 to 3 words an agent would use when asking it. Return null if the context doesn't answer it; never guess an answer. Scope is "repo".
 
 Items of kind "skimmed" count long answers the engineer replied to faster than they could have read, or stopped while being written. "context" shows how each answer began and what the engineer said next. Look at what they replied to: if they acted on the first lines and skipped the rest, return a lesson about the shape of answers (put the result and the next step first, in a line or two, and keep the rest short). Do not tell agents to explain less or drop plain-language explanations; the engineer may want those and still skim. Return null if the quick replies were to questions answered in the first line, or don't share a pattern. This lesson is usually "global".
 
@@ -111,7 +111,7 @@ export function findClient(name: "claude" | "codex"): string | null {
   return found.get(id)!;
 }
 // Read on each call, so a PATH set after start-up (or by a test) is the one used.
-const internalEnv = () => ({ ...process.env, MUNINN_INTERNAL: "1" });
+const internalEnv = () => ({ ...process.env, TRACEHARE_CREW_INTERNAL: "1" });
 
 export type AiOut = { provider: string; reason: string; at: string; until: string; kind?: "usage" | "rate" | "auth" };
 const OUT_FILE = () => join(home(), "ai-out.json");
@@ -141,7 +141,7 @@ function when(o: AiOut) {
   return until.getTime() - Date.now() < 20 * 3600_000 ? until.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : until.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 export const writerName = (p: string) => p === "api" ? `your ${providers[currentProvider()]} API key` : p === "codex" ? "Codex" : "Claude";
-export const login = (p: string) => p === "api" ? "muninn key set " + currentProvider() : p === "codex" ? "codex login" : "claude auth login";
+export const login = (p: string) => p === "api" ? "crew key set " + currentProvider() : p === "codex" ? "codex login" : "claude auth login";
 const limit = (o: AiOut) => o.kind === "rate" ? "rate-limited" : "out of usage";
 function problem(o: AiOut) {
   const name = writerName(o.provider);
@@ -197,9 +197,9 @@ export function noteOut(provider: string, said: string): AiOut | null {
 export const writerNames = ["claude", "codex", "api"] as const;
 type Name = typeof writerNames[number];
 function preference() {
-  const cfg = settings(), first = process.env.MUNINN_WRITER || cfg.writer;
+  const cfg = settings(), first = crewEnv("WRITER") || cfg.writer;
   if (first === "none") return [];
-  // The old single `writer` setting (or MUNINN_WRITER) goes first; the rest keep the engineer's order.
+  // The old single `writer` setting (or TRACEHARE_CREW_WRITER) goes first; the rest keep the engineer's order.
   const rest = cfg.writers?.length ? cfg.writers : writerNames;
   const list = first ? [first, ...rest] : rest;
   return [...new Set(list)].filter((p): p is Name => writerNames.includes(p as Name));

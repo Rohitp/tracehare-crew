@@ -25,12 +25,12 @@ describe("connecting every tool", () => {
     expect(codexStartupState()).toBe("configured");
     const repaired = readFileSync(file, "utf8");
     expect(JSON.parse(repaired).hooks.SessionStart[0].hooks).toEqual([
-      other, { ...wrong, command: wrong.command.replace("claude-code", "codex") },
+      other, { ...wrong, command: expect.stringMatching(/cli\.js" hook --client codex$/) },
     ]);
     expect(installFor("codex", ["SessionStart"])).toEqual([]);
     expect(readFileSync(file, "utf8")).toBe(repaired);
   });
-  it("never puts muninn back after you took it out, until you connect it yourself", async () => {
+  it("never puts Tracehare Crew back after you took it out, until you connect it yourself", async () => {
     markDisconnected();
     expect(await connectEverything({ quiet: true })).toEqual([]);
     expect(existsSync(claudeSettingsFile()) ? installed() : []).toEqual([]);

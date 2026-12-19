@@ -43,7 +43,7 @@ One card in focus, the next one faded underneath. "1 of 4" in the head. At most 
 1. **Waiting for you**, always on top. The fixer's card: role, tool, "Waiting for you" tag, task, worktree and branch, what it changed, its question, two answers to pick from, your own answer, and "Send to the fixer" (main). After sending: "Sent at 19:58. The fixer read it 4 s later and is working again."
 2. **Clash warning**: "The builder and the fixer both changed src/refunds/limits.ts." It says the builder's change is committed, the fixer's isn't, and merging both may clash. Action: "Ask the coordinator to merge the builder's first", then "Sent. The coordinator will merge the builder's change, then the fixer's."
 3. **By agent | By task** (Segmented), with one line saying what the view shows.
-   - **By agent**: the team as a tree. Ruled lines show who started whom. Each card shows role, tool, state in plain words (Working, Waiting for the reviewer, Done), task, worktree and branch, what it changed, latest note with its age, and "Working 41 min" etc. The waiting fixer shows in the tree as one quiet line pointing up. Then "What agents asked muninn, last hour" in plain sentences.
+   - **By agent**: the team as a tree. Ruled lines show who started whom. Each card shows role, tool, state in plain words (Working, Waiting for the reviewer, Done), task, worktree and branch, what it changed, latest note with its age, and "Working 41 min" etc. The waiting fixer shows in the tree as one quiet line pointing up. Then "What agents asked Tracehare Crew, last hour" in plain sentences.
    - **By task**: Claim ran out (with "Claim" as a PlainWord and "Nothing to do: the coordinator hands these on"), In progress (1 of them waiting for you, pointing up), Not claimed yet, Done today. Each task shows title, who holds it, when it was claimed, its worktree, a state on the right, and its notes folded as a thread.
 4. **Last day**: finished runs, each starting with its time ("Yesterday 15:10 · shop-api · feat/refunds…").
 
@@ -55,14 +55,14 @@ One card in focus, the next one faded underneath. "1 of 4" in the head. At most 
 - **FactStrip**: started, took, cost, tokens, agents. Under it, one line on what the tokens count.
 - **What went wrong**: the send-back, with "Suggest a lesson for builders". Also "No fixes after approval. No corrections from you."
 - **Who worked when**: one lane per role in time. Working is an ink bar, waiting a dotted line, fixing after a send-back orange, a send-back an orange tick, a subagent indigo. A key is underneath.
-- **What muninn told each agent**: a table of agent, what it was told, when, and "Did it help?" in words ("Can't tell. Nothing needed explaining in this run.").
+- **What Tracehare Crew told each agent**: a table of agent, what it was told, when, and "Did it help?" in words ("Can't tell. Nothing needed explaining in this run.").
 - **Builder, step by step**: steps grouped ("Ran pnpm test --run 6 times, 5 failed…") with long waits folded ("Waited 8 min for the reviewer. Show"). "The agent got this wrong" sits on a step.
-- **What agents asked muninn**, in plain sentences.
+- **What agents asked crew**, in plain sentences.
 - **States:** finished, still going (the same page, with the head in the present tense), loading.
 
 ## Lessons (`screens/Lessons.dc.html`)
 
-- **Head:** "You kept 21. 14 stopped the problem they were kept for. 1 came back once. For 6, muninn can't tell yet…"
+- **Head:** "You kept 21. 14 stopped the problem they were kept for. 1 came back once. For 6, Tracehare Crew can't tell yet…"
 - **Groups by how the lesson is told:** Every session · 9, When a word comes up · 8, Only when searched · 3, As a setting or a file · 1. Each group name is a PlainWord; the every-session one explains the budget (10 per repo, 5 shared by every repo).
 - **Each lesson row:**
   - the words;
@@ -113,7 +113,7 @@ One card in focus, the next one faded underneath. "1 of 4" in the head. At most 
 
 ## Connections (`screens/Connections.dc.html`)
 
-1. **Who writes muninn's notes and lessons**, first because it's what is broken.
+1. **Who writes Tracehare Crew's notes and lessons**, first because it's what is broken.
    - Claude and Codex side by side: state ("Signed out" in red, or "Writes now"), calls this month, plan and API-price cost.
    - "Switch writing to Codex" (main). After switching: "Codex writes from now on. The 3 sessions missed since 14:02 are being caught up."
 2. **Your tools**: one row per tool, with how it's told, whether that works, and one fix.
@@ -122,13 +122,13 @@ One card in focus, the next one faded underneath. "1 of 4" in the head. At most 
    - Cursor: "Partly" (amber), with "Copy the fix".
    - Antigravity: Not set up, with "Copy the setup command".
 
-- **States:** Claude signed out, Codex not connected (the Codex row in red tint, with "In Codex, open Settings → Hooks and approve muninn's entries." and "Check again"), loading.
+- **States:** Claude signed out, Codex not connected (the Codex row in red tint, with "In Codex, open Settings → Hooks and approve Tracehare Crew's entries." and "Check again"), loading.
 
 ## Settings (`screens/Settings.dc.html`)
 
 - **Layout:** SettingsNav on the left, SettingRows on the right.
 - **Lessons:** the every-session budget per repo and for every repo (Segmented); suggestions at a time (read-only); lessons you didn't keep block look-alikes (read-only).
-- **Repos muninn reads:** a Switch for each repo.
+- **Repos Tracehare Crew reads:** a Switch for each repo.
 - **Privacy:** read-only.
 
 ## Not to build

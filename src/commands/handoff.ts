@@ -8,7 +8,7 @@ import { eventLine, isOwnRun } from "../logs/types.js";
 import { repoIdentity } from "../repo/identity.js";
 import { openDb } from "../store/db.js";
 
-/** `muninn handoff` shows where the last session on this branch left off. With --transcript, writes one (used by the SessionEnd hook). */
+/** `crew handoff` shows where the last session on this branch left off. With --transcript, writes one (used by the SessionEnd hook). */
 export async function handoff(args: string[]) {
   const i = args.indexOf("--transcript");
   if (i >= 0) {
@@ -55,7 +55,7 @@ export async function handoff(args: string[]) {
   console.log(`${h.branch} · ${h.tool} · ${age(h.created_at)}\n${h.text}`);
 }
 
-/** `muninn checkpoint --transcript <file>`: the plan update during a session (run by the Stop and PreCompact hooks). */
+/** `Tracehare Crew checkpoint --transcript <file>`: the plan update during a session (run by the Stop and PreCompact hooks). */
 export async function checkpointCmd(args: string[]) {
   const i = args.indexOf("--transcript");
   const file = i >= 0 ? args[i + 1] ?? "" : "";

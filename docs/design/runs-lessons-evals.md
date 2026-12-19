@@ -4,23 +4,23 @@ Status: **for debate** (30 Nov 2026). Nothing here is built.
 
 ## The question
 
-muninn already learns lessons from sessions. Tracehare (agent-workbench) already stores runs and
-turns them into eval cases. Should muninn keep runs like Tracehare does, and put lessons on top of
+Tracehare Crew already learns lessons from sessions. Tracehare (agent-workbench) already stores runs and
+turns them into eval cases. Should crew keep runs like Tracehare does, and put lessons on top of
 them, so that:
 
-- **auto learning** = muninn finds a problem in a run and proposes a lesson, and
+- **auto learning** = Tracehare Crew finds a problem in a run and proposes a lesson, and
 - **manual learning** = the engineer marks a run as wrong, says what right looks like, and that
   becomes a test (an eval) that any lesson has to pass?
 
-Short answer: **yes, but borrow Tracehare's shape, not its server.** muninn should keep runs as
+Short answer: **yes, but borrow Tracehare's shape, not its server.** Tracehare Crew should keep runs as
 proper step-by-step records, give every lesson a check that says whether its problem happened, and
 let the engineer turn any bad moment into a case by hand. The rest of this doc says why and how.
 
-## 1. What muninn has today (checked against `main`, `aec1436`)
+## 1. What Tracehare Crew has today (checked against `main`, `aec1436`)
 
 | Part | What it is | Where |
 |---|---|---|
-| Session store | Every exchange, redacted, with a vector for search. 136 sessions indexed here | `chunks`, `chunks_v` tables; `muninn recall` |
+| Session store | Every exchange, redacted, with a vector for search. 136 sessions indexed here | `chunks`, `chunks_v` tables; `crew recall` |
 | Runs | Sessions that worked together, with roles, tokens, cost, handoffs (approved, sent back, rework). 128 stored | `src/workflow/runs.ts`, `runs` table (one JSON blob per run) |
 | Moments → lessons | 24 detectors (`repeat`, `correction`, `failure_then_fix`, `wrong_path`, `sent_back` ...) find moments; your Claude writes a lesson; it waits for you | `src/learn/signals.ts`, `pipeline.ts` |
 | Delivery | Hooks tell agents at session start, on a keyword, on a failed command, per role | `src/deliver/` , `deliveries` table |
@@ -31,28 +31,28 @@ What the numbers in your own store say:
 
 - **Review is the bottleneck.** 21 lessons live, 83 waiting, 2 rejected. In this repo: 9 kept, 35
   waiting, and about a third of the waiting ones are marked "close to" another lesson.
-- **Most lessons can't be judged.** 5 of 9 kept lessons here say "muninn can't tell from your
+- **Most lessons can't be judged.** 5 of 9 kept lessons here say "Tracehare Crew can't tell from your
   messages alone whether this exact problem came back". The detector that found the problem is not
   the thing that measures it afterwards.
 - **The thumbs up/down on a lesson has never been used.** The `feedback` table has 0 rows.
 - **Runs are a summary, not a record.** A run is one JSON blob of totals and handoffs. You can't open
   a run and point at step 41 and say "this is where it went wrong".
 
-## 2. What Tracehare has that muninn doesn't
+## 2. What Tracehare has that Tracehare Crew doesn't
 
 From `agent-workbench/docs/runs-to-tests.md`, `quality-loop.md`, `eval-format.md`, `design/lite.md`:
 
-| Tracehare idea | What it means | muninn today |
+| Tracehare idea | What it means | Tracehare Crew today |
 |---|---|---|
 | Trace = timeline of steps | Every model call, tool call and wait, with time and cost | Only totals per session |
 | Label on a run or step | A person writes "correct answer" or "note" on a step; the record never changes | Nothing; the `feedback` table is per lesson, unused |
 | Run → eval case | A labelled step becomes a test case with input and expected answer, linked back to its run | Nothing |
 | Checks on every run | Configured rules (cost, status, tools called, output words) say pass / fail / **unknown** | Detectors find moments, but don't run as pass/fail on every session |
 | Eval diff + noise check | Compare two eval runs case by case: worse, missing, new, better; flaky cases marked noisy | `effect.ts` compares before/after rates, no per-case view, no noise |
-| Files in git | `tracehare.eval/v1` JSON, reviewable in PRs | `muninn share` puts lessons in git, not results |
+| Files in git | `tracehare.eval/v1` JSON, reviewable in PRs | `crew share` puts lessons in git, not results |
 
 The two products are two halves of the same loop. Tracehare is strong on **"what happened, and did
-my change make it worse"**. muninn is strong on **"what should the agent be told so it doesn't
+my change make it worse"**. Tracehare Crew is strong on **"what should the agent be told so it doesn't
 happen again"**. Neither closes the loop alone.
 
 ## 3. What the outside memory tools do
@@ -74,9 +74,9 @@ don't.
 | Claude Code memory | `CLAUDE.md` (people) and auto memory (Claude), one-line index | Mixed | Timestamps; index capped at 200 lines | None |
 | claude-mem | Observations from every tool call | Automatic, a second "observer" agent | None described | Says its token saving "is not measured" |
 | ByteRover | A tree of project knowledge | Proposed, then approve / reject | Git-style versions | Chat benchmark; repo archived Sep 2026 |
-| **muninn** | Lessons with evidence, per role | Proposed, **you keep** | Stale check, retire | Before/after per lesson, but mostly "can't tell" |
+| **crew** | Lessons with evidence, per role | Proposed, **you keep** | Stale check, retire | Before/after per lesson, but mostly "can't tell" |
 
-So muninn's human review step and per-lesson proof are already ahead of the products. What it's
+So Tracehare Crew's human review step and per-lesson proof are already ahead of the products. What it's
 missing is the part the research systems have: a reliable pass/fail signal per lesson per session.
 That is Layer 2 below.
 
@@ -92,15 +92,15 @@ That is Layer 2 below.
 ### Layer 1. Runs as records (the run store)
 
 What changes: a run keeps its **steps**, not just totals. A step is one thing that happened: the
-engineer's message, a model reply, a tool call and its result, a handoff, a lesson muninn delivered.
+engineer's message, a model reply, a tool call and its result, a handoff, a lesson Tracehare Crew delivered.
 Each step has a stable id, so a label, a moment or a lesson's evidence can point at it.
 
 - Store steps in a `steps` table (run id, session, seq, kind, tool, short text, tokens, ok/failed,
   ts). Keep the big text where it already is (`chunks`, the archive), and point to it.
 - Write the step list in Tracehare's trace shape (the same fields its JSON ingest takes), so
-  `tracehare-lite` can open a muninn run in its run viewer. **muninn does not build a second run
-  viewer.** The muninn page links "open in Tracehare" when lite is running.
-- Deliveries become steps too: "muninn told the builder lesson f7c1e614 here". That is what makes
+  `tracehare-lite` can open a Tracehare Crew run in its run viewer. **Tracehare Crew does not build a second run
+  viewer.** The Tracehare Crew page links "open in Tracehare" when lite is running.
+- Deliveries become steps too: "Tracehare Crew told the builder lesson f7c1e614 here". That is what makes
   the next layer measurable.
 
 ### Layer 2. Checks: every lesson can say pass or fail
@@ -138,7 +138,7 @@ a step, and write in one line what should have happened. That makes a **case**:
 
 - the step, its run, and the context before it (from the run store),
 - what should have happened (your words),
-- a check (muninn drafts it from your words; you can edit it).
+- a check (Tracehare Crew drafts it from your words; you can edit it).
 
 A case does two things:
 
@@ -147,7 +147,7 @@ A case does two things:
 2. **It stays as a test.** Every later session is checked against it. If the problem comes back,
    the lesson that covers it is marked as not working.
 
-Optional and costly, so off by default: **replay**. muninn re-runs a case's context through a
+Optional and costly, so off by default: **replay**. Tracehare Crew re-runs a case's context through a
 headless agent (`claude -p` / `codex exec`) with and without the lesson, a few times each, and
 judges both. That is the only way to test a lesson before it reaches a real session. It costs real
 tokens, so it runs only when you ask ("test this lesson") and shows its price first.
@@ -167,7 +167,7 @@ tokens, so it runs only when you ask ("test this lesson") and shows its price fi
 
 83 suggestions waiting means auto learning makes more than you can read. Three changes, in order:
 
-1. **Merge before asking.** When a new suggestion is close to an existing one, muninn updates the
+1. **Merge before asking.** When a new suggestion is close to an existing one, Tracehare Crew updates the
    older lesson (adds the new detail, keeps both pieces of evidence) and shows you one change, not
    two cards. This is how mem0 handles new memories (add, update, delete or do nothing), and it
    is what you asked for in the waiting lesson `66943d5b`.
@@ -183,19 +183,19 @@ you decide. The check results just make that decision easier and tell you later 
 
 ## 6. Options to debate
 
-### Option A. muninn records, Tracehare shows (recommended)
+### Option A. Tracehare Crew records, Tracehare shows (recommended)
 
-muninn keeps runs with steps and writes lesson checks as eval files. `tracehare-lite` is the
-viewer and the diff. muninn's page keeps lessons, plans and asking.
+Tracehare Crew keeps runs with steps and writes lesson checks as eval files. `tracehare-lite` is the
+viewer and the diff. Tracehare Crew's page keeps lessons, plans and asking.
 
-- For: no second run viewer or diff engine; one eval format across both products; muninn's runs
+- For: no second run viewer or diff engine; one eval format across both products; Tracehare Crew's runs
   become the first real dogfood data for tracehare-lite.
-- Against: two installs to get the full picture (Node for muninn, `uv` for tracehare-lite). Lessons
+- Against: two installs to get the full picture (Node for Tracehare Crew, `uv` for tracehare-lite). Lessons
   still work without Tracehare; only the run viewer and diff need it.
 
-### Option B. Build it all inside muninn
+### Option B. Build it all inside Tracehare Crew
 
-muninn gets its own run viewer, case editor and diff.
+Tracehare Crew gets its own run viewer, case editor and diff.
 
 - For: one install, one page.
 - Against: rebuilds what agent-workbench already has (run viewer, diff, noise check), in a second
@@ -203,14 +203,14 @@ muninn gets its own run viewer, case editor and diff.
 
 ### Option C. Merge the products
 
-muninn becomes Tracehare's "coding agent" mode.
+Tracehare Crew becomes Tracehare's "coding agent" mode.
 
 - For: one story: "see what your agents did, and teach them".
 - Against: very different users (a developer's own coding agents vs a team's production agents),
-  different stacks, and muninn's privacy promise (nothing leaves the laptop) is simpler alone. Too
+  different stacks, and Tracehare Crew's privacy promise (nothing leaves the laptop) is simpler alone. Too
   early.
 
-**Recommendation: A.** Share the formats, not the code. If tracehare-lite never ships, muninn
+**Recommendation: A.** Share the formats, not the code. If tracehare-lite never ships, Tracehare Crew
 still gets checks and cases, which are most of the value; it just lacks a pretty run viewer.
 
 ## 7. Build order (each step is useful on its own)
@@ -231,18 +231,18 @@ still gets checks and cases, which are most of the value; it just lacks a pretty
 ### Borrow
 
 - **Helpful / harmful counts per lesson** (ExpeL, ACE). ExpeL starts each insight at 2, moves it up
-  or down, and drops it at 0. muninn's version: check results move the count; at a low score the
+  or down, and drops it at 0. Tracehare Crew's version: check results move the count; at a low score the
   lesson is flagged for you to rewrite or retire. It is never removed without you.
 - **Small edits, never a full rewrite** (ACE). ACE measured a model asked to rewrite the whole
-  context shrinking it from 18,282 tokens to 122 and doing worse than no memory at all. muninn's
+  context shrinking it from 18,282 tokens to 122 and doing worse than no memory at all. Tracehare Crew's
   plan rewrite and `CLAUDE.md` edit proposals should stay as separate small edits.
 - **End dates instead of deletion** (Graphiti). A lesson that stops being true gets an end date and
   stays searchable ("what did we tell agents in November?").
 - **Merge on arrival** (mem0's add / update / delete / do nothing). For §5.1.
-- **Short index first, full text on request** (Claude Code `MEMORY.md`, claude-mem). muninn already
+- **Short index first, full text on request** (Claude Code `MEMORY.md`, claude-mem). Tracehare Crew already
   does most of this with "only when searched"; cap the always-told list.
 - **Traces to test sets** (Langfuse, Braintrust, OpenAI trace grading). Layer 3. Braintrust's
-  assistant even drafts the scoring function from a failure, which is the "muninn drafts the check
+  assistant even drafts the scoring function from a failure, which is the "Tracehare Crew drafts the check
   from your words" step.
 
 ### Avoid
@@ -250,7 +250,7 @@ still gets checks and cases, which are most of the value; it just lacks a pretty
 - **Learning with no approval.** Letta's background agents change memory with no human step.
   ACE shows learning from bad feedback makes things worse (−3.4 points on one finance task).
 - **Chat benchmarks as proof.** They measure finding a fact in a long chat, not whether a coding
-  agent stopped repeating a mistake. muninn's proof should stay "in your sessions, with your
+  agent stopped repeating a mistake. Tracehare Crew's proof should stay "in your sessions, with your
   lessons, before and after".
 - **Storing what the code already says.** Letta's grep result and Claude Code's own guidance agree:
   the agent's search over the code is a strong baseline.

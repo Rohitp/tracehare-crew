@@ -51,7 +51,7 @@ describe("where the spend went", () => {
   });
 
   // The 24–25 Nov workbench run, by shape: builders and milestone sessions with 400–560k contexts did most of the spend,
-  // while the coordinator, woken often, stayed small. muninn reported "Nothing stood out" for it. It mustn't again.
+  // while the coordinator, woken often, stayed small. Tracehare Crew reported "Nothing stood out" for it. It mustn't again.
   it("ranks the long-lived agent sessions first and says their context was re-read on every step", () => {
     const sessions = [
       sess("design", 900, 460_000, { title: "Design catch-up", unattended: true }),

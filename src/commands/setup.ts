@@ -1,7 +1,7 @@
 import { createInterface } from "node:readline/promises";
 import { emitKeypressEvents } from "node:readline";
 import { loadEmbedder, modelCached } from "../embed/model.js";
-import { saveSettings, settings } from "../config.js";
+import { crewEnv, saveSettings, settings } from "../config.js";
 import { uiDetached } from "../ui/detach.js";
 import { codexPresent } from "./install.js";
 import { learn } from "./learn.js";
@@ -71,27 +71,33 @@ async function quietly<T>(fn: () => Promise<T>): Promise<T> {
 export async function setup(args: string[]) {
   // Run through npx, this copy lives in a cache npm may clear, and the hooks would point at it. Install the command
   // for good first, then carry on from that copy.
-  if (/[\\/]_npx[\\/]/.test(import.meta.url) && !process.env.MUNINN_FROM_NPX) {
+  if (/[\\/]_npx[\\/]/.test(import.meta.url) && !crewEnv("FROM_NPX")) {
     const { spawnSync } = await import("node:child_process");
     const { join } = await import("node:path");
-    console.log(`Installing the muninn command first, so the hooks don't point at npx's temporary copy:\n  ${c.cmd(`npm install -g secondnature@${version()}`)}\n`);
+    console.log(`Installing the crew command first, so the hooks don't point at npx's temporary copy:\n  ${c.cmd(`npm install -g tracehare-crew@${version()}`)}\n`);
     const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-    const inst = spawnSync(npm, ["install", "-g", `secondnature@${version()}`], { stdio: "inherit" });
-    if (inst.status !== 0) { console.log(`\n${mark.fail()} ${c.bold("Couldn't install the muninn command.")} Nothing else was changed.\n  ${next(`npm install -g secondnature`, "then muninn setup")}`); process.exitCode = 1; return; }
+    const inst = spawnSync(npm, ["install", "-g", `tracehare-crew@${version()}`], { stdio: "inherit" });
+    if (inst.status !== 0) { console.log(`\n${mark.fail()} ${c.bold("Couldn't install the crew command.")} Nothing else was changed.\n  ${next(`npm install -g tracehare-crew`, "then crew setup")}`); process.exitCode = 1; return; }
     const prefix = spawnSync(npm, ["prefix", "-g"], { encoding: "utf8" }).stdout.trim();
-    const bin = process.platform === "win32" ? join(prefix, "muninn.cmd") : join(prefix, "bin", "muninn");
-    const r = spawnSync(bin, ["setup", ...args], { stdio: "inherit", env: { ...process.env, MUNINN_FROM_NPX: "1" } });
+    const bin = process.platform === "win32" ? join(prefix, "crew.cmd") : join(prefix, "bin", "crew");
+    const r = spawnSync(bin, ["setup", ...args], { stdio: "inherit", env: { ...process.env, TRACEHARE_CREW_FROM_NPX: "1" } });
     process.exitCode = r.status ?? 1;
     return;
   }
+  if (args.includes("--yes")) {
+    console.log("Tracehare Crew is reconnecting your tools with your saved choices.");
+    const { connectEverything } = await import("./connect.js");
+    if ((await connectEverything()).some(step => step.result === "failed")) process.exitCode = 1;
+    return;
+  }
   const started = Date.now();
-  console.log(`${c.bold(`secondnature ${version()}`)}\nTeach your coding agents once. Nothing is told to an agent until you keep it.\n`);
+  console.log(`${c.bold(`Tracehare Crew ${version()}`)}\nTeach your coding agents once. Nothing is told to an agent until you keep it.\n`);
 
   const { toolsOnThisMac } = await import("../logs/discover.js");
   const alone = new Set(settings().leaveAlone ?? []);
   const rows: ToolRow[] = toolsOnThisMac(codexPresent()).map((t) => ({ ...t, on: alone.has(t.id) ? false : t.sessions > 0 || t.id === "claude-code" }));
   if (!rows.length) {
-    console.log(`${mark.need()} ${c.bold("No coding tools found on this Mac.")} secondnature works with Claude Code, Cursor, Antigravity and Codex.\n  ${next("muninn setup", "again once one is installed. Nothing was changed.")}`);
+    console.log(`${mark.need()} ${c.bold("No coding tools found on this Mac.")} Tracehare Crew works with Claude Code, Cursor, Antigravity and Codex.\n  ${next("crew setup", "again once one is installed. Nothing was changed.")}`);
     return;
   }
   console.log(c.bold("Found on this Mac"));
@@ -105,7 +111,7 @@ ${c.cmd("  Reads      ")}the session logs above, on this Mac. Never your code,
              unless a session quoted it.
 ${c.cmd("  Sends      ")}redacted excerpts to the first available LLM for each lesson.
 ${modelCached() ? "" : `${c.cmd("  Downloads  ")}a 33 MB model, once, to compare text on this Mac.\n`}${c.cmd("  Changes    ")}adds hooks and rules files so agents can be told.
-             Undo all of it with ${c.cmd("muninn uninstall")}.
+             Undo all of it with ${c.cmd("crew uninstall")}.
 `);
   if (!(await ask("Set it up?", true))) { console.log("Stopped. Nothing was changed."); return; }
   // Unticked tools are left alone from now on: no hooks, no rules files, logs not read.
@@ -115,12 +121,13 @@ ${modelCached() ? "" : `${c.cmd("  Downloads  ")}a 33 MB model, once, to compare
   console.log(`\n${c.bold("1  Connect your tools")}`);
   const { connectEverything } = await import("./connect.js");
   const steps = await quietly(() => connectEverything());
+  if (on.some(t => t.id === "codex")) console.log("If the hook commands changed, open /hooks in Codex and trust the Crew entries.");
   const failed = steps.filter((s) => s.result === "failed");
   for (const t of on) console.log(`   ${failed.some((s) => /hook/i.test(s.what)) && t.id !== "cursor" ? mark.fail() : mark.ok()} ${pad(t.name, 19)}${c.dim(HOW[t.id])}`);
   const mcp = steps.find((s) => /MCP/.test(s.what));
   if (mcp && mcp.result !== "failed" && mcp.result !== "skipped") console.log(`   ${mark.ok()} ${pad("Ask from chat", 19)}${c.dim("agents and the Claude app can search what you keep")}`);
   const bg = steps.find((s) => /Background/.test(s.what));
-  if (bg && bg.result !== "failed") console.log(`   ${mark.ok()} ${pad("Checks on its own", 19)}${c.dim("every few hours.")} ${c.cmd("muninn schedule off")} ${c.dim("stops it")}`);
+  if (bg && bg.result !== "failed" && bg.result !== "skipped") console.log(`   ${mark.ok()} ${pad("Checks on its own", 19)}${c.dim("every few hours.")} ${c.cmd("crew schedule off")} ${c.dim("stops it")}`);
   for (const s of failed) console.log(`   ${mark.fail()} ${s.what}: ${c.fail(s.note ?? "failed")}`);
 
   // 2. The model.
@@ -130,7 +137,7 @@ ${modelCached() ? "" : `${c.cmd("  Downloads  ")}a 33 MB model, once, to compare
     console.log(c.bold("2  Download the model"));
     try { await loadEmbedder(); console.log(`   ${bar(1)}  ${c.dim("33 MB")}  ${c.ok("done")}`); }
     catch (e) {
-      console.log(`   ${mark.fail()} ${c.fail(`Couldn't download it: ${e instanceof Error ? e.message : String(e)}`)}\n   ${next("muninn learn --all-repos", "to try again")}`);
+      console.log(`   ${mark.fail()} ${c.fail(`Couldn't download it: ${e instanceof Error ? e.message : String(e)}`)}\n   ${next("crew learn --all-repos", "to try again")}`);
       return;
     }
   }
@@ -141,7 +148,7 @@ ${modelCached() ? "" : `${c.cmd("  Downloads  ")}a 33 MB model, once, to compare
   const noClient = !pickRunner("judge");
   if (noClient) console.log(`${c.warn("   ! No LLM is available.")}
      Only repeated instructions can become lessons. Choose an LLM
-     in Settings in ${c.cmd("muninn ui")}, then run ${c.cmd("muninn learn")}.`);
+     in Settings in ${c.cmd("crew ui")}, then run ${c.cmd("crew learn")}.`);
   const { openDb } = await import("../store/db.js");
   const db = await openDb();
   const before = new Date(started).toISOString();
@@ -150,7 +157,7 @@ ${modelCached() ? "" : `${c.cmd("  Downloads  ")}a 33 MB model, once, to compare
   let tick: NodeJS.Timeout | null = null;
   if (live) {
     const spin = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]; let i = 0;
-    process.stdout.write(c.dim("   This takes a few minutes. Close this window if you like; secondnature reads them again on its own later.\n"));
+    process.stdout.write(c.dim("   This takes a few minutes. Close this window if you like; Tracehare Crew reads them again on its own later.\n"));
     tick = setInterval(() => { void count().then((n) => process.stdout.write(`\r\x1b[2K   ${c.cmd(spin[i++ % spin.length]!)} ${noClient ? "Reading" : "Writing lessons"} ${c.bold(noClient ? "…" : `${n} so far`)}`)); }, 250);
   }
   try { await quietly(() => learn({ allRepos: true, noReview: true })); }
@@ -164,17 +171,17 @@ ${modelCached() ? "" : `${c.cmd("  Downloads  ")}a 33 MB model, once, to compare
   console.log("");
   if (waiting) {
     console.log(`${mark.ok()} ${c.bold(`Done in ${secs >= 60 ? `${Math.floor(secs / 60)} min ${secs % 60} s` : `${secs} s`}.`)}\n`);
-    console.log(`Across ${plural(sessions, "session")} in ${plural(on.filter((t) => t.sessions).length, "tool")}, secondnature found\n${c.bold(plural(waiting, "thing"))} worth telling your agents. The top ${top.length}:\n`);
+    console.log(`Across ${plural(sessions, "session")} in ${plural(on.filter((t) => t.sessions).length, "tool")}, Tracehare Crew found\n${c.bold(plural(waiting, "thing"))} worth telling your agents. The top ${top.length}:\n`);
     const clip = (s: string) => (s.length > 52 ? `${s.slice(0, s.lastIndexOf(" ", 51) > 30 ? s.lastIndexOf(" ", 51) : 51)}…` : s);
     top.forEach((r, i) => { const t = clip(String(r.plain ?? r.text).replace(/\s+/g, " ")); console.log(`  ${i + 1}  ${pad(t, 54)}${c.dim(Number(r.sessions) > 1 ? `in ${r.sessions} sessions` : "")}`); });
     console.log("");
-    if (args.includes("--no-open")) console.log(`Keep what's useful. Nothing is told to your agents until you do.\n${next("muninn ui")}`);
+    if (args.includes("--no-open")) console.log(`Keep what's useful. Nothing is told to your agents until you do.\n${next("crew ui")}`);
     else {
       try { const link = await uiDetached({ open: true }); console.log(`Opening the review page: ${c.cmd(link.match(/https?:\S+/)?.[0] ?? link)}\nKeep what's useful there. Nothing is told to your agents until you do.`); }
-      catch (e) { console.log(`Couldn't open the review page: ${e instanceof Error ? e.message : String(e)}\n${next("muninn ui")}`); }
+      catch (e) { console.log(`Couldn't open the review page: ${e instanceof Error ? e.message : String(e)}\n${next("crew ui")}`); }
     }
   } else {
-    console.log(`${mark.ok()} ${c.bold("Connected. No sessions to learn from yet.")}\n\nWork as usual in ${on.map((t) => t.name).join(", ")}. secondnature\nlooks again on its own after each session, and tells you when it\nhas something to review.`);
+    console.log(`${mark.ok()} ${c.bold("Connected. No sessions to learn from yet.")}\n\nWork as usual in ${on.map((t) => t.name).join(", ")}. Tracehare Crew\nlooks again on its own after each session, and tells you when it\nhas something to review.`);
   }
-  console.log(`\n${c.bold("Next time")}\n  You just work. To check on it: ${c.cmd("muninn")}${c.dim("  (shows what needs you)")}\n  To undo everything: ${c.cmd("muninn uninstall")}`);
+  console.log(`\n${c.bold("Next time")}\n  You just work. To check on it: ${c.cmd("crew")}${c.dim("  (shows what needs you)")}\n  To undo everything: ${c.cmd("crew uninstall")}`);
 }

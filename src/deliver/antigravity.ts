@@ -1,19 +1,20 @@
+import { syncRules } from "./rule-files.js";
 import type { Client } from "@libsql/client";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { cursorRules, type RuleFile } from "./cursor.js";
 import { keepOutOfGit, repoRoot } from "./local-file.js";
 
 /**
  * Lessons for Google Antigravity's agent, as rules files in a repo's .agents/rules/ (antigravity.google/docs/rules).
- * The same files muninn writes for Cursor, with Antigravity's frontmatter: lessons told every session become
+ * The same files Tracehare Crew writes for Cursor, with Antigravity's frontmatter: lessons told every session become
  * `trigger: always_on`; keyword lessons become `trigger: model_decision`, which the agent reads when their
  * description fits the task. Kept out of git, and rewritten when lessons change. Per repo, off by default.
  */
-const PREFIX = "muninn";
+const PREFIX = "crew";
 const DIR = join(".agents", "rules");
-/** Antigravity drops a rules file over 24 KB, so muninn keeps each well under. */
+/** Antigravity drops a rules file over 24 KB, so Tracehare Crew keeps each well under. */
 const MAX = 20_000;
 
 /** A Cursor rule file in Antigravity's form: same body, its own frontmatter, .md. */
@@ -33,16 +34,13 @@ export async function enabled(db: Client): Promise<string[]> {
 }
 const setEnabled = (db: Client, repos: string[]) => db.execute({ sql: "INSERT OR REPLACE INTO meta (key,value) VALUES ('antigravity_repos',?)", args: [JSON.stringify([...new Set(repos)].sort())] });
 
-/** Writes a repo's rules files, removes muninn's that are no longer needed, and keeps them out of git. */
-/** Writes muninn's rules files into one folder, removing muninn's files that are no longer needed. */
+/** Writes a repo's rules files, removes Tracehare Crew's that are no longer needed, and keeps them out of git. */
+/** Writes Tracehare Crew's rules files into one folder, removing Tracehare Crew's files that are no longer needed. */
 async function writeInto(db: Client, repo: string, folder: string, role: string | null): Promise<string[]> {
   const dir = join(folder, DIR);
   mkdirSync(dir, { recursive: true });
   const files = (await cursorRules(db, repo, folder, role)).map(toAntigravity);
-  for (const f of files) writeFileSync(join(dir, f.name), f.body);
-  const keep = new Set(files.map((f) => f.name));
-  for (const f of readdirSync(dir)) if (f.startsWith(PREFIX) && f.endsWith(".md") && !keep.has(f)) rmSync(join(dir, f));
-  return [...keep];
+  return syncRules(dir, ".md", files);
 }
 /** The repo's linked worktrees: an agent team often gives each role its own (.worktrees/builder, .worktrees/reviewer). */
 function linkedWorktrees(root: string): string[] {
@@ -53,7 +51,7 @@ function linkedWorktrees(root: string): string[] {
 }
 
 /**
- * Writes a repo's rules files, removes muninn's that are no longer needed, and keeps them out of git. Each linked
+ * Writes a repo's rules files, removes Tracehare Crew's that are no longer needed, and keeps them out of git. Each linked
  * worktree gets its own copy, since files git ignores aren't in a worktree: the lessons for every agent, plus the
  * lessons for the role named like the worktree.
  */
@@ -73,7 +71,7 @@ export async function enableAntigravity(db: Client, repo: string) {
 export async function disableAntigravity(db: Client, repo: string) {
   const root = await repoRoot(db, repo);
   const dir = root ? join(root, DIR) : null;
-  for (const d of [dir, ...(root ? linkedWorktrees(root).map((w) => join(w, DIR)) : [])]) if (d && existsSync(d)) for (const f of readdirSync(d)) if (f.startsWith(PREFIX) && f.endsWith(".md")) rmSync(join(d, f));
+  for (const d of [dir, ...(root ? linkedWorktrees(root).map((w) => join(w, DIR)) : [])]) if (d && existsSync(d)) syncRules(d, ".md", []);
   await setEnabled(db, (await enabled(db)).filter((r) => r !== repo));
 }
 /** Rewrites the files for every repo that has Antigravity on. Called after lessons change. */

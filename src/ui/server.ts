@@ -25,7 +25,7 @@ import { defaultRoute, isPreference, similar, suggestKeyword, usefulKeyword, wor
 import { currentProvider, keyInfo, modelName, provider } from "../learn/keys.js";
 import { anthropicModel } from "../learn/api.js";
 import { changeKey, testKey } from "../commands/key.js";
-import { home, saveSettings, settings } from "../config.js";
+import { crewEnv, home, saveSettings, settings } from "../config.js";
 import { syncCursor } from "../deliver/cursor.js";
 import { lessonFileMode, setLessonFile } from "../deliver/local-file.js";
 import { review,checkBudget } from "./review.js";
@@ -48,7 +48,7 @@ export type Handler = (db: Client, q: URLSearchParams, body: any) => Promise<unk
 /** Where the page's first-run setup is: connecting tools, downloading the model, reading sessions, done or failed. */
 const firstRun: { stage: "idle" | "connecting" | "model" | "reading" | "done" | "error"; error: string | null } = { stage: "idle", error: null };
 let embedder: Promise<Embed> | null = null;
-const embed = () => (embedder ??= modelCached() ? loadEmbedder() : Promise.reject(new Error("The search model isn't downloaded yet. Run muninn learn once.")));
+const embed = () => (embedder ??= modelCached() ? loadEmbedder() : Promise.reject(new Error("The search model isn't downloaded yet. Run crew learn once.")));
 
 async function lessonDetail(db: Client, id: string) {
   const l = await getLesson(db, id);
@@ -284,14 +284,14 @@ export const routes: Record<string, Handler> = {
     const root = await rootOf(db, row.repo_id);
     if (!root) throw new Error("Couldn't find this repo's folder.");
     const ok = b.action === "remove" ? await removeLine(db, id, root) : b.action === "restore" ? await restoreLine(db, id, root) : (() => { throw new Error("Unknown action."); })();
-    if (!ok) throw new Error(b.action === "remove" ? `The line changed in ${row.file} since muninn checked it, so it was left alone.` : "Couldn't put the line back.");
+    if (!ok) throw new Error(b.action === "remove" ? `The line changed in ${row.file} since Tracehare Crew checked it, so it was left alone.` : "Couldn't put the line back.");
     return { ok: true };
   },
   "GET /api/plan": async (db, q) => {
     const repo = q.get("repo"); if (!repo) throw new Error("Pick a repo to see its plan.");
     return planView(db, repo, q.get("branch"), q.has("detail"));
   },
-  // The plan is kept by agents (plan_note) and muninn's rewrite; the engineer reads it here but doesn't edit it.
+  // The plan is kept by agents (plan_note) and Tracehare Crew's rewrite; the engineer reads it here but doesn't edit it.
   "POST /api/plan": async () => { throw new Error("Agents keep this plan. To change it, tell an agent."); },
   "POST /api/plan-file": async (db, _q, b) => {
     const repo = String(b.repo ?? ""); if (!repo) throw new Error("Pick a repo first.");
@@ -322,7 +322,7 @@ export const routes: Record<string, Handler> = {
   "POST /api/propose": async (db, _q, b) => {
     const repo = String(b.repo ?? ""); if (!repo) throw new Error("Pick a repo first.");
     const runner = pickRunner("judge");
-    if (!runner) throw new Error("This needs the claude (or codex) command, which muninn couldn't find.");
+    if (!runner) throw new Error("This needs the claude (or codex) command, which Tracehare Crew couldn't find.");
     const r = await proposeInstructions(db, repo, runner);
     await saveUsage(db, runner, "instruction review");
     return r;
@@ -367,7 +367,7 @@ export const routes: Record<string, Handler> = {
   "GET /api/ask": async (db, q) => askData(db, q.get("q") ?? "", q.get("repo") || null, { includeWaiting: true, embed: await embed().catch(() => undefined) }),
   "POST /api/answer": async (db, _q, b) => {
     const runner = pickRunner("background");
-    if (!runner) throw new Error("Choose an LLM in Settings in muninn ui.");
+    if (!runner) throw new Error("Choose an LLM in Settings in crew ui.");
     try { const r = await askInThread(db, String(b.q ?? ""), b.repo || null, runner, await embed(), b.thread ? String(b.thread) : null); return { ...r.answer, sources: await withLinks(db, r.answer.sources), thread: r.thread }; }
     finally { await saveUsage(db, runner, "answer"); }
   },
@@ -410,17 +410,17 @@ export const routes: Record<string, Handler> = {
     }));
     return { unchecked, headline: headline(proof), minSessions: PROOF_MIN_SESSIONS, counts: proof.counts, lessons: proof.lessons.map(({ id, text, keptAt, before, after, sent, sentSessions, sessionsSince, outcome, verdict, stale, fix }) => ({ id, text, keptAt, before, after, sent, sentSessions, sessionsSince, outcome, verdict, stale, fix })), fixes: proof.report.fixes, days };
   },
-  // "Make a page to send someone": the same one-page report as muninn report --page, shown in Finder.
+  // "Make a page to send someone": the same one-page report as crew report --page, shown in Finder.
   "POST /api/proof-page": async (db, _q, b) => {
     const repo = typeof b.repo === "string" && b.repo ? b.repo : null;
     const { proofHtml } = await import("../learn/proof.js");
     const { home } = await import("../config.js");
     const { mkdirSync, writeFileSync } = await import("node:fs");
     const proof = await savedProof(db, repo);
-    // In Downloads, where a page to send someone is easy to find; muninn's own folder if there's no Downloads.
+    // In Downloads, where a page to send someone is easy to find; Tracehare Crew's own folder if there's no Downloads.
     const { homedir } = await import("node:os"); const { existsSync } = await import("node:fs");
     const dl = join(homedir(), "Downloads");
-    const file = join(existsSync(dl) ? dl : join(home(), "reports"), `secondnature-report-${repo ? `${repo.split("/").pop()}-` : ""}${proof.at.slice(0, 10)}.html`);
+    const file = join(existsSync(dl) ? dl : join(home(), "reports"), `tracehare-crew-report-${repo ? `${repo.split("/").pop()}-` : ""}${proof.at.slice(0, 10)}.html`);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, proofHtml(proof));
     if (process.platform === "darwin") spawn("open", ["-R", file], { stdio: "ignore", detached: true }).unref();
@@ -472,7 +472,7 @@ export const routes: Record<string, Handler> = {
     const rules = repo ? await (await import("../deliver/auto-rules.js")).rulesState(db, repo).catch(() => null) : null;
     const out: { id: string; name: string; on: boolean; state: string; missing?: boolean; setup?: boolean; delivery?: unknown }[] = [];
     const cc = installed("claude-code").length > 0;
-    out.push({ id: "claude-code", name: "Claude Code", on: cc, state: cc ? "Told by hooks" : "Not set up. Run muninn setup" });
+    out.push({ id: "claude-code", name: "Claude Code", on: cc, state: cc ? "Told by hooks" : "Not set up. Run crew setup" });
     if (rules && repo) {
       const { rulesMissing } = await import("../deliver/auto-rules.js");
       for (const [id, name, how] of [["cursor", "Cursor", "Told by rules files"], ["antigravity", "Antigravity", "Told by rules and hooks"]] as const) {
@@ -526,8 +526,8 @@ export const routes: Record<string, Handler> = {
       lastTold: (await db.execute({sql: "SELECT tool,max(ts) at FROM deliveries WHERE outcome='sent' AND lesson_id IS NOT NULL AND (? IS NULL OR repo=?) GROUP BY tool", args:[repo,repo]})).rows,
       dial:await getDial(db,repo), repoLessons:cfg.repoLessons,sharedLessons:cfg.sharedLessons,
       who: whoAmI(), maxPerDelivery: cfg.maxPerDelivery, tokensPerSession: cfg.tokensPerSession, handOver: cfg.handOver !== false, warnFails: cfg.warnFails !== false,
-      writer: process.env.MUNINN_WRITER || cfg.writer, found: Object.fromEntries(writerStates.filter(w => w.name !== "api").map(w => [w.name, w.state !== "not installed"])),
-      writers: cfg.writers, writerStates, writerFromEnv: !!process.env.MUNINN_WRITER,
+      writer: crewEnv("WRITER") || cfg.writer, found: Object.fromEntries(writerStates.filter(w => w.name !== "api").map(w => [w.name, w.state !== "not installed"])),
+      writers: cfg.writers, writerStates, writerFromEnv: !!crewEnv("WRITER"),
       apiProvider, apiModel: cfg.apiModel, key: keyInfo(apiProvider),
       defaults: { background: anthropicModel("background"), judge: anthropicModel("judge") },
       cost: { calls: Number(c.n ?? 0), usd: c.priced ? Number(c.cost ?? 0) : null, unpriced: Number(c.n ?? 0) - Number(c.priced ?? 0) },
@@ -555,7 +555,7 @@ export const routes: Record<string, Handler> = {
     if (switched) clearAiOut("api");
     return { ok: true };
   },
-  // Share kept lessons with your team: .muninn/lessons.md and the same list in CLAUDE.md, AGENTS.md and the rules files.
+  // Share kept lessons with your team: .tracehare-crew/lessons.md and the same list in CLAUDE.md, AGENTS.md and the rules files.
   "POST /api/share": async (db, _q, b) => {
     const repo = String(b.repo ?? ""); if (!repo) throw new Error("Pick a repo first.");
     const t = await import("../deliver/team.js");
@@ -563,7 +563,7 @@ export const routes: Record<string, Handler> = {
     const r = await t.share(db, repo);
     return { files: r.files, lessons: r.lessons, on: true };
   },
-  // Leave a repo alone (this deletes what secondnature kept for it), or read it again.
+  // Leave a repo alone (this deletes what Tracehare Crew kept for it), or read it again.
   "POST /api/ignore": async (db, _q, b) => {
     const repo = String(b.repo ?? ""); if (!repo) throw new Error("Which repo?");
     const ig = await import("../store/ignore.js");
@@ -592,7 +592,7 @@ export const routes: Record<string, Handler> = {
     if (b.action === "find") {
       const run = b.run as import("../commands/run-findings.js").Run;
       if (!run?.id || !Array.isArray(run.sessions) || !Array.isArray(run.handoffs)) throw new Error("That run is missing its sessions.");
-      const runner = pickRunner("judge"); if (!runner) throw new Error("Choose an LLM in Settings in muninn ui.");
+      const runner = pickRunner("judge"); if (!runner) throw new Error("Choose an LLM in Settings in crew ui.");
       try { return await m.findRunFindings(db, run, runner); } finally { await saveUsage(db, runner, "run findings"); }
     }
     // The runs the page shows: their numbers, and findings kept from an earlier look.
@@ -604,7 +604,7 @@ export const routes: Record<string, Handler> = {
   "GET /api/pr-why": async (db, q) => { const repo = q.get("repo"), branch = q.get("branch"); if (!repo || !branch) throw new Error("Pick a repo and branch first."); return (await import("../commands/pr-why.js")).savedPrWhy(db, repo, branch); },
   "POST /api/pr-why": async (db, _q, b) => {
     const repo = String(b.repo ?? ""), branch = String(b.branch ?? ""); if (!repo || !branch) throw new Error("Pick a repo and branch first.");
-    const runner = pickRunner("judge"); if (!runner) throw new Error("Choose an LLM in Settings in muninn ui.");
+    const runner = pickRunner("judge"); if (!runner) throw new Error("Choose an LLM in Settings in crew ui.");
     try { return await (await import("../commands/pr-why.js")).writePrWhy(db, repo, branch, runner); } finally { await saveUsage(db, runner, "pull request why"); }
   },
   // The last few exchanges of the session that wrote a handoff, for "Show that session".
@@ -649,7 +649,7 @@ const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(
 
 /**
  * A local page for reviewing and editing lessons. Listens on 127.0.0.1 only, and every request needs
- * a random token from the URL muninn prints, so other web pages in the browser can't call it.
+ * a random token from the URL Tracehare Crew prints, so other web pages in the browser can't call it.
  */
 /** A free local port: the one asked for if it's free, else any. */
 function freePort(want: number): Promise<number> {
@@ -665,19 +665,19 @@ const openLink = (link: string) => {
 };
 
 /**
- * Runs the page server under Node's watcher, so it restarts by itself when muninn's code is rebuilt.
+ * Runs the page server under Node's watcher, so it restarts by itself when Tracehare Crew's code is rebuilt.
  * The token and port are fixed for the whole run, so an open tab keeps working across restarts and reloads itself.
  */
 export async function serve(args: string[]) {
   const portArg = args.indexOf("--port");
   const want = portArg >= 0 ? Number(args[portArg + 1]) : 4747;
-  if (process.env.MUNINN_UI_CHILD || args.includes("--no-watch")) return serveNow(args, want);
+  if (crewEnv("UI_CHILD") || args.includes("--no-watch")) return serveNow(args, want);
   const token = randomBytes(18).toString("base64url");
   const port = await freePort(want);
   const dist = join(dirname(fileURLToPath(import.meta.url)), "..");
   const cli = join(dist, "cli.js");
   const child = spawn(process.execPath, ["--watch-path", dist, "--watch-preserve-output", cli, "ui", ...args.filter((a) => a !== "--detach")], {
-    stdio: "inherit", env: { ...process.env, MUNINN_UI_CHILD: "1", MUNINN_UI_TOKEN: token, MUNINN_UI_PORT: String(port) },
+    stdio: "inherit", env: { ...process.env, TRACEHARE_CREW_UI_CHILD: "1", TRACEHARE_CREW_UI_TOKEN: token, TRACEHARE_CREW_UI_PORT: String(port) },
   });
   const link = `http://127.0.0.1:${port}/?t=${token}`;
   if (!args.includes("--no-open")) {
@@ -689,20 +689,20 @@ export async function serve(args: string[]) {
 
 async function serveNow(args: string[], want: number) {
   const db = await openDb();
-  const token = process.env.MUNINN_UI_TOKEN || randomBytes(18).toString("base64url");
+  const token = crewEnv("UI_TOKEN") || randomBytes(18).toString("base64url");
   const here = repoIdentity(process.cwd());
   await adoptRepo(db, here, process.cwd());
   // List every repo you have sessions in, straight from the logs, so the picker doesn't wait for a scan.
   const listReposFromLogs = async () => {
     try { const { reposInLogs } = await import("../logs/discover.js"); for (const [id, dir] of reposInLogs()) await ensureRepo(db, id, dir); }
-    catch { /* the picker still has what muninn already knew */ }
+    catch { /* the picker still has what Tracehare Crew already knew */ }
   };
   setInterval(() => void checkScan(db).catch(() => {}), 5000).unref();
   // Read the session logs once now, so the first "Is it helping?" doesn't wait on them.
   for (const r of [null, here]) void routes["GET /api/impact"]!(db, new URLSearchParams(r ? { repo: r } : {}), {}).catch(() => {});
   await listReposFromLogs();
   setInterval(listReposFromLogs, 10 * 60_000).unref();
-  const port = process.env.MUNINN_UI_PORT ? Number(process.env.MUNINN_UI_PORT) : want;
+  const port = crewEnv("UI_PORT") ? Number(crewEnv("UI_PORT")) : want;
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     const send = (code: number, body: unknown, type = "application/json") => {
@@ -711,7 +711,7 @@ async function serveNow(args: string[], want: number) {
     };
     if (req.headers.host && !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host)) return send(403, { error: "Wrong host." });
     if (req.method === "GET" && url.pathname === "/") {
-      if (!same(url.searchParams.get("t") ?? "", token)) return send(403, "Open the link muninn printed in the terminal.", "text/plain");
+      if (!same(url.searchParams.get("t") ?? "", token)) return send(403, "Open the link Tracehare Crew printed in the terminal.", "text/plain");
       return send(200, page().replace("__TOKEN__", token).replace("__REPO__", JSON.stringify(here)), "text/html; charset=utf-8");
     }
     if (req.method === "GET" && /^\/(?:hare\.js|tokens\.css|bundle\.css|sn\.css|fonts\/[\w-]+\.woff2)$/.test(url.pathname)) {
@@ -720,7 +720,7 @@ async function serveNow(args: string[], want: number) {
       res.writeHead(200,{"content-type":file.endsWith(".js")?"text/javascript":file.endsWith(".css")?"text/css":"font/woff2"});
       res.end(readFileSync(file));return;
     }
-    if (!same(String(req.headers["x-muninn-token"] ?? ""), token)) return send(403, { error: "Missing token." });
+    if (!same(String(req.headers["x-crew-token"] ?? ""), token)) return send(403, { error: "Missing token." });
     // The answer as it happens: one JSON line per stage (searching, what was found, writing), then the answer.
     if (req.method === "POST" && url.pathname === "/api/answer-stream") {
       res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-content-type-options": "nosniff" });
@@ -733,7 +733,7 @@ async function serveNow(args: string[], want: number) {
       }, 15_000);
       const runner = pickRunner("background");
       try {
-        if (!runner) throw new Error("Choose an LLM in Settings in muninn ui.");
+        if (!runner) throw new Error("Choose an LLM in Settings in crew ui.");
         const b = JSON.parse((await readBody(req)) || "{}");
         const r = await askInThread(db, String(b.q ?? ""), b.repo || null, runner, await embed(), b.thread ? String(b.thread) : null, line);
         line({ stage: "done", ...r.answer, sources: await withLinks(db, r.answer.sources), thread: r.thread });
@@ -769,8 +769,8 @@ async function serveNow(args: string[], want: number) {
   });
   const addr = server.address();
   const link = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : port}/?t=${token}`;
-  console.log(`muninn is open at ${link}\nIt updates by itself when muninn changes. Press Ctrl+C to stop.`);
+  console.log(`Tracehare Crew is open at ${link}\nIt updates by itself when Crew changes. Press Ctrl+C to stop.`);
   // Under the watcher the parent opens the browser once; on its own, open it here.
-  if (!process.env.MUNINN_UI_CHILD && !args.includes("--no-open")) openLink(link);
+  if (!crewEnv("UI_CHILD") && !args.includes("--no-open")) openLink(link);
   await new Promise(() => { /* runs until Ctrl+C */ });
 }

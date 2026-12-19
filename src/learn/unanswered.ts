@@ -5,9 +5,9 @@ import { listQueries } from "../store/queries.js";
 import type { Moment } from "./signals.js";
 
 /**
- * Questions agents asked muninn that found nothing, asked again: a gap in what muninn keeps. Agents' questions that
+ * Questions agents asked Tracehare Crew that found nothing, asked again: a gap in what Tracehare Crew keeps. Agents' questions that
  * mean the same thing, at least UNANSWERED_MIN times in the last 30 days, become one moment. Your Claude gets what
- * muninn now holds that comes close (lessons, plan items, past sessions) and writes a note that answers it, or
+ * Tracehare Crew now holds that comes close (lessons, plan items, past sessions) and writes a note that answers it, or
  * nothing if the history doesn't show the answer. Questions you typed yourself don't count.
  */
 export const UNANSWERED_MIN = 2;
@@ -29,16 +29,16 @@ export async function unansweredMoments(db: Client, repo: string, embed: Embed, 
   const { gatherSources } = await import("../commands/answer.js");
   for (const g of groups.filter((g) => g.length >= UNANSWERED_MIN)) {
     const q = g[0]!.query;
-    // What muninn holds now that comes close: the answer may have been learned since, or sit in a session it didn't rank.
+    // What Tracehare Crew holds now that comes close: the answer may have been learned since, or sit in a session it didn't rank.
     const near = await gatherSources(db, q, repo, embed, { limit: 6 }).catch(() => []);
     const tools = [...new Set(g.map((x) => x.tool))];
     out.push({
       signal: "unanswered",
-      text: redact(`Agents asked muninn ${g.length} times and it found nothing: "${q}"`),
+      text: redact(`Agents asked Tracehare Crew ${g.length} times and it found nothing: "${q}"`),
       quotes: g.slice(0, 8).map((x) => ({ tool: x.tool, session: x.session ?? x.id, ts: x.ts, quote: redact(`${x.surface}: ${x.query}`).slice(0, 240) })),
       sessions: new Set(g.map((x) => x.session ?? x.id)).size, days: new Set(g.map((x) => x.ts.slice(0, 10))).size, wordings: new Set(g.map((x) => norm(x.query))).size,
       tools, last: g.map((x) => x.ts).sort().at(-1)!,
-      context: near.length ? redact(`What muninn holds now that comes close:\n${near.map((s) => `${s.kind.toUpperCase()} (${s.where}${s.date ? `, ${s.date}` : ""}): ${s.text.slice(0, 600)}`).join("\n\n")}`).slice(0, 4000) : "muninn holds nothing close to this.",
+      context: near.length ? redact(`What Tracehare Crew holds now that comes close:\n${near.map((s) => `${s.kind.toUpperCase()} (${s.where}${s.date ? `, ${s.date}` : ""}): ${s.text.slice(0, 600)}`).join("\n\n")}`).slice(0, 4000) : "Tracehare Crew holds nothing close to this.",
     });
   }
   return out;

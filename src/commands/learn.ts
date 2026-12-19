@@ -20,7 +20,7 @@ import { repoBlock, repoLabel, scanSummary, type RepoReport } from "./learn-summ
 export async function learn(opts: { allRepos?: boolean; auto?: boolean; noReview?: boolean; verbose?: boolean; review?: boolean }): Promise<number> {
   if (opts.auto && isPaused()) return 0;
   const here = opts.allRepos ? null : repoIdentity(process.cwd());
-  if (!opts.allRepos && !here) { const t = await import("../term.js"); console.error(`${t.mark.fail()} This folder isn't in a git repo, and secondnature learns per repo.\n  ${t.next("muninn learn --all-repos", "reads every repo instead")}`); process.exitCode = 1; return 0; }
+  if (!opts.allRepos && !here) { const t = await import("../term.js"); console.error(`${t.mark.fail()} This folder isn't in a git repo, and Tracehare Crew learns per repo.\n  ${t.next("crew learn --all-repos", "reads every repo instead")}`); process.exitCode = 1; return 0; }
   if (opts.auto || opts.verbose) return learnInner(opts, here);
   // The short version: the detail below is quiet, and a summary is printed at the end.
   const t = await import("../term.js");
@@ -54,7 +54,7 @@ export async function learn(opts: { allRepos?: boolean; auto?: boolean; noReview
   if (again.length) out(`${t.mark.need()} ${again.length === 1 ? "A kept lesson's problem came up again" : `${again.length} kept lessons' problems came up again`}: ${t.c.dim(again.map((x) => cut(x, 40)).join("; "))}`);
   for (const n of notes) out(`${/^Couldn't/.test(n) ? t.mark.fail() : /may be out of date/.test(n) ? t.mark.need() : t.mark.ok()} ${n}`);
   out("");
-  if (waiting) out(t.next("muninn ui", madeN ? "to keep or skip them" : `· ${waiting} wait for you`));
+  if (waiting) out(t.next("crew ui", madeN ? "to keep or skip them" : `· ${waiting} wait for you`));
   if (opts.review) await review(db, here);
   return waiting;
 }
@@ -68,7 +68,7 @@ export async function mergeWaitingCommand(opts: { allRepos?: boolean; dryRun?: b
   if (!opts.allRepos && !here) { console.error("This folder isn't in a git repo. Run it in one, or add --all-repos."); process.exitCode = 1; return; }
   const writer = pickWriter();
   if (!writer) { console.error(writersWords() ?? "Choose an LLM in Settings before merging."); process.exitCode = 1; return; }
-  if (!modelCached()) { console.error('The local search model isn\'t downloaded yet. Run "muninn learn" once first.'); process.exitCode = 1; return; }
+  if (!modelCached()) { console.error('The local search model isn\'t downloaded yet. Run "crew learn" once first.'); process.exitCode = 1; return; }
   const db = await openDb(); const embed = await loadEmbedder();
   const { mergeWaiting, mergeReportLines } = await import("../learn/merge-waiting.js");
   const repos = here ? [here] : (await db.execute("SELECT DISTINCT repo_id FROM lessons WHERE status='proposed' AND repo_id IS NOT NULL ORDER BY repo_id")).rows.map((r) => String(r.repo_id));
@@ -80,7 +80,7 @@ export async function mergeWaitingCommand(opts: { allRepos?: boolean; dryRun?: b
     merged += r.merged.length; checked += r.checked;
     if (r.checked) for (const line of mergeReportLines(r, !!opts.dryRun)) console.log(line);
   }
-  console.log(`\n${opts.dryRun ? "Would merge" : "Merged"} ${merged} of ${checked} waiting suggestion(s).${opts.dryRun || !merged ? "" : " Edits to kept lessons wait for you in muninn ui, as a before and after."}`);
+  console.log(`\n${opts.dryRun ? "Would merge" : "Merged"} ${merged} of ${checked} waiting suggestion(s).${opts.dryRun || !merged ? "" : " Edits to kept lessons wait for you in crew ui, as a before and after."}`);
 }
 
 async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?: boolean; verbose?: boolean; review?: boolean }, here: string | null, summaryNotes?: string[]): Promise<number> {
@@ -94,7 +94,7 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
   if (!opts.auto) {
     for (const line of scanSummary(scan, here, ignored)) console.log(line);
   }
-  if (!count) { if (!opts.auto) console.log("Nothing to learn from yet. Work with Claude Code, Codex, Cursor or Antigravity as usual: muninn reads each session on its own soon after it ends, and suggestions appear in muninn ui."); return 0; }
+  if (!count) { if (!opts.auto) console.log("Nothing to learn from yet. Work with Claude Code, Codex, Cursor or Antigravity as usual: Tracehare Crew reads each session on its own soon after it ends, and suggestions appear in crew ui."); return 0; }
 
   const writer = pickWriter();
   if (!opts.auto) console.log(writersWords() ?? (writer ? `Redacted excerpts will go to the LLM via ${writerName(writer.name)} to write lessons.` : "No LLM is available, so only repeated instructions can become lessons."));
@@ -103,7 +103,7 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
     if (opts.auto) return 0;
     if (process.stdin.isTTY) {
       const rl = createInterface({ input: process.stdin, output: process.stdout });
-      const a = await rl.question(`muninn needs a one-time download of a local embedding model, ${MODEL_SIZE}, from ${MODEL_SOURCE}. It runs on this machine and spots instructions that mean the same thing. Download it (y/n)? `);
+      const a = await rl.question(`Tracehare Crew needs a one-time download of a local embedding model, ${MODEL_SIZE}, from ${MODEL_SOURCE}. It runs on this machine and spots instructions that mean the same thing. Download it (y/n)? `);
       rl.close();
       if (!a.trim().toLowerCase().startsWith("y")) { console.log("Stopped. The model is needed to compare what you typed."); return 0; }
     }
@@ -123,13 +123,13 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
     try {
       const { checkAndSave } = await import("../memory/stale.js");
       const n = await checkAndSave(db, repo, sessions);
-      if (n) notes.push(`${n} line(s) in CLAUDE.md may be out of date. See them in muninn ui, or run "muninn memory".`);
-    } catch { /* a repo muninn can't read shouldn't stop the scan */ }
-    // Lessons a teammate shared in the repo's .muninn/lessons.md: kept here too, so they're told and measured.
+      if (n) notes.push(`${n} line(s) in CLAUDE.md may be out of date. See them in crew ui, or run "crew memory".`);
+    } catch { /* a repo Tracehare Crew can't read shouldn't stop the scan */ }
+    // Lessons a teammate shared in the repo's .tracehare-crew/lessons.md: kept here too, so they're told and measured.
     try {
       const n = await (await import("../deliver/team.js")).importTeam(db, repo);
-      if (n) notes.push(`Kept ${n} lesson(s) a teammate shared in .muninn/lessons.md.`);
-    } catch { /* a repo muninn can't read shouldn't stop the scan */ }
+      if (n) notes.push(`Kept ${n} lesson(s) a teammate shared in .tracehare-crew/lessons.md.`);
+    } catch { /* a repo Tracehare Crew can't read shouldn't stop the scan */ }
     const folded = await foldDuplicates(db, repo);
     // Workflow runs: sessions that worked together, with their subagents and roles. Agents sending each other's work back become moments.
     let extra: import("../learn/signals.js").Moment[] = [];
@@ -143,7 +143,7 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
     const r = await learnRepo(db, repo, withSubs, { embed, writer, cutoff: cfg.similarityCutoff, minSessions: cfg.minSessions, notesPerRun: cfg.notesPerRun, extra: [...extra, ...(await (await import("../learn/unanswered.js")).unansweredMoments(db, repo, embed).catch(() => []))] });
     await saveUsage(db, writer?.runner ?? null, "lesson writing");
     // Merged on arrival instead of new cards: edits to kept lessons wait for the engineer; waiting ones just take the detail.
-    if (r.edits) notes.push(`${r.edits} kept lesson(s) have new wording suggested from later sessions. See the before and after in muninn ui.`);
+    if (r.edits) notes.push(`${r.edits} kept lesson(s) have new wording suggested from later sessions. See the before and after in crew ui.`);
     if (r.updated) notes.push(`Added new detail to ${r.updated} waiting suggestion(s) instead of suggesting near copies.`);
     // Long sessions read in chunks by your Claude: what you steered toward, and what the session showed.
     if (writer) {
@@ -167,14 +167,14 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
       const skillRunner = writer ? pickRunner("background") : null;
       const skills = await p.proposeSkills(db, repo, sessions, skillRunner);
       await saveUsage(db, skillRunner, "skill drafts");
-      if (guards || skills || trims) notes.push(`Proposed ${[guards ? `${guards} "ask first" rule(s)` : "", skills ? `${skills} skill(s)` : "", trims ? `${trims} output trim(s)` : ""].filter(Boolean).join(" and ")}. Apply or dismiss them in muninn ui or with "muninn changes".`);
+      if (guards || skills || trims) notes.push(`Proposed ${[guards ? `${guards} "ask first" rule(s)` : "", skills ? `${skills} skill(s)` : "", trims ? `${trims} output trim(s)` : ""].filter(Boolean).join(" and ")}. Apply or dismiss them in crew ui or with "crew changes".`);
     } catch (e) { notes.push(`Couldn't look for changes to propose: ${e instanceof Error ? e.message : String(e)}`); }
     if (!opts.auto) {
       if (folded) notes.push(`Folded ${folded} duplicate suggestion(s) into the lesson they repeat.`);
       // Two kept lessons built from the same quotes: name them by their words, since ids mean nothing to read.
       for (const [a, b] of await overlappingLive(db, repo)) {
         const text = async (id: string) => { const t = String((await db.execute({ sql: "SELECT coalesce(plain,text) t FROM lessons WHERE id=?", args: [id] })).rows[0]?.t ?? id); return t.length > 70 ? `${t.slice(0, 69)}…` : t; };
-        notes.push(`Two kept lessons come from the same quotes: "${await text(a)}" and "${await text(b)}". Switch one off in muninn ui, or run "muninn retire ${b.slice(0, 8)}".`);
+        notes.push(`Two kept lessons come from the same quotes: "${await text(a)}" and "${await text(b)}". Switch one off in crew ui, or run "crew retire ${b.slice(0, 8)}".`);
       }
       if (summaryNotes) summaryNotes.push(...notes.map((n) => (opts.allRepos ? `${repoLabel(repo)}: ${n}` : n)));
       for (const line of repoBlock({ repo, sessions: sessions.length, minSessions: cfg.minSessions, moments: Object.values(r.moments).reduce((a, b) => a + b, 0), known: r.known, newLessons: r.newLessons, noise: r.discarded, review, notes })) console.log(line);
@@ -185,7 +185,7 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
   try {
     const { autoTurnOn, TOOL_NAME } = await import("../deliver/auto-rules.js");
     for (const t of await autoTurnOn(db, new Map(repos.map((r) => [r, scan.byRepo.get(r)!]))))
-      if (!opts.auto) console.log(`${repoLabel(t.repo)}: you've used ${TOOL_NAME[t.tool]} here, so its agent now gets your lessons as rules files (${t.files.join(", ")}). Turn this off with "muninn ${t.tool} off" or on the page.`);
+      if (!opts.auto) console.log(`${repoLabel(t.repo)}: you've used ${TOOL_NAME[t.tool]} here, so its agent now gets your lessons as rules files (${t.files.join(", ")}). Turn this off with "crew ${t.tool} off" or on the page.`);
   } catch { /* rules files are a convenience */ }
   // Every session kept as searchable exchanges, and the raw logs copied before the tool deletes them.
   try {
@@ -196,7 +196,7 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
     let shown = -1;
     const r = await st.indexSessions(db, all, embed, { ignored, onProgress: opts.auto || !opts.verbose ? undefined : (done, total) => { const pct = Math.floor((done / total) * 10); if (process.stdout.isTTY && pct !== shown) { shown = pct; process.stdout.write(`\rStoring sessions for search: ${done}/${total}`); } } });
     if (!opts.auto && process.stdout.isTTY && shown >= 0) process.stdout.write("\r\x1b[K");
-    if (!opts.auto && (r.added || archived)) console.log(`Stored ${r.added} exchange(s) from ${r.sessions} session(s) for "muninn recall"${archived ? `, and kept a compressed copy of ${archived} log(s)` : ""}.`);
+    if (!opts.auto && (r.added || archived)) console.log(`Stored ${r.added} exchange(s) from ${r.sessions} session(s) for "crew recall"${archived ? `, and kept a compressed copy of ${archived} log(s)` : ""}.`);
   } catch (e) { if (!opts.auto) console.log(`Couldn't store sessions this time: ${e instanceof Error ? e.message : String(e)}`); }
   const runner = writer ? pickRunner("background") : null;
   // A plain-English line and likely questions for each lesson, for the person and for search.
@@ -204,7 +204,7 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
     try { const n = await fillExplanations(db, runner, embed); if (n && !opts.auto) console.log(`Wrote plain-English summaries for ${n} lesson(s).`); }
     catch (e) { if (!opts.auto) console.log(`Couldn't write summaries this time: ${e instanceof Error ? e.message : String(e)}`); }
     await saveUsage(db, runner, "plain lines");
-    // A why for lessons kept before muninn wrote one with each lesson.
+    // A why for lessons kept before Tracehare Crew wrote one with each lesson.
     try { const { explainWhy } = await import("../learn/why.js"); for (let i = 0; i < 4; i++) if (!(await explainWhy(db, runner))) break; }
     catch { /* asked again next time */ }
     await saveUsage(db, runner, "lesson reasons");
@@ -236,24 +236,24 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
     try {
       const { buildLinks } = await import("../links/links.js");
       await buildLinks(db, repos.flatMap((r) => scan.byRepo.get(r)!));
-      // Your Claude checks the links muninn can only guess at, a few batches per scan.
+      // Your Claude checks the links Tracehare Crew can only guess at, a few batches per scan.
       const { confirmLinks } = await import("../links/confirm.js");
       for (let i = 0; i < 3; i++) { const c = await confirmLinks(db, runner); if (!c.motivates && !c.supersedes && !c.outside) break; }
       await saveUsage(db, runner, "link checks");
     } catch { /* links are a convenience */ }
-    // Questions worth asking muninn, written from each repo's recent work, for the page's Ask box.
+    // Questions worth asking Tracehare Crew, written from each repo's recent work, for the page's Ask box.
     try {
       const { refreshSuggestions } = await import("./suggestions.js");
       for (const repo of [...repos, null]) await refreshSuggestions(db, repo, runner).catch(() => []);
       await saveUsage(db, runner, "question suggestions");
     } catch { /* suggestions are a convenience */ }
     if (folded) for (const repo of repos) await writePlanFile(db, repo).catch(() => null);
-    if (made && !opts.auto) console.log(`Wrote ${made} handoff(s) for recent sessions. See them with "muninn handoff --list".`);
+    if (made && !opts.auto) console.log(`Wrote ${made} handoff(s) for recent sessions. See them with "crew handoff --list".`);
   }
   await db.execute({ sql: "INSERT OR REPLACE INTO meta (key,value) VALUES ('last_learn',?)", args: [new Date().toISOString()] });
   if (!opts.auto) {
     const unknown = scan.sessions.reduce((n, s) => n + s.unknown, 0);
-    if (unknown) console.log(`${unknown} log record(s) had a structure muninn doesn't recognise, so a format may have changed.`);
+    if (unknown) console.log(`${unknown} log record(s) had a structure Tracehare Crew doesn't recognise, so a format may have changed.`);
     if (opts.review && !opts.noReview) await review(db, here);
   }
   const waiting = await db.execute({ sql: `SELECT count(*) n FROM lessons WHERE status='proposed' ${here ? "AND repo_id=?" : ""}`, args: here ? [here] : [] });

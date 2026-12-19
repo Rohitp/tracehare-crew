@@ -1,15 +1,16 @@
+import { syncRules } from "./rule-files.js";
 import type { Client } from "@libsql/client";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { settings } from "../config.js";
 import { currentBranch, handoffText, latestHandoff } from "../handoff/handoff.js";
 
-const PREFIX = "muninn";
-const EXCLUDE = ".cursor/rules/muninn*.mdc";
+const PREFIX = "crew";
+const EXCLUDE = ".cursor/rules/crew*.mdc";
 const git = (cwd: string, ...a: string[]) => execFileSync("git", ["-C", cwd, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-const HEADER = "Written by muninn from earlier coding sessions, and rewritten when lessons change. Edit lessons with `muninn edit`, not here.";
-const ASK = 'To find how something works or runs in this repo or another, run `muninn ask "your question"` in the terminal.';
+const HEADER = "Written by Tracehare Crew from earlier coding sessions, and rewritten when lessons change. Edit lessons with `crew edit`, not here.";
+const ASK = 'To find how something works or runs in this repo or another, run `crew ask "your question"` in the terminal.';
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "keyword";
 const yamlText = (s: string) => JSON.stringify(s.replace(/\s+/g, " "));
 
@@ -19,13 +20,13 @@ export type RuleFile = { name: string; body: string };
 export async function cursorRules(db: Client, repo: string, root?: string, role: string | null = null): Promise<RuleFile[]> {
   // A role's lessons go only into that role's worktree; the repo's own folder gets the lessons for every agent.
   const scope = "status='live' AND off=0 AND (scope='global' OR repo_id=?) AND (role IS NULL OR role IS ?)";
-  // Lessons already in the team's shared Cursor rule aren't repeated in muninn's own.
+  // Lessons already in the team's shared Cursor rule aren't repeated in Tracehare Crew's own.
   const shared = await (await import("./team.js")).sharedIn(db, repo);
   const dup = (id: unknown) => shared.targets.has("cursor") && shared.ids.has(String(id));
   const always = (await db.execute({ sql: `SELECT id,text FROM lessons WHERE ${scope} AND always_on=1 ORDER BY updated_at`, args: [repo, role] })).rows.filter((r) => !dup(r.id)).map((r) => String(r.text));
   const files: RuleFile[] = [{
     name: `${PREFIX}.mdc`,
-    body: `---\ndescription: Lessons kept in muninn for this repo\nalwaysApply: true\n---\n\n# Lessons from muninn\n\n${HEADER}\n\n${always.map((t) => `- ${t}`).join("\n") || "- None yet."}\n\n${ASK}\n`,
+    body: `---\ndescription: Lessons kept in Tracehare Crew for this repo\nalwaysApply: true\n---\n\n# Lessons from Tracehare Crew\n\n${HEADER}\n\n${always.map((t) => `- ${t}`).join("\n") || "- None yet."}\n\n${ASK}\n`,
   }];
   // An unchecked keyword lesson may reach a hook, but must not change Cursor or Antigravity files.
   const kw = (await db.execute({ sql: "SELECT l.id, lower(t.pattern) p, l.text FROM triggers t JOIN lessons l ON l.id=t.lesson_id WHERE l.status='live' AND l.off=0 AND (l.added_by IS NOT 'agent' OR l.checked_at IS NOT NULL) AND (l.scope='global' OR l.repo_id=?) AND (l.role IS NULL OR l.role IS ?) AND l.always_on=0 ORDER BY p, l.updated_at", args: [repo, role] })).rows;
@@ -33,7 +34,7 @@ export async function cursorRules(db: Client, repo: string, root?: string, role:
   for (const r of kw) { if (dup(r.id)) continue; const p = String(r.p); if (!groups.has(p)) groups.set(p, []); groups.get(p)!.push(String(r.text)); }
   for (const [p, texts] of groups) {
     const desc = `Use when the task involves "${p}". ${texts[0]!.slice(0, 160)}`;
-    files.push({ name: `${PREFIX}-${slug(p)}.mdc`, body: `---\ndescription: ${yamlText(desc)}\nalwaysApply: false\n---\n\n# muninn lessons for "${p}"\n\n${HEADER}\n\n${texts.map((t) => `- ${t}`).join("\n")}\n` });
+    files.push({ name: `${PREFIX}-${slug(p)}.mdc`, body: `---\ndescription: ${yamlText(desc)}\nalwaysApply: false\n---\n\n# Tracehare Crew lessons for "${p}"\n\n${HEADER}\n\n${texts.map((t) => `- ${t}`).join("\n")}\n` });
   }
   const branch = root ? currentBranch(root) : null;
   const h = branch ? await latestHandoff(db, repo, branch, settings().handoffDays) : null;
@@ -52,7 +53,7 @@ function exclude(root: string) {
   const info = join(resolve(root, git(root, "rev-parse", "--git-common-dir")), "info");
   mkdirSync(info, { recursive: true });
   const f = join(info, "exclude");
-  if (!existsSync(f) || !readFileSync(f, "utf8").split("\n").includes(EXCLUDE)) appendFileSync(f, `\n# Written by muninn for Cursor\n${EXCLUDE}\n`);
+  if (!existsSync(f) || !readFileSync(f, "utf8").split("\n").includes(EXCLUDE)) appendFileSync(f, `\n# Written by Tracehare Crew for Cursor\n${EXCLUDE}\n`);
 }
 export async function enabled(db: Client): Promise<string[]> {
   const v = (await db.execute("SELECT value FROM meta WHERE key='cursor_repos'")).rows[0]?.value;
@@ -60,7 +61,7 @@ export async function enabled(db: Client): Promise<string[]> {
 }
 const setEnabled = (db: Client, repos: string[]) => db.execute({ sql: "INSERT OR REPLACE INTO meta (key,value) VALUES ('cursor_repos',?)", args: [JSON.stringify([...new Set(repos)].sort())] });
 
-/** Writes the rule files for a repo, removes muninn files that are no longer needed, and keeps them out of git. */
+/** Writes the rule files for a repo, removes Tracehare Crew files that are no longer needed, and keeps them out of git. */
 export async function writeCursorRules(db: Client, repo: string): Promise<{ root: string; files: string[] } | null> {
   const row = (await db.execute({ sql: "SELECT paths FROM repos WHERE id=?", args: [repo] })).rows[0];
   const root = row ? repoRoot(JSON.parse(String(row.paths))) : null;
@@ -69,10 +70,7 @@ export async function writeCursorRules(db: Client, repo: string): Promise<{ root
   mkdirSync(dir, { recursive: true });
   exclude(root);
   const files = await cursorRules(db, repo, root);
-  for (const f of files) writeFileSync(join(dir, f.name), f.body);
-  const keep = new Set(files.map((f) => f.name));
-  for (const f of readdirSync(dir)) if (f.startsWith(PREFIX) && f.endsWith(".mdc") && !keep.has(f)) rmSync(join(dir, f));
-  return { root, files: [...keep] };
+  return { root, files: syncRules(dir, ".mdc", files) };
 }
 export async function enableCursor(db: Client, repo: string) {
   await setEnabled(db, [...(await enabled(db)), repo]);
@@ -92,7 +90,7 @@ export async function disableCursor(db: Client, repo: string | null) {
     const row = (await db.execute({ sql: "SELECT paths FROM repos WHERE id=?", args: [r] })).rows[0];
     const root = row ? repoRoot(JSON.parse(String(row.paths))) : null;
     const dir = root ? join(root, ".cursor", "rules") : null;
-    if (dir && existsSync(dir)) for (const f of readdirSync(dir)) if (f.startsWith(PREFIX) && f.endsWith(".mdc")) rmSync(join(dir, f));
+    if (dir && existsSync(dir)) syncRules(dir, ".mdc", []);
   }
   await setEnabled(db, repo ? (await enabled(db)).filter((r) => r !== repo) : []);
 }

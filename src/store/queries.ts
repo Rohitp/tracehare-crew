@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { redact } from "../privacy/redact.js";
 
 /**
- * Every question an agent asks muninn: an MCP tool call, or `muninn ask` / `recall` / `related` run by an agent.
- * Shows whether muninn is useful to agents: what they ask, how often it finds something, and which lessons they find.
+ * Every question an agent asks Tracehare Crew: an MCP tool call, or `crew ask` / `recall` / `related` run by an agent.
+ * Shows whether Tracehare Crew is useful to agents: what they ask, how often it finds something, and which lessons they find.
  * Questions you type yourself in a terminal are kept too, marked tool "terminal", so the page can leave them out.
  */
 /** Characters of each answer kept for the Activity page: enough for a search plus five matches opened in full. */
@@ -12,7 +12,7 @@ export const ANSWER_KEPT = 48000;
 export type ResultRef = { kind: "lesson" | "note" | "session" | "plan" | "run" | "handoff" | "link" | "repo"; id: string };
 export type QueryRow = {
   id: string; ts: string; repo: string | null; branch: string | null; session: string | null;
-  /** Who asked: claude-code, codex, cursor, antigravity, claude-desktop, "agent" (an agent muninn couldn't name), or terminal (a person). */
+  /** Who asked: claude-code, codex, cursor, antigravity, claude-desktop, "agent" (an agent Tracehare Crew couldn't name), or terminal (a person). */
   tool: string;
   /** Where: the MCP tool's name (search_history, get_runs…), or ask, recall, related for the command line. */
   surface: string;
@@ -21,7 +21,7 @@ export type QueryRow = {
   answer?: string | null;
 };
 
-/** Who is running this `muninn` command: an agent's environment variables say which tool started it. */
+/** Who is running this `crew` command: an agent's environment variables say which tool started it. */
 export function whoIsAsking(env = process.env, tty = !!process.stdout.isTTY): { tool: string; session: string | null } {
   if (env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) return { tool: "claude-code", session: env.CLAUDE_CODE_SESSION_ID ?? null };
   if (Object.keys(env).some((k) => k.startsWith("CODEX_"))) return { tool: "codex", session: env.CODEX_SESSION_ID ?? null };
@@ -29,7 +29,7 @@ export function whoIsAsking(env = process.env, tty = !!process.stdout.isTTY): { 
   if (Object.keys(env).some((k) => k.startsWith("ANTIGRAVITY"))) return { tool: "antigravity", session: null };
   return { tool: tty ? "terminal" : "agent", session: null };
 }
-/** An MCP client's name ("claude-code", "Claude Desktop", "antigravity") as muninn names tools. */
+/** An MCP client's name ("claude-code", "Claude Desktop", "antigravity") as Tracehare Crew names tools. */
 export function toolFromClient(name: string | undefined): string {
   const n = (name ?? "").toLowerCase();
   if (n.includes("claude-code") || n === "claude code") return "claude-code";

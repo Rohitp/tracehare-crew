@@ -76,7 +76,7 @@ describe("deliver", () => {
   });
   it("tells the agent when lessons are waiting", async () => {
     await lesson("waiting", { status: "proposed" });
-    expect(await run({ hook_event_name: "SessionStart", source: "startup" })).toContain("muninn review");
+    expect(await run({ hook_event_name: "SessionStart", source: "startup" })).toContain("crew review");
   });
   it("sends nothing to Cursor or while paused, and logs why", async () => {
     await lesson("x", { alwaysOn: true });
@@ -108,7 +108,7 @@ describe("loops caught as they happen", () => {
     const loops = (await panelData(db, "s1", cwd)).loops;
     expect(loops).toEqual([expect.objectContaining({ name: "ruff format", n: 4, told: true })]);
   });
-  it("counts loops but doesn't interrupt when muninn only speaks at session start", async () => {
+  it("counts loops but doesn't interrupt when Tracehare Crew only speaks at session start", async () => {
     const db = await openDb(); await ensureRepo(db, repo, cwd);
     const { setDial } = await import("../src/store/dial.js");
     await setDial(db, repo, "start");
@@ -119,16 +119,16 @@ describe("loops caught as they happen", () => {
 });
 
 describe("lessons kept only for looking up", () => {
-  it("tells agents at session start that muninn ask can find them, and says nothing when there are none", async () => {
+  it("tells agents at session start that crew ask can find them, and says nothing when there are none", async () => {
     const db = await openDb(); await ensureRepo(db, repo, cwd);
     const start = (id: string) => deliver(db, "claude-code", { hook_event_name: "SessionStart", source: "startup", session_id: id, cwd });
-    expect(await start("a") ?? "").not.toContain("muninn ask");
+    expect(await start("a") ?? "").not.toContain("crew ask");
     await createLesson(db, { repo_id: repo, text: "The benchmark uses the v4 scorer.", source: "manual", status: "live", by: "person" });
-    expect(await start("b")).toContain('muninn ask "your question"');
+    expect(await start("b")).toContain('crew ask "your question"');
   });
 });
 describe("telling a lesson now, from the panel", () => {
-  it("sends it on the session's next message, once, even when secondnature speaks only when asked", async () => {
+  it("sends it on the session's next message, once, even when Tracehare Crew speaks only when asked", async () => {
     const id = await lesson("Run Python through poetry run python", { keyword: "poetry" });
     const db = await openDb();
     const { setDial } = await import("../src/store/dial.js");
@@ -136,7 +136,7 @@ describe("telling a lesson now, from the panel", () => {
     const { tellKey } = await import("../src/deliver/hook.js");
     await db.execute({ sql: "INSERT INTO meta (key,value) VALUES (?,?)", args: [tellKey("s1"), JSON.stringify([id])] });
     const out = await run({ hook_event_name: "UserPromptSubmit", prompt: "try again" });
-    expect(out).toContain("asked muninn to tell you this now");
+    expect(out).toContain("asked Tracehare Crew to tell you this now");
     expect(out).toContain("poetry run python");
     expect(await run({ hook_event_name: "UserPromptSubmit", prompt: "and again" })).toBeNull();
     const { whySent } = await import("../src/commands/panel.js");
@@ -154,6 +154,6 @@ describe("the panel's loop card", () => {
     const { panelData } = await import("../src/commands/panel.js");
     const p = await panelData(db, "s3", cwd);
     expect(p.loops[0]?.lesson?.id).toBe(id);
-    expect(p.loops[0]?.lesson?.why).toBe("secondnature is set to speak up only at session start here");
+    expect(p.loops[0]?.lesson?.why).toBe("Tracehare Crew is set to speak up only at session start here");
   });
 });

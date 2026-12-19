@@ -26,7 +26,7 @@ describe("questions agents asked that found nothing", () => {
     await ask(db, "where is the deploy script", "claude-code", 3);
     const ms = await unansweredMoments(db, repo, fakeEmbed);
     expect(ms).toHaveLength(1);
-    expect(ms[0]).toMatchObject({ signal: "unanswered" }); expect(ms[0]!.text).toMatch(/^Agents asked muninn 2 times and it found nothing: "how do I run the integration tests\??"$/i);
+    expect(ms[0]).toMatchObject({ signal: "unanswered" }); expect(ms[0]!.text).toMatch(/^Agents asked Tracehare Crew 2 times and it found nothing: "how do I run the integration tests\??"$/i);
     expect(ms[0]!.quotes.map((q) => q.tool)).toEqual(["claude-code", "claude-code"]);
   });
   it("are kept as a fact when your Claude can answer them from history: searchable, never waiting for review", async () => {

@@ -1,13 +1,13 @@
-# Brief for Claude Design: muninn, the whole product
+# Brief for Claude Design: Tracehare Crew, the whole product
 
 Status: **to send** (30 Nov 2026, second version: one product flow, and traces in detail).
 Paste everything below the line into Claude Design. Attach `docs/design-language.md` and
-screenshots of today's page (`muninn ui`, Lite and Full) and the Claude Code panel. The designs
+screenshots of today's page (`crew ui`, Lite and Full) and the Claude Code panel. The designs
 come back as a canvas and are built from `docs/design/product-flow.md`.
 
 ---
 
-You are designing **muninn** (public name **secondnature**), a local tool for a developer who
+You are designing **crew** (public name **Tracehare Crew**), a local tool for a developer who
 works with coding agents (Claude Code, Codex, Cursor, Antigravity). Earlier canvases set its look:
 "calm and plain" (attached). Keep that look and its rules. This round is the whole product: one
 flow, and every screen it needs. The current page grew one feature at a time and is hard to
@@ -15,10 +15,10 @@ follow; start from the flow below, not from today's page.
 
 ## 1. The product in one paragraph
 
-muninn **records** what the developer's coding agents do, as traces. It **learns** from those
+Tracehare Crew **records** what the developer's coding agents do, as traces. It **learns** from those
 traces what the developer keeps teaching their agents, and suggests short **lessons**. The
-developer **keeps** the useful ones. muninn **tells** agents the kept lessons at the right moment.
-When an agent still gets something wrong, the developer **corrects** it once. muninn then
+developer **keeps** the useful ones. Tracehare Crew **tells** agents the kept lessons at the right moment.
+When an agent still gets something wrong, the developer **corrects** it once. Tracehare Crew then
 **checks** every later trace to show whether each lesson works. Everything stays on the
 developer's machine.
 
@@ -44,12 +44,12 @@ This is the spine of the design. Every screen belongs to one stage.
 | Stage | What happens | Who acts | Where the developer sees it |
 |---|---|---|---|
 | **0. Set up** | One command finds the tools, says what it reads and sends, reads past sessions, shows **the mirror**: what you've been teaching your agents | Developer, once | Terminal, then Home |
-| **1. Record** | Every session becomes part of a **run** (a trace): sessions, roles, steps, cost. Automatic | muninn | Runs, a run |
-| **2. Learn** | muninn finds moments in traces (a rule you stated, a correction, a failed then fixed command, a reviewer sending work back) and writes a suggestion. A suggestion that adds to an existing lesson becomes an **edit** to it. Facts go to history, not to review | muninn | Home ("3 to review") |
+| **1. Record** | Every session becomes part of a **run** (a trace): sessions, roles, steps, cost. Automatic | Tracehare Crew | Runs, a run |
+| **2. Learn** | Tracehare Crew finds moments in traces (a rule you stated, a correction, a failed then fixed command, a reviewer sending work back) and writes a suggestion. A suggestion that adds to an existing lesson becomes an **edit** to it. Facts go to history, not to review | Tracehare Crew | Home ("3 to review") |
 | **3. Keep** | The developer reviews at most 5 at a time: keep, don't keep, reword, change how it's told | Developer | Review |
-| **4. Tell** | Kept lessons reach agents: every session, when a word comes up, only when searched, as a setting, or as a file | muninn | Panel ("told this session, because…"), the trace |
+| **4. Tell** | Kept lessons reach agents: every session, when a word comes up, only when searched, as a setting, or as a file | Tracehare Crew | Panel ("told this session, because…"), the trace |
 | **5. Correct** | The developer marks a step "this went wrong" and says in one line what should have happened. That makes a suggestion (first in Review) and a **case**: a test every later trace is checked against | Developer | Chat, panel, a run's step |
-| **6. Check** | Each lesson is checked against each new trace: passed, failed, unknown; told or not told. A lesson that keeps failing comes back to Home with a plainer rewrite | muninn, then developer | Lessons, a lesson, Home |
+| **6. Check** | Each lesson is checked against each new trace: passed, failed, unknown; told or not told. A lesson that keeps failing comes back to Home with a plainer rewrite | Tracehare Crew, then developer | Lessons, a lesson, Home |
 | **Any time: Ask** | "How did we fix the webhook?" answered from traces, lessons and plans, with sources and dates | Developer | Ask box, chat |
 | **Any time: Branch plan** | Agents keep a plan per branch; the developer can read it. **No editing** | Agents | Branches, panel |
 
@@ -65,9 +65,9 @@ This is the spine of the design. Every screen belongs to one stage.
 
 Design so this table stays true. Anything that asks for more of the developer's time is wrong.
 
-## 3. Traces: what muninn records
+## 3. Traces: what Tracehare Crew records
 
-Traces are new to muninn's design. They are what everything else points at: a lesson's evidence,
+Traces are new to Tracehare Crew's design. They are what everything else points at: a lesson's evidence,
 a check result, a correction. Design them carefully.
 
 ### The objects
@@ -96,12 +96,12 @@ developer's words.
 | Started a session | A session this one started in the desktop app, with the name it gave it | "started m10-foundations" |
 | Message between agents | A brief, a board post, a reply | "builder → reviewer: ready for review" |
 | Handoff | Work moved between roles: started, approved, **sent back**, **fixed after approval** | "reviewer sent work back: missing test for limit = 0" |
-| **muninn told** | A lesson muninn sent the agent: which, how (session start, a word, a failed command, search), why | "told: Run tests with `pnpm test --run` · because `vitest` came up" |
+| **Tracehare Crew told** | A lesson Tracehare Crew sent the agent: which, how (session start, a word, a failed command, search), why | "told: Run tests with `pnpm test --run` · because `vitest` came up" |
 | **Check** | A lesson's check on this step: passed / failed | "happened again: bare `vitest`" |
 | Wait | A gap: waiting for the developer, or idle | folded: "37 min waiting for you" |
 | Usage limit | The tool's usage limit was hit | marker |
 
-Marks muninn adds to steps, drawn as small tags on the step:
+Marks Tracehare Crew adds to steps, drawn as small tags on the step:
 
 - **wasted**: a loop, a re-read of an unchanged file, a huge output. Says how many tokens.
 - **lesson came from here**: the moment a suggestion was learned from.
@@ -118,7 +118,7 @@ Marks muninn adds to steps, drawn as small tags on the step:
 **Runs (list).** One line per run, newest first: when, repo and branch, roles, time, cost, and
 one plain sentence of what happened ("Reviewer sent work back once; one fix after approval").
 Filters: with a team / just me / nobody typed; has a failed check; has a correction. A small mark
-when muninn told something in that run.
+when Tracehare Crew told something in that run.
 
 **A run.** Design these parts:
 
@@ -133,10 +133,10 @@ when muninn told something in that run.
    readable.
 5. **Step detail**: opens under the step: what kind of step, its facts (time, tokens, cost,
    ok/failed), its short text, its tags. Action: **This went wrong**.
-6. **What muninn did in this run** (a side column, or a section below): lessons told to each role,
+6. **What Tracehare Crew did in this run** (a side column, or a section below): lessons told to each role,
    their check results here, suggestions learned from this run.
 7. **Open step by step in Tracehare**, shown only when Tracehare is running (Tracehare is a separate
-   tool with a full step-by-step viewer; muninn can hand a run to it).
+   tool with a full step-by-step viewer; Tracehare Crew can hand a run to it).
 
 Which step opens first: a step linked to, else the first correction, else the first failed check,
 else the first send-back, else nothing.
@@ -177,17 +177,17 @@ Demo data, consistent everywhere:
   files you changed".
 - The run: `feat/refunds`, 30 Nov 14:02, 74 min, about $11.40. Coordinator (Claude Code) started
   builder (Claude Code) and reviewer (Codex); builder started a qa subagent. 412 steps. Reviewer
-  sent work back once ("missing test for limit = 0"); one fix after approval. muninn told the
+  sent work back once ("missing test for limit = 0"); one fix after approval. Tracehare Crew told the
   builder 4 lessons and the reviewer 1; the `vitest` lesson's check failed once, at step 188.
 
 ## 6. Surfaces
 
 | Surface | Notes |
 |---|---|
-| **Web page** (`muninn ui`, localhost) | Lite and Full, a small header switch that says which you're in. Works at phone width, without looking like a phone app on a desktop |
+| **Web page** (`crew ui`, localhost) | Lite and Full, a small header switch that says which you're in. Works at phone width, without looking like a phone app on a desktop |
 | **Claude Code panel** | Narrow, beside the agent chat, in the app's theme. Extends the existing "next step first" panel |
-| **Terminal** | 80 columns, no colour needed to understand it. `muninn setup`, `muninn` (what needs you), `muninn review`, `muninn runs` |
-| **Agent chat** | What the agent says when muninn told it something, and when the developer says "remember that…" or "that was wrong" |
+| **Terminal** | 80 columns, no colour needed to understand it. `crew setup`, `crew` (what needs you), `crew review`, `crew runs` |
+| **Agent chat** | What the agent says when Tracehare Crew told it something, and when the developer says "remember that…" or "that was wrong" |
 
 ## 7. The flows to walk through
 
@@ -205,7 +205,7 @@ the exact change and "can be undone" → keep / don't keep / reword / change how
 budget reached: keeping an 11th every-session lesson asks which one to tell less often.
 
 **C. A run** (stage 1, Full). Runs → the demo run → "What went wrong" → the send-back in the lanes
-→ the reviewer's turn → step 188 with its failed check → What muninn did in this run.
+→ the reviewer's turn → step 188 with its failed check → What Tracehare Crew did in this run.
 
 **D. "That was wrong"** (stage 5). Three ways in, one result: in chat ("that was wrong, run the
 tests before saying it's done": the agent confirms and quotes it); in the panel on the last thing
@@ -226,8 +226,8 @@ state with 3 suggested questions from recent work.
 goal, where it stands, next, decisions with dates, done; each part says which session updated it.
 One line: "Agents keep this plan. To change it, tell an agent."
 
-**I. Terminal.** `muninn` with nothing after it (what needs you, in 5 lines), `muninn review`,
-`muninn runs` (the runs list as text, and one run's header sentence and what went wrong).
+**I. Terminal.** `crew` with nothing after it (what needs you, in 5 lines), `crew review`,
+`crew runs` (the runs list as text, and one run's header sentence and what went wrong).
 
 ## 8. Screens
 
@@ -240,9 +240,9 @@ One line: "Agents keep this plan. To change it, tell an agent."
 | Ask | Lite, Full |
 | Runs, a run, a step marked wrong | Full |
 | Branches, a branch | Full |
-| Settings: when muninn speaks up, tools, every-session budget, privacy, PLAN.md on/off | Full |
+| Settings: when Tracehare Crew speaks up, tools, every-session budget, privacy, PLAN.md on/off | Full |
 | Claude Code panel | — |
-| Terminal: setup, `muninn`, `review`, `runs` | — |
+| Terminal: setup, `crew`, `review`, `runs` | — |
 
 Empty and error states for each: no repo picked, nothing to review, no runs yet, a run still going,
 no Claude login, a lesson that couldn't be told (a tool with no hooks), a check that can't run.

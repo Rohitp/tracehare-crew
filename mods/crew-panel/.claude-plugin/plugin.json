@@ -1,0 +1,1 @@
+{"name": "crew-panel", "version": "0.5.0", "description": "A side panel showing what Tracehare Crew told this session and why, with one-click fixes; and Tracehare Crew's MCP server, so agents can ask it questions", "types": "./types/index.d.ts", "author": {"name": "Rohit"}}

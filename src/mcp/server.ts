@@ -20,11 +20,11 @@ import { recordQuery, toolFromClient } from "../store/queries.js";
 import { RECORD_LINES } from "../deliver/record-nudge.js";
 
 /**
- * muninn as an MCP server, so you can ask about your own work from any chat with Claude (the desktop app,
+ * Tracehare Crew as an MCP server, so you can ask about your own work from any chat with Claude (the desktop app,
  * Claude Code, Cursor): what was decided, what was done, how something was solved before. Agents can also record decisions and lessons.
  */
 const VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
-const repoArg = { type: "string", description: "A repo's name as muninn lists it (for example \"servanda\"). Leave out for the repo the chat is running in, if any, else all repos." };
+const repoArg = { type: "string", description: "A repo's name as Tracehare Crew lists it (for example \"servanda\"). Leave out for the repo the chat is running in, if any, else all repos." };
 // Each description opens with when to call it, in the moments an agent is in, because that's what makes an agent reach
 // for a tool: "the engineer says 'last time'", not "searches the history". All are local and fast; writes are marked below.
 const serverSession = randomUUID();
@@ -54,7 +54,7 @@ export const TOOLS = [
   {
     name: "get_plan",
     title: "The branch's plan",
-    description: "Use this when deciding what to do next on a branch, or before changing direction: the branch's goal, where it stands, what's next, the decisions made along the way (with dates, so you don't undo one), and what's done. Kept by muninn from the engineer's sessions. As you work from it, call plan_note when you start a step, finish one or get stuck, so the plan stays current.",
+    description: "Use this when deciding what to do next on a branch, or before changing direction: the branch's goal, where it stands, what's next, the decisions made along the way (with dates, so you don't undo one), and what's done. Kept by Tracehare Crew from the engineer's sessions. As you work from it, call plan_note when you start a step, finish one or get stuck, so the plan stays current.",
     inputSchema: { type: "object", properties: { repo: repoArg, branch: { type: "string", description: "Branch name. Leave out for the branch checked out, else main." } } },
     annotations: READ,
   },
@@ -82,14 +82,14 @@ export const TOOLS = [
   {
     name: "get_runs",
     title: "How agent teams did",
-    description: "Use this before starting or reviewing autonomous work with several agents (subagents, workflows, an agent swarm, builder/reviewer/qa worktrees), or when asked how such a run went. For each recent run: time, tokens and cost per role, failures, approvals, work sent back, fixes needed after approval, idle gaps, and muninn's findings. Also whether lessons kept for one role have worked since.",
+    description: "Use this before starting or reviewing autonomous work with several agents (subagents, workflows, an agent swarm, builder/reviewer/qa worktrees), or when asked how such a run went. For each recent run: time, tokens and cost per role, failures, approvals, work sent back, fixes needed after approval, idle gaps, and Tracehare Crew's findings. Also whether lessons kept for one role have worked since.",
     inputSchema: { type: "object", properties: { repo: repoArg, all_repos: { type: "boolean" }, limit: { type: "number", description: "How many recent runs; default 5." }, include_single: { type: "boolean", description: "Also runs with only one role (a plain session)." } } },
     annotations: READ,
   },
   {
     name: "list_repos",
-    title: "Repos muninn knows",
-    description: "Use this when the engineer mentions another project by name and you need muninn's name for it (for the repo argument of the other tools), or asks which repos muninn knows: each with its kept lessons, suggestions waiting and stored sessions.",
+    title: "Repos Tracehare Crew knows",
+    description: "Use this when the engineer mentions another project by name and you need Tracehare Crew's name for it (for the repo argument of the other tools), or asks which repos Tracehare Crew knows: each with its kept lessons, suggestions waiting and stored sessions.",
     inputSchema: { type: "object", properties: {} },
     annotations: READ,
   },
@@ -107,7 +107,7 @@ export const TOOLS = [
   ...["add_lesson", "suggest_lesson"].map(name => ({
     name, title: name === "add_lesson" ? "Add a lesson" : "Suggest a lesson",
     description: name === "add_lesson"
-      ? "Call this when the engineer states a rule (\"always…\", \"never…\", \"from now on…\", \"don't…\") or corrects how things are done here: write it as an instruction to a future agent, say why, and put the engineer's exact words in quote, never your inference. muninn tells you whether agents get it now or the engineer reviews it first."
+      ? "Call this when the engineer states a rule (\"always…\", \"never…\", \"from now on…\", \"don't…\") or corrects how things are done here: write it as an instruction to a future agent, say why, and put the engineer's exact words in quote, never your inference. Tracehare Crew tells you whether agents get it now or the engineer reviews it first."
       : "Call this when the engineer asks you to remember something, or you notice a rule worth keeping that they didn't state outright: it waits for the engineer's review before any agent is told it.",
     inputSchema: { type: "object", properties: {
       text: { type: "string" }, why: { type: "string" }, quote: { type: "string" },
@@ -121,7 +121,7 @@ export const TOOLS = [
   {
     name: "plan_note",
     title: "Say what an agent is doing now",
-    description: "Use this to keep the branch's plan current as you work, whether you work alone or run other agents (sessions you started, subagents, workflows, a builder/reviewer team). Call it when you start a step, finish one (state done), make a decision the engineer should know about, or get stuck or need the engineer; for other agents, when each starts, finishes, is blocked or changes what it's doing. One plain sentence, saying what is happening and why, as you'd tell a colleague who just walked in (\"Building the Budget screen; the Overview screen is merged.\"), not a log line, and without ids, hashes or tool names. Its newest note replaces its older one and shows under Working now in the branch's plan (get_plan, muninn ui). A done note also makes muninn rewrite the plan's next steps and where it stands from the notes, in the background.",
+    description: "Use this to keep the branch's plan current as you work, whether you work alone or run other agents (sessions you started, subagents, workflows, a builder/reviewer team). Call it when you start a step, finish one (state done), make a decision the engineer should know about, or get stuck or need the engineer; for other agents, when each starts, finishes, is blocked or changes what it's doing. One plain sentence, saying what is happening and why, as you'd tell a colleague who just walked in (\"Building the Budget screen; the Overview screen is merged.\"), not a log line, and without ids, hashes or tool names. Its newest note replaces its older one and shows under Working now in the branch's plan (get_plan, crew ui). A done note also makes Tracehare Crew rewrite the plan's next steps and where it stands from the notes, in the background.",
     inputSchema: { type: "object", properties: {
       who: { type: "string", description: "The agent: the name you gave the session or subagent when you started it (\"m12-ui-library\", \"reviewer\"), or your own role (\"coordinator\", or \"builder\" when you work alone)." },
       text: { type: "string", description: "One plain sentence, under 200 characters." },
@@ -134,7 +134,7 @@ export const TOOLS = [
   {
     name: "review_lesson",
     title: "Keep, dismiss or fold in a suggested lesson",
-    description: "Call this only when the engineer has said, in this chat, to keep, dismiss or fold in that specific lesson: never on your own judgement, and never for several lessons from one general instruction. It keeps or dismisses a lesson waiting for the engineer's review, or an edit to a kept lesson (keep applies the new wording), by the id list_lessons shows, or adds it to the older lesson list_lessons says it is close to. Keeping makes agents be told it, with muninn's usual choice of when (every session, or on a keyword). add_to_older retires the suggestion and changes the older lesson, which keeps where it's told: if that lesson is told in every repo, the change reaches every repo, so say so and agree its new wording with the engineer first.",
+    description: "Call this only when the engineer has said, in this chat, to keep, dismiss or fold in that specific lesson: never on your own judgement, and never for several lessons from one general instruction. It keeps or dismisses a lesson waiting for the engineer's review, or an edit to a kept lesson (keep applies the new wording), by the id list_lessons shows, or adds it to the older lesson list_lessons says it is close to. Keeping makes agents be told it, with Tracehare Crew's usual choice of when (every session, or on a keyword). add_to_older retires the suggestion and changes the older lesson, which keeps where it's told: if that lesson is told in every repo, the change reaches every repo, so say so and agree its new wording with the engineer first.",
     inputSchema: { type: "object", properties: {
       id: { type: "string", description: "The lesson's id or its first 8 characters, as list_lessons shows it." },
       action: { type: "string", enum: ["keep", "dismiss", "add_to_older"] },
@@ -159,10 +159,10 @@ export const TOOLS = [
 
 /**
  * Sent once when a chat connects; clients that show it put it in the agent's instructions. Codex shows only about
- * the first 240 characters until the agent opens muninn's tools, so the first line names the moments to record.
+ * the first 240 characters until the agent opens Tracehare Crew's tools, so the first line names the moments to record.
  */
 export const MCP_INSTRUCTIONS = [
-  "muninn is the engineer's coding memory, shared by every agent. You chose between approaches or were corrected: record_decision. The engineer states a rule: add_lesson. Earlier work comes up: search_history.",
+  "Tracehare Crew keeps the engineer's coding history, shared by every agent. You chose between approaches or were corrected: record_decision. The engineer states a rule: add_lesson. Earlier work comes up: search_history.",
   "It keeps what git and the code don't: past agent conversations, kept lessons, branch plans and their decisions. It's local and answers in under a second, so check it rather than guess.",
   "- Starting on a branch, or after the conversation was compressed: where_left_off, then get_plan.",
   "- The engineer refers to earlier work (\"last time\", \"we decided\", \"why did we\"), or you're about to retry a fix that may have failed before: search_history, then open_results for the matches you need.",
@@ -176,14 +176,14 @@ type Args = Record<string, unknown>;
 function packageVersion(): string {
   try { return JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "package.json"), "utf8")).version ?? "0"; } catch { return "0"; }
 }
-/** The repo a call means: one named (full id or the short name muninn shows), else the chat's own folder, else none. */
+/** The repo a call means: one named (full id or the short name Tracehare Crew shows), else the chat's own folder, else none. */
 export async function resolveRepo(db: Client, a: Args, cwd = process.cwd()): Promise<string | null> {
   if (a.all_repos === true) return null;
   const named = typeof a.repo === "string" ? a.repo.trim() : "";
   if (named) {
     const ids = (await db.execute("SELECT id FROM repos")).rows.map((r) => String(r.id));
     const hit = ids.find((id) => id === named || id.split("/").filter(Boolean).pop()?.toLowerCase() === named.toLowerCase());
-    if (!hit) throw new Error(`muninn doesn't know a repo called "${named}". Known: ${ids.map((i) => i.split("/").pop()).join(", ")}.`);
+    if (!hit) throw new Error(`Tracehare Crew doesn't know a repo called "${named}". Known: ${ids.map((i) => i.split("/").pop()).join(", ")}.`);
     return hit;
   }
   return repoIdentity(cwd);
@@ -230,17 +230,17 @@ export async function callTool(db: Client, name: string, a: Args, embed: () => P
   if (name === "list_repos") {
     const rows = (await db.execute("SELECT r.id, (SELECT count(*) FROM lessons l WHERE l.repo_id=r.id AND l.status='live') kept, (SELECT count(*) FROM lessons l WHERE l.repo_id=r.id AND l.status='proposed') waiting, (SELECT count(DISTINCT session) FROM chunks c WHERE c.repo_id=r.id AND c.tool!='plan') sessions FROM repos r ORDER BY r.id")).rows;
     for (const r of rows) found.push({ kind: "repo", id: String(r.id) });
-    return rows.map((r) => `${String(r.id).split("/").pop()} (${r.id}): ${r.kept} kept lesson(s), ${r.waiting} waiting, ${r.sessions} stored session(s)`).join("\n") || "muninn doesn't know any repos yet.";
+    return rows.map((r) => `${String(r.id).split("/").pop()} (${r.id}): ${r.kept} kept lesson(s), ${r.waiting} waiting, ${r.sessions} stored session(s)`).join("\n") || "Tracehare Crew doesn't know any repos yet.";
   }
   const repo = await resolveRepo(db, a);
   if (name === "search_history") {
     const q = String(a.query ?? "").trim();
     if (!q) throw new Error("Give a query.");
     const e = await embed();
-    if (!e) throw new Error("muninn's local model isn't downloaded yet. Run \"muninn learn --all-repos\" once in a terminal.");
+    if (!e) throw new Error("Tracehare Crew's local model isn't downloaded yet. Run \"crew learn --all-repos\" once in a terminal.");
     const hits = await gatherSources(db, q, repo, e, { limit: 10 });
     for (const h of hits) found.push({ kind: KIND[h.kind] ?? "session", id: h.kind === "session" ? String(h.session ?? h.id) : h.id });
-    if (!hits.length) return `Nothing muninn keeps${repo ? ` for ${repo.split("/").pop()}` : ""} matches "${q}".${repo ? " Try all_repos." : ""}`;
+    if (!hits.length) return `Nothing Tracehare Crew keeps${repo ? ` for ${repo.split("/").pop()}` : ""} matches "${q}".${repo ? " Try all_repos." : ""}`;
     remember(hits);
     return [`${hits.length} match(es), best first. Each shows its start; open the ones you need with open_results.`,
       ...hits.map((s) => `[${s.n}] ${s.kind.toUpperCase()} · ${s.where}${s.date ? ` · ${s.date}` : ""} · id ${s.id}\n${preview(s.text)}`)].join("\n");
@@ -300,11 +300,11 @@ export async function callTool(db: Client, name: string, a: Args, embed: () => P
       options: state === "waiting" ? a.options as string[] | undefined : undefined });
     found.push({ kind: "plan", id: `${repo}#${branch}` });
     if (state === "done") { const { startNotesFold } = await import("../commands/auto.js"); startNotesFold(repo, branch); }
-    return `Noted under Working now in the ${branch} plan: ${who}${state === "working" ? "" : ` (${state})`}: ${text.slice(0, 240)}${state === "done" ? "\nmuninn is folding it into the plan's next steps and where it stands now." : ""}`;
+    return `Noted under Working now in the ${branch} plan: ${who}${state === "working" ? "" : ` (${state})`}: ${text.slice(0, 240)}${state === "done" ? "\nTracehare Crew is folding it into the plan's next steps and where it stands now." : ""}`;
   }
   if (name === "get_related") {
     const e = await embed();
-    if (!e) throw new Error("muninn's local model isn't downloaded yet. Run \"muninn learn --all-repos\" once in a terminal.");
+    if (!e) throw new Error("Tracehare Crew's local model isn't downloaded yet. Run \"crew learn --all-repos\" once in a terminal.");
     const { relatedText } = await import("../links/links.js");
     const text = await relatedText(db, String(a.about ?? ""), repo, e);
     if (!text.startsWith("Found no")) found.push({ kind: "link", id: String(a.about ?? "").slice(0, 80) });
@@ -321,7 +321,7 @@ export async function callTool(db: Client, name: string, a: Args, embed: () => P
   }
   if (name === "review_lesson") {
     const said = String(a.engineer_said ?? "").trim();
-    if (said.length < 2) throw new Error("Quote what the engineer said asking for this. muninn changes what agents are told only when they ask.");
+    if (said.length < 2) throw new Error("Quote what the engineer said asking for this. Tracehare Crew changes what agents are told only when they ask.");
     const { getLesson, decide, getEdit, applyEdit, dismissEdit } = await import("../store/lessons.js");
     // An edit waiting on a kept lesson: keep applies the new wording, dismiss keeps the old.
     const edit = String(a.id ?? "").trim().length >= 6 ? await getEdit(db, String(a.id).trim()) : null;
@@ -335,11 +335,11 @@ export async function callTool(db: Client, name: string, a: Args, embed: () => P
     if (!l) throw new Error("No lesson with that id. list_lessons shows the ids.");
     found.push({ kind: "lesson", id: l.id });
     if (l.status !== "proposed") throw new Error(`That lesson isn't waiting for review: it's ${l.status === "live" ? "already kept" : l.status}.`);
-    if (a.action === "dismiss") { await decide(db, l.id, { status: "rejected" }); await db.execute({ sql: "INSERT INTO lesson_versions (id,lesson_id,snapshot,changed_by,changed_at) VALUES (lower(hex(randomblob(16))),?,?,?,?)", args: [l.id, JSON.stringify({ status: "rejected", said }), "mcp", new Date().toISOString()] }); return `Dismissed: "${l.text.slice(0, 120)}". muninn won't suggest it again.`; }
+    if (a.action === "dismiss") { await decide(db, l.id, { status: "rejected" }); await db.execute({ sql: "INSERT INTO lesson_versions (id,lesson_id,snapshot,changed_by,changed_at) VALUES (lower(hex(randomblob(16))),?,?,?,?)", args: [l.id, JSON.stringify({ status: "rejected", said }), "mcp", new Date().toISOString()] }); return `Dismissed: "${l.text.slice(0, 120)}". Tracehare Crew won't suggest it again.`; }
     if (a.action === "add_to_older") {
       const { similar } = await import("../commands/review.js");
       const sim = await similar(db, l);
-      if (!sim) throw new Error("muninn doesn't see an older lesson close to this one. Keep or dismiss it instead.");
+      if (!sim) throw new Error("Tracehare Crew doesn't see an older lesson close to this one. Keep or dismiss it instead.");
       const { addToOlder } = await import("../store/lessons.js");
       const text = typeof a.text === "string" && a.text.trim() ? a.text.trim().slice(0, 1000) : undefined;
       await addToOlder(db, l.id, sim.lesson.id, text);
@@ -355,12 +355,12 @@ export async function callTool(db: Client, name: string, a: Args, embed: () => P
     await db.execute({ sql: "INSERT INTO lesson_versions (id,lesson_id,snapshot,changed_by,changed_at) VALUES (lower(hex(randomblob(16))),?,?,?,?)", args: [l.id, JSON.stringify({ status: "live", said }), "mcp", new Date().toISOString()] });
     try { const { syncCursor } = await import("../deliver/cursor.js"); await syncCursor(db); } catch { /* rules files are a convenience */ }
     const when = d.route === "always" ? "every session" : d.route === "keyword" && d.keywords.length ? `when "${d.keywords.join('", "')}" comes up` : "only when searched";
-    return `Kept: "${l.text.slice(0, 120)}". Agents are told it ${when}${l.role ? `, the ${l.role} only` : ""}${d.global ? ", in every repo" : ""}. Change it in muninn ui.`;
+    return `Kept: "${l.text.slice(0, 120)}". Agents are told it ${when}${l.role ? `, the ${l.role} only` : ""}${d.global ? ", in every repo" : ""}. Change it in crew ui.`;
   }
   if (name === "get_runs") {
     const past = await runsText(db, repo, { limit: typeof a.limit === "number" ? a.limit : 5, all: a.include_single === true }, found);
     if (!repo) return past;
-    // Runs are put together when muninn reads the logs after sessions end, so one still going isn't in them yet.
+    // Runs are put together when Tracehare Crew reads the logs after sessions end, so one still going isn't in them yet.
     const { workingNow, workingLines } = await import("../plan/live.js");
     const now = await workingNow(db, repo, null).then(workingLines).catch(() => []);
     return now.length ? `RUNNING NOW (not in the runs below until it ends):\n${now.join("\n")}\n\n${past}` : past;
@@ -420,7 +420,7 @@ export async function runsText(db: Client, repo: string | null, o: { limit: numb
   const effects = await roleEffects(db, repo, "agent");
   for (const e of effects) found.push({ kind: "lesson", id: e.id });
   if (effects.length) { out.push("LESSONS FOR ONE ROLE, AND WHETHER THEY WORKED:"); for (const e of effects) out.push(`- for ${agentName(e.role)}${repo ? "" : ` (${short(e.repo)})`}: ${e.text.slice(0, 160)}\n  ${e.summary}`); }
-  if (!runs.length && !effects.length) return `No workflow runs${repo ? ` in ${short(repo)}` : ""} yet${o.all ? "" : " with more than one role (subagents, or agents in different worktrees). Set include_single for plain sessions"}. muninn builds runs when it scans.`;
+  if (!runs.length && !effects.length) return `No workflow runs${repo ? ` in ${short(repo)}` : ""} yet${o.all ? "" : " with more than one role (subagents, or agents in different worktrees). Set include_single for plain sessions"}. Tracehare Crew builds runs when it scans.`;
   return out.join("\n").trim();
 }
 
@@ -474,7 +474,7 @@ export async function serveMcp() {
       if (m.method === "initialize") {
         client = toolFromClient(m.params?.clientInfo?.name);
         const asked = String(m.params?.protocolVersion ?? "");
-        reply({ protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "muninn", title: "muninn (secondnature)", version: packageVersion() },
+        reply({ protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "tracehare-crew", title: "Tracehare Crew", version: packageVersion() },
           instructions: MCP_INSTRUCTIONS });
       } else if (m.method === "ping") reply({});
       else if (m.method === "tools/list") reply({ tools: TOOLS });

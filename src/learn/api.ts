@@ -25,8 +25,8 @@ function failure(text: string, kind: ApiError["kind"] = "error", retry?: string 
 }
 export async function callApi(r: Request, apiKey = keyFor(r.provider)): Promise<Reply> {
   const { provider, job, model, prompt, test } = r;
-  if (!apiKey) return failure(`No API key is set for ${providers[provider]}. Run \`muninn key set ${provider}\`.`);
-  if (!model) return failure("Choose a model in Settings or run `muninn key model <name>`.");
+  if (!apiKey) return failure(`No API key is set for ${providers[provider]}. Run \`crew key set ${provider}\`.`);
+  if (!model) return failure("Choose a model in Settings or run `crew key model <name>`.");
   // The key may have been replaced or removed while this request was in flight.
   const clean = (text: string) => redactKeys(text.replaceAll(apiKey, "[key]"));
   const failed = (e: unknown, kind?: ApiError["kind"], retry?: string | null) =>
@@ -74,6 +74,6 @@ export function callApiSync(r: Request): Reply {
   const child = fileURLToPath(new URL("../../dist/learn/api-child.js", import.meta.url));
   try {
     return JSON.parse(execFileSync(process.execPath, [child], { input: JSON.stringify(r), encoding: "utf8", timeout: 180_000,
-      env: { ...process.env, MUNINN_CHILD_KEY: keyFor(r.provider) }, maxBuffer: 1 << 24, stdio: "pipe" }));
+      env: { ...process.env, TRACEHARE_CREW_CHILD_KEY: keyFor(r.provider) }, maxBuffer: 1 << 24, stdio: "pipe" }));
   } catch { throw new Error("The LLM using the API key stopped before it could reply."); }
 }

@@ -29,7 +29,7 @@ describe("Cursor rules", () => {
     expect(await rulesMissing(db, repo, "cursor")).toBe(false);
     await enableCursor(db, repo);
     expect(await rulesMissing(db, repo, "cursor")).toBe(false);
-    execFileSync("rm", [join(dir(), "muninn.mdc")]);
+    execFileSync("rm", [join(dir(), "crew.mdc")]);
     expect(await rulesMissing(db, repo, "cursor")).toBe(true);
     await setRules(db, repo, "cursor", true);
     expect(await rulesMissing(db, repo, "cursor")).toBe(false);
@@ -40,33 +40,33 @@ describe("Cursor rules", () => {
     await lesson("Set the key first", { keyword: "Estimate" });
     await lesson("Not routed");
     const files = await cursorRules(await openDb(), repo);
-    expect(files.map((f) => f.name)).toEqual(["muninn.mdc", "muninn-estimate.mdc"]);
+    expect(files.map((f) => f.name)).toEqual(["crew.mdc", "crew-estimate.mdc"]);
     expect(files[0]!.body).toMatch(/^---\ndescription: .+\nalwaysApply: true\n---/);
     expect(files[0]!.body).toContain("- Quote === in zsh");
     expect(files[0]!.body).toContain("- Explain simply");
-    expect(files[0]!.body).toContain("muninn ask");
+    expect(files[0]!.body).toContain("crew ask");
     expect(files[0]!.body).not.toContain("Not routed");
     expect(files[1]!.body).toMatch(/description: ".*estimate.*"\nalwaysApply: false/);
   });
   it("writes files, keeps them out of git, and rewrites them when lessons change", async () => {
     const id = await lesson("Set the key first", { keyword: "estimate" });
     await enableCursor(await openDb(), repo);
-    expect(readdirSync(dir()).sort()).toEqual(["muninn-estimate.mdc", "muninn.mdc"]);
-    expect(readFileSync(join(root, ".git", "info", "exclude"), "utf8")).toContain(".cursor/rules/muninn*.mdc");
+    expect(readdirSync(dir()).sort()).toEqual(["crew-estimate.mdc", "crew.mdc"]);
+    expect(readFileSync(join(root, ".git", "info", "exclude"), "utf8")).toContain(".cursor/rules/crew*.mdc");
     expect(execFileSync("git", ["-C", root, "status", "--porcelain"], { encoding: "utf8" })).toBe("");
     await decide(await openDb(), id, { status: "retired" });
     await syncCursor(await openDb());
-    expect(readdirSync(dir())).toEqual(["muninn.mdc"]);
+    expect(readdirSync(dir())).toEqual(["crew.mdc"]);
   });
-  it("leaves the engineer's own rules alone, and removes only muninn's", async () => {
+  it("leaves the engineer's own rules alone, and removes only Tracehare Crew's", async () => {
     mkdirSync(dir(), { recursive: true });
     writeFileSync(join(dir(), "team.mdc"), "mine");
     await enableCursor(await openDb(), repo);
     await enableCursor(await openDb(), repo);
-    expect(readFileSync(join(root, ".git", "info", "exclude"), "utf8").match(/muninn\*\.mdc/g)).toHaveLength(1);
+    expect(readFileSync(join(root, ".git", "info", "exclude"), "utf8").match(/crew\*\.mdc/g)).toHaveLength(1);
     await disableCursor(await openDb(), repo);
     expect(readdirSync(dir())).toEqual(["team.mdc"]);
     await syncCursor(await openDb());
-    expect(existsSync(join(dir(), "muninn.mdc"))).toBe(false);
+    expect(existsSync(join(dir(), "crew.mdc"))).toBe(false);
   });
 });

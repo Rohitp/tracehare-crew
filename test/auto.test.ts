@@ -71,7 +71,7 @@ describe("automatic scans", () => {
     expect(longScanDue(2_000_000, now + 7 * H)).toBe(true);
     expect(longScanDue(50_000, now + 7 * H)).toBe(false);
   });
-  it("muninn's own runs and pause do not trigger a scan", () => {
+  it("Tracehare Crew's own runs and pause do not trigger a scan", () => {
     process.env.MUNINN_INTERNAL = "1";
     expect(scanDue()).toBe(false);
     delete process.env.MUNINN_INTERNAL;
@@ -100,7 +100,7 @@ describe("install", () => {
     expect(c.hooks.SessionEnd).toHaveLength(2);
     expect(c.hooks.SessionEnd[0]).toEqual(other);
   });
-  it("uninstall removes only muninn and keeps later edits", () => {
+  it("uninstall removes only Tracehare Crew and keeps later edits", () => {
     writeFileSync(f(), JSON.stringify({ hooks: { SessionEnd: [{ hooks: [{ type: "command", command: "other-tool" }] }] } }));
     installLearnHook();
     const c = JSON.parse(readFileSync(f(), "utf8")); c.later = true; writeFileSync(f(), JSON.stringify(c));
@@ -114,7 +114,7 @@ describe("install", () => {
     expect(() => installLearnHook()).toThrow(/left it alone/);
     expect(readFileSync(f(), "utf8")).toBe("{ not json");
   });
-  it("widens the failure matcher an older muninn installed, and leaves other people's hooks alone", () => {
+  it("widens the failure matcher an older Tracehare Crew installed, and leaves other people's hooks alone", () => {
     const f = process.env.MUNINN_CLAUDE_SETTINGS!;
     install();
     const c = JSON.parse(readFileSync(f, "utf8"));

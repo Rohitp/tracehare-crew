@@ -4,7 +4,7 @@ import type { LogEvent, Session } from "../src/logs/types.js";
 import { fakeEmbed } from "./helpers.js";
 
 /**
- * Known cases: real situations from session logs (names and paths changed), each marked with what muninn should
+ * Known cases: real situations from session logs (names and paths changed), each marked with what Tracehare Crew should
  * find. Every false detection found in use is added here as a case that must stay quiet, so it can't come back,
  * and every true one as a case that must still be caught. Add to this list; don't loosen it.
  */

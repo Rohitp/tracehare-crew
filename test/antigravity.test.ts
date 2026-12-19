@@ -87,31 +87,31 @@ describe("Antigravity transcripts", () => {
 
 describe("Antigravity rules", () => {
   it("turns Cursor's rule frontmatter into Antigravity's", () => {
-    expect(toAntigravity({ name: "muninn.mdc", body: "---\ndescription: x\nalwaysApply: true\n---\n\n# Lessons\n- a\n" })).toEqual({ name: "muninn.md", body: "---\ntrigger: always_on\n---\n\n# Lessons\n- a\n" });
-    expect(toAntigravity({ name: "muninn-deploy.mdc", body: '---\ndescription: "Use when deploying"\nalwaysApply: false\n---\n\nbody' }).body).toBe('---\ntrigger: model_decision\ndescription: "Use when deploying"\n---\n\nbody');
+    expect(toAntigravity({ name: "crew.mdc", body: "---\ndescription: x\nalwaysApply: true\n---\n\n# Lessons\n- a\n" })).toEqual({ name: "crew.md", body: "---\ntrigger: always_on\n---\n\n# Lessons\n- a\n" });
+    expect(toAntigravity({ name: "crew-deploy.mdc", body: '---\ndescription: "Use when deploying"\nalwaysApply: false\n---\n\nbody' }).body).toBe('---\ntrigger: model_decision\ndescription: "Use when deploying"\n---\n\nbody');
   });
-  it("writes kept lessons into .agents/rules, keeps them out of git, and removes only muninn's", async () => {
+  it("writes kept lessons into .agents/rules, keeps them out of git, and removes only Tracehare Crew's", async () => {
     const db = await openDb();
     const id = await createLesson(db, { repo_id: repo, text: "Run pnpm build before committing", source: "manual", status: "live", by: "person" });
     await decide(db, id, { alwaysOn: true });
     mkdirSync(join(root, ".agents", "rules"), { recursive: true });
     writeFileSync(join(root, ".agents", "rules", "mine.md"), "---\ntrigger: always_on\n---\nmine");
     await enableAntigravity(db, repo);
-    const file = join(root, ".agents", "rules", "muninn.md");
+    const file = join(root, ".agents", "rules", "crew.md");
     expect(readFileSync(file, "utf8")).toMatch(/^---\ntrigger: always_on\n---\n[\s\S]*- Run pnpm build before committing/);
-    expect(execFileSync("git", ["-C", root, "check-ignore", ".agents/rules/muninn.md"], { encoding: "utf8" }).trim()).toBe(".agents/rules/muninn.md");
+    expect(execFileSync("git", ["-C", root, "check-ignore", ".agents/rules/crew.md"], { encoding: "utf8" }).trim()).toBe(".agents/rules/crew.md");
     expect(() => execFileSync("git", ["-C", root, "check-ignore", ".agents/rules/mine.md"], { stdio: "ignore" })).toThrow();
     await disableAntigravity(db, repo);
     expect(existsSync(file)).toBe(false);
     expect(existsSync(join(root, ".agents", "rules", "mine.md"))).toBe(true);
   });
-  it("adds muninn to Antigravity's MCP settings, even when the file is empty", () => {
+  it("adds Tracehare Crew to Antigravity's MCP settings, even when the file is empty", () => {
     const file = process.env.MUNINN_ANTIGRAVITY_MCP!;
     mkdirSync(join(file, ".."), { recursive: true }); writeFileSync(file, "");
     process.env.MUNINN_DESKTOP_CONFIG = join(tmp(), "none", "claude_desktop_config.json");
     try {
       expect(installMcp()).toContain("Antigravity");
-      expect(JSON.parse(readFileSync(file, "utf8")).mcpServers.muninn.args.at(-1)).toBe("mcp");
+      expect(JSON.parse(readFileSync(file, "utf8")).mcpServers["tracehare-crew"].args.at(-1)).toBe("mcp");
       expect(uninstallMcp()).toContain("Antigravity");
       expect(JSON.parse(readFileSync(file, "utf8")).mcpServers).toEqual({});
     } finally { delete process.env.MUNINN_DESKTOP_CONFIG; }

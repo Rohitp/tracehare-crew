@@ -70,7 +70,7 @@ describe("trim proposals", () => {
     await apply(db, waiting!.id);
     expect(readFileSync(join(root, TRIM_PATH), "utf8")).toBe(TRIM_SCRIPT);
     // The full outputs are kept out of git.
-    expect(execFileSync("git", ["-C", root, "check-ignore", ".muninn/out/x.log"], { encoding: "utf8" }).trim()).toBe(".muninn/out/x.log");
+    expect(execFileSync("git", ["-C", root, "check-ignore", ".tracehare-crew/out/x.log"], { encoding: "utf8" }).trim()).toBe(".tracehare-crew/out/x.log");
     const applied = (await listProposals(db, repo, "applied"))[0]!;
     const lesson = await getLesson(db, String((applied.payload.after as { lesson: string }).lesson));
     expect(lesson).toMatchObject({ status: "live", always_on: 1, text: p!.payload.lesson });

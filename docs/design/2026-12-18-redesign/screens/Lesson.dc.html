@@ -59,8 +59,8 @@ a{color:inherit}
 <p class="th-soft" style="font-size: 15px; margin: 8px 0 0">Filled: told, and the problem didn&#39;t happen. Blank: told, but nothing in that session needed explaining, so there was nothing to check. It happened once on 3 Dec, in a Codex session that wasn&#39;t told.</p>
 </sc-if>
 <sc-if value="{{isUnknown}}" hint-placeholder-val="{{ false }}">
-<p style="font-size: 20px; line-height: 1.45; margin: 0 0 8px; max-width: 64ch">Can't tell yet. It was told in 4 sessions since 18 Dec, and nothing in them needed explaining, so muninn had nothing to check.</p>
-<p class="th-soft" style="font-size: 15px; margin: 0">muninn shows a result once a session uses a tool, setting or label the developer hasn't seen before.</p>
+<p style="font-size: 20px; line-height: 1.45; margin: 0 0 8px; max-width: 64ch">Can't tell yet. It was told in 4 sessions since 18 Dec, and nothing in them needed explaining, so Tracehare Crew had nothing to check.</p>
+<p class="th-soft" style="font-size: 15px; margin: 0">Tracehare Crew shows a result once a session uses a tool, setting or label the developer hasn't seen before.</p>
 </sc-if>
 <div class="sn-scroll" style="margin-top: 20px">
 <table class="sn-table" style="min-width: 680px">
@@ -108,7 +108,7 @@ class Component extends DCLogic {
     const says = {
       every: 'At the start of every session, in every repo. It uses 1 of the 5 places for every repo.',
       word: 'Only when you or the agent say “what is”, “setting”, “label” or “option”.',
-      search: 'Never on its own. Agents find it when they ask muninn.'
+      search: 'Never on its own. Agents find it when they ask Tracehare Crew.'
     };
     const r = [];
     for (let i = 0; i < 46; i++) r.push(i % 7 === 3 ? 'none' : 'pass');

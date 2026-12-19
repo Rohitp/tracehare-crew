@@ -3,24 +3,24 @@ import type { Register } from 'claude-code'
 
 import type { PanelData, PanelView } from '../types'
 
-// The "Claude Code side panel" board of the secondnature design canvas (Workbench family): the one thing to do now on
+// The "Claude Code side panel" board of the Tracehare Crew design canvas (Workbench family): the one thing to do now on
 // top with the only solid button, then what this session was told and why, where you left off, new lessons, the week. Colors are the app's own,
-// so light and dark follow it: 'suggestion' is muninn's blue, 'warning' is "a loop" or "the problem came back".
-const PANE = 'muninn'
+// so light and dark follow it: 'suggestion' is Tracehare Crew's blue, 'warning' is "a loop" or "the problem came back".
+const PANE = 'crew'
 const ACCENT = 'suggestion'
 const SIGNAL = 'warning'
-// The setting answers one question: when should muninn speak up to your agents?
+// The setting answers one question: when should Tracehare Crew speak up to your agents?
 const DIAL_LABEL = { quiet: 'only when asked', start: 'at session start', anytime: 'whenever relevant' } as const
 /** How recent a loop must be to go on top: older ones are history. */
 const LOOP_FRESH_MS = 30 * 60_000
 
 // Change the tag when PanelView's fields change, so a value stored by an older version is dropped.
-const view = atom({ plugin: 'muninn-panel', key: 'view' } as const, { data: null, error: null, marked: [], dismissed: [] } as PanelView, { shape: 'view-4' })
+const view = atom({ plugin: 'crew-panel', key: 'view' } as const, { data: null, error: null, marked: [], dismissed: [] } as PanelView, { shape: 'view-4' })
 
-/** Runs the muninn CLI. It must be on the PATH Claude Code was started with. */
-async function muninn($: any, args: string[]): Promise<{ ok: boolean; out: string }> {
+/** Runs the Tracehare Crew CLI. It must be on the PATH Claude Code was started with. */
+async function crew($: any, args: string[]): Promise<{ ok: boolean; out: string }> {
   try {
-    const r = await $.process.run(['muninn', ...args], { timeoutMs: 15_000, env: { MUNINN_INTERNAL: '1' } })
+    const r = await $.process.run(['crew', ...args], { timeoutMs: 15_000, env: { TRACEHARE_CREW_INTERNAL: '1' } })
     return { ok: r.exitCode === 0, out: (r.exitCode === 0 ? r.stdout : r.stderr || r.stdout).trim() }
   } catch (err) {
     return { ok: false, out: err instanceof Error ? err.message : String(err) }
@@ -29,21 +29,21 @@ async function muninn($: any, args: string[]): Promise<{ ok: boolean; out: strin
 
 async function refresh($: any) {
   const [session, cwd] = await Promise.all([$.session.id(), $.session.cwd()])
-  const r = await muninn($, ['panel', '--session', session, '--cwd', cwd])
+  const r = await crew($, ['panel', '--session', session, '--cwd', cwd])
   if (!r.ok) {
     await update($, view, v => ({ ...v, error: /ENOENT|not found/i.test(r.out) ? 'missing' : r.out.slice(0, 300) }))
     return
   }
   let data: PanelData
-  try { data = JSON.parse(r.out) } catch { await update($, view, v => ({ ...v, error: 'muninn returned something unexpected.' })); return }
+  try { data = JSON.parse(r.out) } catch { await update($, view, v => ({ ...v, error: 'Tracehare Crew returned something unexpected.' })); return }
   await update($, view, v => ({ ...v, data, error: null }))
-  $.ui.status(data.receipt.length ? `secondnature · told ${data.receipt.length}` : undefined)
+  $.ui.status(data.receipt.length ? `Tracehare Crew · told ${data.receipt.length}` : undefined)
 }
 
 /** Runs an action, says what happened in one line, and redraws. */
 async function act($: any, args: string[], done?: string) {
-  const r = await muninn($, args)
-  $.ui.toast(r.ok ? (done ?? r.out.split('\n')[0] ?? 'Done.') : `muninn: ${r.out.split('\n')[0]}`)
+  const r = await crew($, args)
+  $.ui.toast(r.ok ? (done ?? r.out.split('\n')[0] ?? 'Done.') : `Tracehare Crew: ${r.out.split('\n')[0]}`)
   await refresh($)
 }
 
@@ -54,7 +54,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 function weekSentence(w: PanelData['week']): string {
   const parts = [w.sessions ? `Lessons were told in ${plural(w.sessions, 'session')} this week.` : 'Nothing was told to your agents this week.']
   if (w.problems.kept) parts.push(w.problems.cameBack ? `${w.problems.cameBack} of the ${plural(w.problems.kept, 'problem')} you kept a lesson for came back.` : `None of the ${plural(w.problems.kept, 'problem')} you kept a lesson for came back.`)
-  if (w.costUsd != null) parts.push(`secondnature's calls to your Claude cost $${w.costUsd.toFixed(2)}.`)
+  if (w.costUsd != null) parts.push(`Tracehare Crew's calls to your Claude cost $${w.costUsd.toFixed(2)}.`)
   return parts.join(' ')
 }
 /** Why a line was told, as the end of a sentence starting "Because". */
@@ -70,18 +70,18 @@ function because(why: string, kind: string): string {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'muninn', description: 'Show what secondnature told this session, and why' })
-    void $.ui.open({ id: PANE, title: 'secondnature' })
+    await $.command.register({ name: 'crew', description: 'Show what Tracehare Crew told this session, and why' })
+    void $.ui.open({ id: PANE, title: 'Tracehare Crew' })
     void refresh($)
     // Hooks deliver during a turn; the panel catches up when the turn ends and every half minute.
     $.clock.every(30_000, () => refresh($))
     return next(e)
   })
 
-  on('command.run', { command: 'muninn' }, async $ => {
-    await $.ui.open({ id: PANE, title: 'secondnature' })
+  on('command.run', { command: 'crew' }, async $ => {
+    await $.ui.open({ id: PANE, title: 'Tracehare Crew' })
     await refresh($)
-    return { text: 'secondnature panel opened.' }
+    return { text: 'Tracehare Crew panel opened.' }
   })
 
   on('turn.complete', async ($, e, next) => {
@@ -98,11 +98,11 @@ export const register: Register = on => {
       const missing = error === 'missing'
       return (
         <Box flexDirection="column" gap="sm" padding="md">
-          <Text weight="semibold">secondnature</Text>
-          <Text weight="semibold" color={SIGNAL}>The panel can't run muninn.</Text>
-          <Text wrap="wrap">{missing ? 'Claude Code couldn\'t find the muninn command. Your agents are still told lessons through the hooks; only this panel is affected.' : error}</Text>
-          {missing && <Text dimColor size="footnote" wrap="wrap">To fix it, run npm link in the muninn folder, then start a new session.</Text>}
-          {!missing && <Text dimColor size="footnote" wrap="wrap">Run muninn status in a terminal to see what's wrong.</Text>}
+          <Text weight="semibold">Tracehare Crew</Text>
+          <Text weight="semibold" color={SIGNAL}>The panel can't run Tracehare Crew.</Text>
+          <Text wrap="wrap">{missing ? 'Claude Code couldn\'t find the crew command. Your agents are still told lessons through the hooks; only this panel is affected.' : error}</Text>
+          {missing && <Text dimColor size="footnote" wrap="wrap">To fix it, run npm link in the Tracehare Crew folder, then start a new session.</Text>}
+          {!missing && <Text dimColor size="footnote" wrap="wrap">Run crew status in a terminal to see what's wrong.</Text>}
           <Box flexDirection="row"><Button key="retry" variant="secondary" label="Try again" onPress={() => refresh($)} /></Box>
         </Box>
       )
@@ -122,7 +122,7 @@ export const register: Register = on => {
     const header = (
       <Box key="header" flexDirection="column" gap="sm">
         <Box flexDirection="row" gap="sm" alignItems="center">
-          <Text weight="semibold">secondnature</Text>
+          <Text weight="semibold">Tracehare Crew</Text>
           <Box flexGrow={1} flexShrink={1}><Text dimColor size="footnote" wrap="truncate-end">{data.repoShort}{data.branch ? ` · ${data.branch}` : ''}</Text></Box>
         </Box>
         {/* The setting on a row of its own: beside the name it doesn't fit a narrow pane. */}
@@ -132,7 +132,7 @@ export const register: Register = on => {
             key="dial"
             value={data.dial}
             options={(Object.keys(DIAL_LABEL) as (keyof typeof DIAL_LABEL)[]).map(k => ({ value: k, label: DIAL_LABEL[k] }))}
-            onSelect={v => act($, ['dial', v], `secondnature now speaks up ${DIAL_LABEL[v as keyof typeof DIAL_LABEL]} here.`)}
+            onSelect={v => act($, ['dial', v], `Tracehare Crew now speaks up ${DIAL_LABEL[v as keyof typeof DIAL_LABEL]} here.`)}
           />
         </Box>
       </Box>
@@ -166,7 +166,7 @@ export const register: Register = on => {
         caption(`Loop caught · ${ago(loop.at)}`, SIGNAL),
         <Text key="t" weight="semibold" wrap="wrap">{loop.name} failed {loop.n} times the same way.</Text>,
         loop.err ? <Text key="e" dimColor size="footnote" wrap="wrap">Same error each time: {loop.err}</Text> : null,
-        loop.told ? <Text key="told" wrap="wrap">secondnature told your agent to stop retrying and read the error.</Text> : null,
+        loop.told ? <Text key="told" wrap="wrap">Tracehare Crew told your agent to stop retrying and read the error.</Text> : null,
         loop.tokens > 200 ? <Text key="cost" dimColor size="footnote">About {loop.tokens.toLocaleString('en-GB')} tokens went on the repeats.</Text> : null,
         <Box key="b" flexDirection="row" gap="sm">
           <Button key="loop-scan" variant="primary" label={data.scanning ? 'Checking…' : 'Find a lesson in it'} onPress={() => act($, ['scan'])} />
@@ -194,14 +194,14 @@ export const register: Register = on => {
         <Text key="route" dimColor size="footnote">If kept: told {lesson.route}.</Text>,
         <Box key="b" flexDirection="row" gap="sm" alignItems="center">
           <Button key={`keep-${lesson.id}`} variant="primary" hotkey="1" label="Keep" onPress={() => act($, ['keep', lesson.id], 'Kept. Agents are told from their next session.')} />
-          <Button key={`reject-${lesson.id}`} variant="secondary" hotkey="2" label="Don't keep" onPress={() => act($, ['reject', lesson.id], "Not kept. secondnature won't suggest it again.")} />
+          <Button key={`reject-${lesson.id}`} variant="secondary" hotkey="2" label="Don't keep" onPress={() => act($, ['reject', lesson.id], "Not kept. Tracehare Crew won't suggest it again.")} />
         </Box>,
       ])
     } else if (firstRun) {
       todo = (
         <Box key="first" flexDirection="column" gap="sm">
           <Text weight="semibold">Nothing to tell your agent yet.</Text>
-          <Text wrap="wrap">secondnature reads your sessions and suggests lessons from what you repeat, correct, or what keeps failing. It also keeps a short summary of where each branch stands.</Text>
+          <Text wrap="wrap">Tracehare Crew reads your sessions and suggests lessons from what you repeat, correct, or what keeps failing. It also keeps a short summary of where each branch stands.</Text>
           <Text dimColor size="footnote" wrap="wrap">{data.sessionsHere ? `It has seen ${plural(data.sessionsHere, 'session')} here. ` : ''}Suggestions usually start after 2 or 3.</Text>
           <Box flexDirection="row"><Button key="scan" variant="primary" label={data.scanning ? 'Checking your sessions…' : 'Check my sessions now'} onPress={() => act($, ['scan'])} /></Box>
         </Box>
@@ -212,7 +212,7 @@ export const register: Register = on => {
       <Box key="told" flexDirection="column" gap="sm">
         {caption(`Told this session · ${data.receipt.length}`)}
         {data.receipt.length === 0 && (
-          <Text dimColor size="footnote" wrap="wrap">{data.dial === 'quiet' ? 'Nothing: secondnature speaks only when asked.' : 'Nothing yet. secondnature speaks at the start, and when a word or a failed command matches.'}</Text>
+          <Text dimColor size="footnote" wrap="wrap">{data.dial === 'quiet' ? 'Nothing: Tracehare Crew speaks only when asked.' : 'Nothing yet. Tracehare Crew speaks at the start, and when a word or a failed command matches.'}</Text>
         )}
         {data.receipt.slice(0, 6).map(x => (
           <Box key={`${x.kind}-${x.id}`} flexDirection="column" gap="xs">
@@ -245,7 +245,7 @@ export const register: Register = on => {
       <Box key="waiting" flexDirection="column" gap="xs">
         {caption(`New lessons · ${data.waiting.count}`)}
         <Text dimColor size="footnote" wrap="wrap">Agents aren't told these until you keep them.</Text>
-        <Box flexDirection="row"><Button key="review-all" plain label="Review in secondnature ↗" onPress={() => act($, ['ui', '--detach'], 'Opened secondnature in your browser.')} /></Box>
+        <Box flexDirection="row"><Button key="review-all" plain label="Review in Tracehare Crew ↗" onPress={() => act($, ['ui', '--detach'], 'Opened Tracehare Crew in your browser.')} /></Box>
       </Box>
     )
 
@@ -253,7 +253,7 @@ export const register: Register = on => {
       <Box key="week" flexDirection="column" gap="xs">
         {caption('This week')}
         <Text dimColor size="footnote" wrap="wrap">{weekSentence(data.week)}</Text>
-        {todoIsLesson && data.waiting.count > 1 && <Box flexDirection="row"><Button key="review-more" plain label={`Review all ${data.waiting.count} in secondnature ↗`} onPress={() => act($, ['ui', '--detach'], 'Opened secondnature in your browser.')} /></Box>}
+        {todoIsLesson && data.waiting.count > 1 && <Box flexDirection="row"><Button key="review-more" plain label={`Review all ${data.waiting.count} in Tracehare Crew ↗`} onPress={() => act($, ['ui', '--detach'], 'Opened Tracehare Crew in your browser.')} /></Box>}
       </Box>
     )
 

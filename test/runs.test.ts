@@ -87,7 +87,7 @@ describe("Claude Code agent teams", () => {
     ]);
     expect(s.events.filter((e) => e.k === "typed").map((e) => e.k === "typed" && e.text)).toEqual(["build the app with a team"]);
   });
-  it("name teammates' sessions from muninn's team hooks, and show finished tasks as handoffs", async () => {
+  it("name teammates' sessions from Tracehare Crew's team hooks, and show finished tasks as handoffs", async () => {
     const { openDb } = await import("../src/store/db.js");
     const { applyTeam, buildRuns, teamFacts } = await import("../src/workflow/runs.js");
     const db = await openDb();

@@ -8,7 +8,7 @@ import { listRuns, REVIEWER, type Run } from "./runs.js";
  * Did a role's lesson work? Compares the runs before the lesson went live with the runs since, for that role:
  *   a role that does the work (a builder): fixes it made later, plus work sent back to it, per run it was in;
  *   a role that checks work (a reviewer, checker, qa): fixes still needed after it approved, per approval.
- * Also says whether the role was told: a Claude Code subagent when muninn's hook sent it, an Antigravity agent
+ * Also says whether the role was told: a Claude Code subagent when Tracehare Crew's hook sent it, an Antigravity agent
  * when the lesson is in its worktree's rules file.
  */
 export type RoleEffect = {
@@ -47,7 +47,7 @@ async function inRulesFile(db: Client, repo: string, role: string, text: string)
   if (!root) return false;
   const needle = text.slice(0, 60);
   for (const dir of [join(root, ".worktrees", role), join(root, ".claude", "worktrees", role), join(root, "worktrees", role)])
-    for (const f of [join(dir, ".agents", "rules", "muninn.md"), join(dir, ".cursor", "rules", "muninn.mdc")])
+    for (const f of [join(dir, ".agents", "rules", "crew.md"), join(dir, ".cursor", "rules", "crew.mdc")])
       if (existsSync(f) && readFileSync(f, "utf8").includes(needle)) return true;
   return false;
 }
@@ -69,7 +69,7 @@ export async function roleEffects(db: Client, repo: string | null, reader: "agen
     let verdict: RoleEffect["verdict"]; let summary: string;
     const was = `${fmt(before.rate)} per ${unit} in ${before.runs} run(s) before`;
     if (!after.runs) { verdict = "no_runs_yet"; summary = `No runs with ${agentName(role)} since ${reader === "agent" ? "the engineer" : "you"} kept it, so nothing to compare yet. Before: ${was.replace(/ before$/, "")}.`; }
-    else if (!subagent && !rulesFile) { verdict = "not_told"; summary = `${agentName(role).replace(/^./, c => c.toUpperCase())} hasn't been told: no ${role} subagent got it from muninn's hook, and it isn't in the ${role} worktree's rules file. Turn on rules for this repo, or check the worktree is named "${role}".`; }
+    else if (!subagent && !rulesFile) { verdict = "not_told"; summary = `${agentName(role).replace(/^./, c => c.toUpperCase())} hasn't been told: no ${role} subagent got it from Tracehare Crew's hook, and it isn't in the ${role} worktree's rules file. Turn on rules for this repo, or check the worktree is named "${role}".`; }
     else if (before.rate !== null && after.rate !== null && after.rate < before.rate) {
       verdict = after.runs < 2 ? "too_early" : "working";
       summary = `${verdict === "working" ? "Working" : "Looks better, but only 1 run so far"}: ${measureText} went from ${was} to ${fmt(after.rate)} in ${after.runs} run(s) since.`;

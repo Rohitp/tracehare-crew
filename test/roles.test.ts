@@ -55,11 +55,11 @@ describe("lessons for a role", () => {
     for (const w of ["builder", "reviewer"]) execFileSync("git", ["-C", root, "worktree", "add", "-q", join(root, ".worktrees", w)]);
     const r = await enableAntigravity(db, repo);
     expect(r?.worktrees).toHaveLength(2);
-    const rules = (folder: string) => readFileSync(join(folder, ".agents", "rules", "muninn.md"), "utf8");
+    const rules = (folder: string) => readFileSync(join(folder, ".agents", "rules", "crew.md"), "utf8");
     expect(rules(join(root, ".worktrees", "builder"))).toContain("run migrate");
     expect(rules(join(root, ".worktrees", "reviewer"))).not.toContain("run migrate");
     expect(rules(root)).not.toContain("run migrate");
-    expect(existsSync(join(root, ".worktrees", "reviewer", ".agents", "rules", "muninn.md"))).toBe(true);
+    expect(existsSync(join(root, ".worktrees", "reviewer", ".agents", "rules", "crew.md"))).toBe(true);
   });
 });
 

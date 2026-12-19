@@ -1,5 +1,5 @@
 {
-  "name": "secondnature",
+  "name": "tracehare-crew",
   "version": "0.2.0",
   "description": "Teach your coding agents something once and it becomes second nature: lessons from your past Claude Code, Codex and Cursor sessions, told to agents when they matter.",
   "license": "MIT",
@@ -14,30 +14,30 @@
     "lessons",
     "hooks"
   ],
-  "homepage": "https://github.com/Rohitp/secondnature#readme",
+  "homepage": "https://github.com/Rohitp/tracehare-crew",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Rohitp/secondnature.git"
+    "url": "https://github.com/Rohitp/tracehare-crew"
   },
   "bugs": {
-    "url": "https://github.com/Rohitp/secondnature/issues"
+    "url": "https://github.com/Rohitp/tracehare-crew"
   },
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "bin": {
-    "secondnature": "dist/cli.js",
+    "crew": "dist/cli.js",
     "muninn": "dist/cli.js"
   },
   "files": [
     "dist",
     ".claude-plugin",
-    "mods/muninn-panel/.claude-plugin",
-    "mods/muninn-panel/.mcp.json",
-    "mods/muninn-panel/hooks",
-    "mods/muninn-panel/types",
-    "mods/muninn-panel/README.md"
+    "mods/crew-panel/.claude-plugin",
+    "mods/crew-panel/.mcp.json",
+    "mods/crew-panel/hooks",
+    "mods/crew-panel/types",
+    "mods/crew-panel/README.md"
   ],
   "scripts": {
     "build": "tsc && node scripts/copy-assets.mjs",

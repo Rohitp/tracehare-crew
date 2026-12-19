@@ -32,7 +32,7 @@ const SIGNAL: Record<string, string> = {
   promised: "An agent promised this after a mistake",
   sent_back: "Learned from work one agent sent back to another",
   missed: "Learned from work fixed after an agent approved it",
-  unanswered: "Answers a question agents asked muninn more than once and found nothing",
+  unanswered: "Answers a question agents asked Tracehare Crew more than once and found nothing",
   steered: "You steered agents toward this in a long session",
   noticed: "Noticed in a long session",
 };
@@ -55,7 +55,7 @@ export async function originOf(db: Client, l: { id: string; source: string; sign
 /**
  * Searches lessons in every repo, with this repo first. Matches words in the lesson, its plain line and
  * its questions, and meaning against the lesson and the questions it answers. Results merged by rank.
- * Agents (muninn ask) only ever see kept items. The UI can include waiting ones, marked.
+ * Agents (crew ask) only ever see kept items. The UI can include waiting ones, marked.
  */
 /** A word without its ending, for matching "fails" to "failing": the start of the word, at least four letters. */
 export const stem = (w: string) => { const b = w.replace(/(ing|ed|es|s)$/, ""); return b.length >= 4 ? b : w; };
@@ -116,7 +116,7 @@ export async function askData(db: Client, q: string, here: string | null, opts: 
 
 export async function ask(args: string[]) {
   const q = args.filter((a) => !a.startsWith("--")).join(" ").trim();
-  if (!q) { console.error('Usage: muninn ask "question"'); process.exitCode = 1; return; }
+  if (!q) { console.error('Usage: crew ask "question"'); process.exitCode = 1; return; }
   // A person at a terminal gets a written answer with its sources; agents and scripts get the matches to read.
   if ((await import("../store/queries.js")).whoIsAsking().tool === "terminal" && !args.includes("--matches")) { if (await writtenAnswer(q, args.includes("--more"))) return; }
   const db = await openDb(); const t0 = Date.now(); const repo = repoIdentity(process.cwd());
@@ -136,7 +136,7 @@ export async function ask(args: string[]) {
   console.log(out);
 }
 
-/** The written answer, per the design's "muninn ask": the answer, then where it came from, then how to follow up. One call to your Claude. */
+/** The written answer, per the design's "crew ask": the answer, then where it came from, then how to follow up. One call to your Claude. */
 async function writtenAnswer(q: string, more: boolean): Promise<boolean> {
   const { pickRunner, saveUsage } = await import("../learn/writer.js");
   const { modelCached, loadEmbedder } = await import("../embed/model.js");
@@ -155,7 +155,7 @@ async function writtenAnswer(q: string, more: boolean): Promise<boolean> {
   finally { if (live) process.stdout.write("\r\x1b[2K"); await saveUsage(db, runner, "answer").catch(() => {}); }
   await db.execute({ sql: "INSERT OR REPLACE INTO meta (key,value) VALUES (?,?)", args: [key, r.thread] });
   const a = r.answer;
-  if (!a.answer) { console.log(`Nothing secondnature keeps answers that${repo ? ` in ${repo.split("/").pop()}` : ""}.\n${t.c.dim("It knows what's in your lessons, branch plans and past sessions.")}`); return true; }
+  if (!a.answer) { console.log(`Nothing Tracehare Crew keeps answers that${repo ? ` in ${repo.split("/").pop()}` : ""}.\n${t.c.dim("It knows what's in your lessons, branch plans and past sessions.")}`); return true; }
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "");
   const cited = new Set([...a.answer.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])));
   const from = (cited.size ? a.sources.filter((s) => cited.has(s.n)) : a.sources).slice(0, 5);
@@ -170,6 +170,6 @@ async function writtenAnswer(q: string, more: boolean): Promise<boolean> {
     return s.kind === "session" ? head : `${head}: ${one.length > 50 ? `${one.slice(0, one.lastIndexOf(" ", 49) > 25 ? one.lastIndexOf(" ", 49) : 49)}…` : one}`;
   };
   if (from.length) { console.log(t.c.dim("From")); for (const s of from) console.log(`  ${t.c.dim(t.pad(`[${s.n}] ${date(s.date)}`, 12))}${what(s)}`); console.log(""); }
-  console.log(`Ask a follow-up: ${t.c.cmd('muninn ask --more "…"')}`);
+  console.log(`Ask a follow-up: ${t.c.cmd('crew ask --more "…"')}`);
   return true;
 }

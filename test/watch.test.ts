@@ -13,7 +13,7 @@ const step = (context: number, cmd?: string) => ({
     content: cmd ? [{ type: "tool_use", id: "t", name: "Bash", input: { command: cmd } }] : [{ type: "text", text: "ok" }] },
 });
 const wait = "end=$((SECONDS+170)); until grep -q '^exit' /tmp/ci.log; do sleep 10; done";
-/** Pads a transcript past the size where muninn starts reading it. */
+/** Pads a transcript past the size where Tracehare Crew starts reading it. */
 const padding = Array.from({ length: 300 }, () => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t", content: "x".repeat(2500) }] } }));
 
 describe("watching a session while it runs", () => {
@@ -42,7 +42,7 @@ describe("watching a session while it runs", () => {
     expect(first).toContain("re-running a check 3 times");
     expect(await watchSession(input, () => openDb())).toBeNull();
     const notes = await recentNotes(await openDb(), repoIdentity(repoDir)!);
-    expect(notes[0]).toMatchObject({ who: "muninn on Milestone 17", branch: "m17" });
+    expect(notes[0]).toMatchObject({ who: "Tracehare Crew on Milestone 17", branch: "m17" });
     expect(notes[0]!.text).toContain("Carries about 440k of context on every step");
   });
 

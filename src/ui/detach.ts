@@ -11,8 +11,8 @@ const openLink = (link: string) => {
 };
 
 /**
- * Starts `muninn ui` in the background, or reuses the one already running, and returns its link.
- * Used by `muninn setup` and by the Claude Code panel's "Open muninn" button.
+ * Starts `crew ui` in the background, or reuses the one already running, and returns its link.
+ * Used by `crew setup` and by the Claude Code panel's "Open Tracehare Crew" button.
  */
 export async function uiDetached(opts: { open?: boolean; tab?: string } = {}): Promise<string> {
   const home = ensureHome();
@@ -39,5 +39,5 @@ export async function uiDetached(opts: { open?: boolean; tab?: string } = {}): P
     }
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error(`muninn ui didn't start. See ${out}.`);
+  throw new Error(`crew ui didn't start. See ${out}.`);
 }

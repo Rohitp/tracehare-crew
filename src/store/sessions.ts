@@ -99,7 +99,7 @@ export async function indexSessions(db: Client, sessions: Session[], embed: Embe
   return res;
 }
 
-/** Where muninn keeps compressed copies of logs, so they outlive the tool's own clean-up (30 days for Claude Code). */
+/** Where Tracehare Crew keeps compressed copies of logs, so they outlive the tool's own clean-up (30 days for Claude Code). */
 export const archiveDir = () => join(ensureHome(), "archive");
 
 /** Copies new and grown Claude Code and Codex logs into the archive, compressed. Returns how many were copied. */
@@ -124,7 +124,7 @@ export async function archiveLogs(db: Client): Promise<number> {
   return n;
 }
 
-/** Archived copies whose original log is gone: the sessions only muninn still has. */
+/** Archived copies whose original log is gone: the sessions only Tracehare Crew still has. */
 export function archivedOnly(): { tool: "claude" | "codex"; file: string; original: string }[] {
   const roots = logRoots();
   const out: { tool: "claude" | "codex"; file: string; original: string }[] = [];

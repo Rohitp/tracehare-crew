@@ -221,7 +221,7 @@ describe("records and prompts", () => {
     for (const t of ["How is it going?", "Add a sum() util with tests.", "okay", "always " + "x".repeat(1000)])
       expect(soundsLikeRuleOrCorrection(t), t).toBe(false);
   });
-  it("tells a starting subagent when to record, since it never sees muninn's connect instructions", async () => {
+  it("tells a starting subagent when to record, since it never sees Tracehare Crew's connect instructions", async () => {
     const cwd = tmp();
     execFileSync("git", ["init", "-q", "-b", "topic", cwd]);
     const told = await deliver(db, "codex", { cwd, session_id: "s", hook_event_name: "SubagentStart", agent_type: "reviewer" });

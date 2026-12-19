@@ -25,6 +25,6 @@ export type PanelView = { data: PanelData | null; error: string | null; marked: 
 
 declare module 'claude-code' {
   interface PluginState {
-    'muninn-panel': { view: Shaped<PanelView> }
+    'crew-panel': { view: Shaped<PanelView> }
   }
 }

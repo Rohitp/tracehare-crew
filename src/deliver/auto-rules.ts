@@ -7,8 +7,8 @@ import { repoRoot } from "./local-file.js";
 
 /**
  * Cursor and Antigravity have no hooks, so their agents only hear lessons through rules files in the repo.
- * Once muninn sees you use one of them in a repo, it turns those files on there by itself and says so on the page.
- * If you turn them off, muninn remembers and never turns them back on for that repo.
+ * Once Tracehare Crew sees you use one of them in a repo, it turns those files on there by itself and says so on the page.
+ * If you turn them off, Tracehare Crew remembers and never turns them back on for that repo.
  */
 export type RulesTool = "cursor" | "antigravity";
 export const RULES_TOOLS: RulesTool[] = ["cursor", "antigravity"];
@@ -41,7 +41,7 @@ export async function autoTurnOn(db: Client, byRepo: Map<string, Session[]>): Pr
   return out;
 }
 
-/** Whether each tool's rules are on in a repo, and when muninn turned them on by itself (null if you did). */
+/** Whether each tool's rules are on in a repo, and when Tracehare Crew turned them on by itself (null if you did). */
 export async function rulesState(db: Client, repo: string): Promise<Record<RulesTool, { on: boolean; auto: string | null }>> {
   const out = {} as Record<RulesTool, { on: boolean; auto: string | null }>;
   for (const tool of RULES_TOOLS) {
@@ -56,7 +56,7 @@ export async function rulesMissing(db: Client, repo: string, tool: RulesTool): P
   if (!(await (await mod(tool)).enabled(db)).includes(repo)) return false;
   const root = await repoRoot(db, repo);
   if (!root || !existsSync(root)) return false;
-  return !existsSync(tool === "cursor" ? join(root, ".cursor", "rules", "muninn.mdc") : join(root, ".agents", "rules", "muninn.md"));
+  return !existsSync(tool === "cursor" ? join(root, ".cursor", "rules", "crew.mdc") : join(root, ".agents", "rules", "crew.md"));
 }
 
 /** You turning rules on or off. Off is remembered, so a later session doesn't turn them back on. */

@@ -9,7 +9,7 @@ import { OWN_RUN_MARK } from "../logs/types.js";
 import { redact } from "../privacy/redact.js";
 import { propose, registerApplier } from "./store.js";
 
-/** Instruction files agents read in a repo. CLAUDE.local.md is left out: muninn writes part of it itself. */
+/** Instruction files agents read in a repo. CLAUDE.local.md is left out: Tracehare Crew writes part of it itself. */
 const FILES = ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md"];
 const MAX_FILE = 12_000, MAX_SKILLS = 8;
 export const MAX_EDITS = 5;
@@ -54,7 +54,7 @@ Propose at most ${MAX_EDITS} edits, only where the evidence shows the files are 
 - add a short line for something agents had to be told again and again in this repo (from "kept lessons" or "moments");
 - fix or remove a line the "stale" list or the moments show is wrong;
 - correct a skill's steps where the moments show a different command works.
-Don't restate what a file already says, don't add general advice, don't touch text between muninn markers, and don't propose anything in "rejected" (the engineer said no to those). Keep each edit small, in the file's own style. Return [] if nothing is clearly worth changing.
+Don't restate what a file already says, don't add general advice, don't touch text between Tracehare Crew markers, and don't propose anything in "rejected" (the engineer said no to those). Keep each edit small, in the file's own style. Return [] if nothing is clearly worth changing.
 
 Each edit: {"file": one of the file names given, "action": "add" (append "text" to the end), "replace" (swap "find" for "text") or "remove" (delete "find"), "find": exact text copied from the file, appearing once, or null for add, "text": the new text or null for remove, "why": one plain sentence naming the evidence}.
 

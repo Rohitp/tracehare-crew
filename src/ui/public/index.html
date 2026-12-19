@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>secondnature · muninn</title>
+<title>Tracehare Crew</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/bundle.css"><link rel="stylesheet" href="/sn.css">
 </head><body class="th"><div class="sn-root"><div class="sn-app">
-<nav class="sn-nav" aria-label="secondnature"></nav>
+<nav class="sn-nav" aria-label="Tracehare Crew"></nav>
 <div class="sn-col"><header class="sn-top"></header><div id="notices"></div><div id="error" role="alert"></div>
 <main class="sn-main"></main></div></div></div>
 <script src="/hare.js"></script>
@@ -90,11 +90,11 @@ const words = {
   ],
   none: [
     "only when searched",
-    "Never told on its own. Agents find it when they ask muninn, and Ask uses it in answers.",
+    "Never told on its own. Agents find it when they ask Tracehare Crew, and Ask uses it in answers.",
   ],
   file: [
     "as a setting or a file",
-    "muninn changes the tool's settings, CLAUDE.md or AGENTS.md, so agents using the tool follow it without being told.",
+    "Tracehare Crew changes the tool's settings, CLAUDE.md or AGENTS.md, so agents using the tool follow it without being told.",
   ],
   sub: ["subagent", "An agent another agent started for one small job. It ends when the job is done."],
   back: [
@@ -120,14 +120,14 @@ async function api(route, args = {}, body) {
   try {
     const r = await fetch("/api/" + route + "?" + new URLSearchParams({ repo, ...args }), {
       signal: controller.signal,
-      headers: { "x-muninn-token": "__TOKEN__", "content-type": "application/json" },
+      headers: { "x-crew-token": "__TOKEN__", "content-type": "application/json" },
       ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
     });
     const result = await r.json();
     if (!r.ok) throw Error(result.error);
     return result;
   } catch (e) {
-    if (controller.signal.aborted) throw Error("muninn took too long to answer.");
+    if (controller.signal.aborted) throw Error("Tracehare Crew took too long to answer.");
     throw e;
   } finally { clearTimeout(timeout); }
 }
@@ -157,7 +157,7 @@ async function post(route, body = {}) {
 }
 function error(e) {
   $("#error").innerHTML =
-    `<div class="sn-line">${esc(/^(muninn took |This |That |Every session|Enter |The file|A lesson|Open Codex|Choose |Pick |Run )/.test(e.message) ? e.message : "Couldn't finish that. Check that muninn is running and try again.")} ${btn("reload", "Reload the page", "quiet")}</div>`;
+    `<div class="sn-line">${esc(/^(Tracehare Crew took |This |That |Every session|Enter |The file|A lesson|Open Codex|Choose |Pick |Run )/.test(e.message) ? e.message : "Couldn't finish that. Check that Tracehare Crew is running and try again.")} ${btn("reload", "Reload the page", "quiet")}</div>`;
 }
 const reviewCount = () => queue.length + data.added.length;
 const waiting = () => data.board?.waiting || data.working.filter((w) => w.state === "waiting" && w.from === "note");
@@ -178,7 +178,7 @@ function shell() {
     `<a class="sn-nav__item" href="#${p}" ${page === p || (p === "lessons" && page === "lesson") || (p === "agents" && page === "run") ? 'aria-current="page"' : ""}>${cap(p)}${n ? `<span class="sn-flag">${esc(n)}</span>` : ""}</a>`;
   const picker = `<label class="sn-scope"><span class="th-cap">Showing</span><select aria-label="Showing repos" data-control="repo">${options({ "": "All repos", ...(repo ? {[repo]:repo} : {}), ...Object.fromEntries(data.repos.filter((r) => !s.ignored.includes(r.id)).map((r) => [r.id, r.id])) }, repo)}</select></label>`;
   update($("nav"),
-    link("home", 'secondnature <span class="th-mono">muninn</span>', "sn-brand") +
+    link("home", 'Tracehare <span class="th-mono">Crew</span>', "sn-brand") +
     picker +
     `<div class="sn-nav__list">${item("home")}${item("agents", wait && wait + " waiting for you")}${item("review", reviewCount())}${item("lessons")}${item("branches")}</div><div class="sn-nav__foot">${item("connections", flag)}${item("settings")}<div class="sn-nav__note">${!data.base ? "" : scan.running ? "Reading sessions…" : scan.lastLearn ? "Read your sessions " + date(scan.lastLearn, true) + "." : "No sessions read yet."}</div></div>`);
   if (oldCount && oldCount !== String(reviewCount())) $('a[href="#review"] .sn-flag')?.classList.add("updated");
@@ -193,10 +193,10 @@ function shell() {
 }
 function notice(a, stalled) {
   if (!a) return "";
-  const cmd = stalled ? "muninn learn" : a.command;
+  const cmd = stalled ? "crew learn" : a.command;
   const copy = cmd ? btn("copy", "Copy the command", "outline", cmd) : "";
   if (!stalled && !a.blocked) return `<div class="sn-line sn-fallback">${esc(a.words).replace(/`([^`]+)`/g, "<code>$1</code>")} ${copy} ${btn("retry", "Try again now", "quiet")}</div>`;
-  const title = stalled ? `muninn hasn't read your sessions since ${date(a.since, true)}.` : "The LLM that writes lessons is paused.";
+  const title = stalled ? `Tracehare Crew hasn't read your sessions since ${date(a.since, true)}.` : "The LLM that writes lessons is paused.";
   const details = stalled ? "<b>" + title + "</b><br>" + count(a.changed, "session") + " changed. Run <code>" + cmd + "</code> to catch up."
     : esc(a.words).replace(/`([^`]+)`/g, "<code>$1</code>");
   const full = ["home", "connections"].includes(page);
@@ -204,7 +204,7 @@ function notice(a, stalled) {
   if (!full) return line;
   return (
     line +
-    `<section id="${stalled ? "scan" : "ai"}" class="sn-notice"><div class="sn-notice__text">${details}<details><summary>What else still works</summary><div>Agents still get the lessons you kept. You can search what muninn has read.</div></details></div><div class="sn-notice__acts">${copy}${stalled ? btn("scan", "Read sessions now") : btn("retry", "Try again now")}</div></section>`
+    `<section id="${stalled ? "scan" : "ai"}" class="sn-notice"><div class="sn-notice__text">${details}<details><summary>What else still works</summary><div>Agents still get the lessons you kept. You can search what Tracehare Crew has read.</div></details></div><div class="sn-notice__acts">${copy}${stalled ? btn("scan", "Read sessions now") : btn("retry", "Try again now")}</div></section>`
   );
 }
 function summary() {
@@ -212,7 +212,7 @@ function summary() {
     n = c.worked + c.came_back + c.too_early;
   const pending = data.impact.unchecked;
   const result = n
-    ? `You kept ${count(n, "lesson")}. ${c.worked} stopped the problem they were kept for. ${c.came_back} came back.${c.too_early ? ` For ${c.too_early}, muninn can't tell yet. There aren't enough sessions to check.` : ""}`
+    ? `You kept ${count(n, "lesson")}. ${c.worked} stopped the problem they were kept for. ${c.came_back} came back.${c.too_early ? ` For ${c.too_early}, Tracehare Crew can't tell yet. There aren't enough sessions to check.` : ""}`
     : "No lessons kept yet.";
   if (!pending) return result;
   return result + (pending === 1
@@ -311,7 +311,7 @@ function home() {
           `<span class="sn-meta"><span>${date(s.ended_at, true)}</span>${mark(s.tool)}<span>${short(s.repo)}</span><span>told ${count(s.told, "lesson")}</span></span>`,
           `<div data-wrong="${esc(s.id)}"></div>`,
         ),
-      ) || "No sessions read yet. Run <code>muninn learn</code> to read your sessions.",
+      ) || "No sessions read yet. Run <code>crew learn</code> to read your sessions.",
     )) +
     region("impact", () => sec("Did the lessons work?", summary(), link("lessons", "See all lessons")))
   );
@@ -469,7 +469,7 @@ function review() {
   if (!l)
     return (
       top +
-      `<div class="sn-next"><div><h2 class="sn-next__say">Nothing left to review.</h2><p>${[...new Set(choices.map((c) => c.label))].map((label) => choices.filter((c) => c.label === label).length + " " + label.toLowerCase()).join(" ") || "Suggestions will appear here after muninn reads your sessions."}</p></div>${picture("settled")}</div>`
+      `<div class="sn-next"><div><h2 class="sn-next__say">Nothing left to review.</h2><p>${[...new Set(choices.map((c) => c.label))].map((label) => choices.filter((c) => c.label === label).length + " " + label.toLowerCase()).join(" ") || "Suggestions will appear here after Tracehare Crew reads your sessions."}</p></div>${picture("settled")}</div>`
     );
   if (!l.ready) return top + (states.review?.lastCard ? `<div inert>${states.review.lastCard}</div>` : "") + addedCards();
   const t = l.target,
@@ -499,7 +499,7 @@ function review() {
         "Kept on " + kept(t),
       );
     else
-      body += `<p class="sn-row__sub">Can it be checked? ${["confused", "friction"].includes(l.signal) ? "Can’t tell yet. The messages cover different problems." : l.evidence.length ? "muninn checks later sessions for the same problem." : "Can’t tell yet. No examples were saved."}</p>`;
+      body += `<p class="sn-row__sub">Can it be checked? ${["confused", "friction"].includes(l.signal) ? "Can’t tell yet. The messages cover different problems." : l.evidence.length ? "Tracehare Crew checks later sessions for the same problem." : "Can’t tell yet. No examples were saved."}</p>`;
   }
   if (editing === true) body += editor(l.after, t ? null : how);
   else
@@ -719,7 +719,7 @@ function connections() {
   return (
     head("Connections", "How agents in each tool get your lessons, and whether that is working.") +
     sec(
-      "The LLM that writes muninn's notes and lessons",
+      "The LLM that writes Tracehare Crew's notes and lessons",
       '<div class="sn-writer">' +
         join(s.writerStates, ({ name, label, state }) => {
           const u = s.usage.find(x => x.provider === (name === "api" ? "api:" + s.apiProvider : name));
@@ -747,13 +747,13 @@ function connections() {
             fix = state?.setup
               ? btn("codex", state.state === "Needs repair" ? "Repair Codex connection" : "Set up Codex")
               : state
-                ? "In Codex, open Settings → Hooks and approve muninn’s entries. " + btn("reload", "Check again")
+                ? "In Codex, open Settings → Hooks and approve Tracehare Crew’s entries. " + btn("reload", "Check again")
                 : "Open Codex on this Mac first. " + btn("reload", "Check again");
           else if (rules)
             fix = repo
               ? btn("rules", state?.missing ? "Restore rules file" : "Set up " + tools[t][1], "outline", t)
               : btn("pick", "Choose a repo", "quiet");
-          else fix = btn("copy", "Copy the setup command", "outline", "muninn setup");
+          else fix = btn("copy", "Copy the setup command", "outline", "crew setup");
         }
         return `<div class="sn-conn"><div>${mark(t)}</div><div><b>${esc(status)}</b><div class="sn-row__sub">${how}<br>${last ? "Last told " + date(last.at, true) + "." : "Can't tell when. No record of a lesson yet."}</div></div><div>${fix}</div></div>`;
       }),
@@ -768,7 +768,7 @@ function writerSettings(s) {
     setting(esc(label), esc(state), s.writerFromEnv ? "Order set in the terminal." :
       (i ? btn("move-up", "Move up", "quiet", i) : "") +
       (i < s.writerStates.length - 1 ? btn("move-down", "Move down", "quiet", i) : ""))) +
-    '<p>With an API key, muninn sends excerpts of your session logs (with secrets it can spot removed) to that provider to write lessons and summaries. The provider bills you per use.</p>' +
+    '<p>With an API key, Tracehare Crew sends excerpts of your session logs (with secrets it can spot removed) to that provider to write lessons and summaries. The provider bills you per use.</p>' +
     setting("API provider", "Changing providers clears the model choice.",
       `<select aria-label="API provider" data-control="apiProvider">${options({ anthropic: "Anthropic", openai: "OpenAI", openrouter: "OpenRouter" }, s.apiProvider)}</select>`) +
     setting("Model", s.apiProvider === "anthropic" ? `Leave blank for ${esc(s.defaults.background)} for summaries and ${esc(s.defaults.judge)} for lessons.` : "Choose a model before using this provider.",
@@ -783,9 +783,9 @@ function settings() {
   const groups = {
     writers: "LLM",
     budget: "Lessons",
-    repos: "Repos muninn reads",
+    repos: "Repos Tracehare Crew reads",
     privacy: "Privacy",
-    dial: "When muninn speaks up",
+    dial: "When Tracehare Crew speaks up",
   };
   return (
     head("Settings", "Saved on this Mac, in " + esc(s.home) + ".") +
@@ -816,12 +816,12 @@ function settings() {
                 )
               : k === "privacy"
                 ? setting(
-                    "What muninn keeps",
+                    "What Tracehare Crew keeps",
                     count(s.kept.exchanges, "exchange") + " stored on this Mac in " + esc(s.home) + ".",
                   ) +
                   setting(
                     "Private details",
-                    "muninn hides recognised keys, passwords and email addresses. Redaction can miss sensitive text.",
+                    "Tracehare Crew hides recognised keys, passwords and email addresses. Redaction can miss sensitive text.",
                   ) +
                   setting(
                     "Writing notes",
@@ -830,7 +830,7 @@ function settings() {
                 : setting(
                     repo ? short(repo) : "All repos",
                     "Choose when agents hear lessons.",
-                    `<select data-control="dial" aria-label="When muninn speaks up">${options({ quiet: "Only when asked", start: "At session start", anytime: "At the start and during a session" }, s.dial)}</select>`,
+                    `<select data-control="dial" aria-label="When Tracehare Crew speaks up">${options({ quiet: "Only when asked", start: "At session start", anytime: "At the start and during a session" }, s.dial)}</select>`,
                   )
         }</section>`,
     )}</div></div>`
@@ -902,7 +902,7 @@ function agentTree(b) {
       return `<div class="sn-team__head"><b>${short(a.repo)}${a.branch ? " · " + esc(a.branch) : ""}</b>${live ? link(path("run",live.run),"Read this run so far") : ""}</div>` +
         '<ul class="sn-tree">' + join(list,tree) + "</ul>";
     }) + (b.agents.some(a => !seen.has(a)) ? '<ul class="sn-tree">' + join(b.agents,tree) + "</ul>" : "") : ""), "Recent and waiting agents are shown for context.") +
-    sec("How agents used muninn in the last hour · " + count(b.asks.length,"call"),b.asks.length ? askRows(b.asks) : "No agent called muninn in the last hour.");
+    sec("How agents used Tracehare Crew in the last hour · " + count(b.asks.length,"call"),b.asks.length ? askRows(b.asks) : "No agent called Tracehare Crew in the last hour.");
 }
 function taskView(b) {
   const labels = { expired: "Claim ran out", claimed:"Claimed", open:"Not claimed yet" };
@@ -934,7 +934,7 @@ function agents() {
   return head("Agents",b ? "Done today · " + count(b.done?.count || 0,"item") + " across runs, plan notes, tasks and session hand-offs." : "") +
     region("board", () => (unanswered.length ? sec("Waiting for you · " + count(unanswered.length,"question"),join(unanswered,a => answerCard(a))) : "") +
       agentChart(b.timeline,true)) + region("worktrees", warnings, !states.worktrees?.failed) + region("board", () => (!b.hasRuns && !b.agents.length && !b.tasks.length && !b.done?.count ?
-      '<section class="th-empty"><div class="th-empty__text"><h2>No runs yet.</h2><p>A run shows here when an agent starts in a repo muninn reads. Teams of agents that start each other show as one run, with lines between them.</p><p>See which repos muninn reads</p><code>muninn ui --repos</code></div>' + picture("sit") + '</section>' : "") +
+      '<section class="th-empty"><div class="th-empty__text"><h2>No runs yet.</h2><p>A run shows here when an agent starts in a repo Tracehare Crew reads. Teams of agents that start each other show as one run, with lines between them.</p><p>See which repos Tracehare Crew reads</p><code>crew ui --repos</code></div>' + picture("sit") + '</section>' : "") +
     '<div id="board-body">' + boardBody(b) + '</div>' +
     sec("Last day · " + count(b.last.length,"finished run"),join(b.last,r => row("Ended " + when(r.end) + " · " + short(r.repo) + " · " + esc(r.branch || "Branch not recorded") + " · " + esc(r.roles.join(", ")), "", duration(r.start,r.end),path("run",r.id))) || "No runs finished in the last day."), true);
 }
@@ -1029,7 +1029,7 @@ function run() {
     sec("What went wrong",join(r.problems,h => row(actor(h.from) + (h.back ? " sent the work back to " + esc(agentName(h.to)) : " made a fix after approval") + ".",esc(h.reason),clock(h.at))) +
       records(corrections) + '<p class="th-soft">' + (!r.problems.some(h => !h.back) ? "No fixes after approval. " : "") + (!corrections.length ? "No corrections from you." : "") + "</p>") +
     agentChart(r.timeline) +
-    sec("What muninn told each agent",r.told.length ? `<div class="sn-scroll"><table class="sn-table"><thead><tr><th>Agent</th><th>Told</th><th>When</th><th>Did it help?</th></tr></thead><tbody>${join(r.told,t => `<tr><td>${actor(t.role, t.tool)}</td><td>${esc(t.text)}</td><td>${t.start ? "At the start" : (t.keyword && t.keyword !== "(asked)" ? "When “" + esc(t.keyword) + "” came up, " : "") + clock(t.at)}</td><td>${esc(t.help)}</td></tr>`)}</tbody></table></div>` : "No lessons recorded for this run.") +
+    sec("What Tracehare Crew told each agent",r.told.length ? `<div class="sn-scroll"><table class="sn-table"><thead><tr><th>Agent</th><th>Told</th><th>When</th><th>Did it help?</th></tr></thead><tbody>${join(r.told,t => `<tr><td>${actor(t.role, t.tool)}</td><td>${esc(t.text)}</td><td>${t.start ? "At the start" : (t.keyword && t.keyword !== "(asked)" ? "When “" + esc(t.keyword) + "” came up, " : "") + clock(t.at)}</td><td>${esc(t.help)}</td></tr>`)}</tbody></table></div>` : "No lessons recorded for this run.") +
     join(r.lanes,l => {
       const step = s => {
         const wrong = `<div data-wrong="${esc(s.session)}" data-step="${esc(s.at + " · " + s.text)}"></div>`;
@@ -1042,7 +1042,7 @@ function run() {
         (rest.length ? `<details class="sn-fold"><summary>Show ${count(rest.length,"more step")}</summary>${join(rest,step)}</details>` : "")) ||
         "No individual steps recorded.","Steps grouped, long waits folded");
     }) +
-    sec("What agents asked muninn",askRows(r.asks)) +
+    sec("What agents asked Tracehare Crew",askRows(r.asks)) +
     sec("Decisions on this branch",records(decisions) || "No decisions recorded during this run.");
 }
 const sentOrders = new Set();
@@ -1132,7 +1132,7 @@ function branches() {
       tag(r.kind === "decision" ? word("decision") : esc(r.kind),"soft") + " " + esc(r.text),
       esc(uiReason(r.why)) + (r.quote ? "<br><q>" + esc(r.quote) + "</q>" : ""),by(r)
     )) || "No decisions recorded in the last 7 days.")) +
-    sec("In the repo",p.fileOn ? "muninn also writes this plan to PLAN.md on the branch." : "This plan stays in muninn.") + "</aside></div>";
+    sec("In the repo",p.fileOn ? "Tracehare Crew also writes this plan to PLAN.md on the branch." : "This plan stays in Tracehare Crew.") + "</aside></div>";
 }
 function ask() {
   return (
@@ -1416,7 +1416,7 @@ function load() {
     }
   }
   $("#error").textContent = "";
-  document.title = cap(page) + " · secondnature";
+  document.title = cap(page) + " · Tracehare Crew";
   data = pages.get(key) || { repos:[],scan:{},tools:[],working:[],added:[],suggestions:[] };
   pages.set(key,data);
   if (pages.size > 24) pages.delete(pages.keys().next().value);

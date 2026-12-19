@@ -28,7 +28,7 @@ export function repoIdentity(dir: string): string | null {
 
 /**
  * The repo's main folder for any folder in it: for a linked worktree (.worktrees/reviewer), the folder all its
- * worktrees share. muninn records this one for a repo, so rules files and PLAN.md never land in a worktree.
+ * worktrees share. Tracehare Crew records this one for a repo, so rules files and PLAN.md never land in a worktree.
  */
 export function mainFolder(dir: string): string {
   try {

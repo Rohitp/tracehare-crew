@@ -60,7 +60,7 @@ export async function makeHandoff(db: Client, s: Session, runner: Runner, branch
   if (s.events.filter((e) => e.k === "typed").length < 2) return null;
   const repo = s.cwd ? repoIdentity(s.cwd) : null;
   if (!repo) return null;
-  // A repo you told muninn to leave alone gets no handoff and no plan.
+  // A repo you told Tracehare Crew to leave alone gets no handoff and no plan.
   const { ignoredRepos } = await import("../store/ignore.js");
   if ((await ignoredRepos(db)).has(repo)) return null;
   const branch = s.branch ?? branchHint ?? currentBranch(s.cwd) ?? "unknown";
@@ -96,10 +96,10 @@ export function age(iso: string, now = Date.now()): string {
 /** The handoff as the next session reads it. An old one is still given, with its age and a nudge to check what changed since. */
 export const handoffText = (h: Handoff, staleDays = 7, now = Date.now()) => {
   const old = now - Date.parse(h.created_at) > staleDays * 86_400_000;
-  // When muninn can't write notes, a newer session may have left none: say so, so the agent doesn't take this one as current.
+  // When Tracehare Crew can't write notes, a newer session may have left none: say so, so the agent doesn't take this one as current.
   const out = aiOut();
   const paused = out ? `The LLM that writes notes is paused (${out.kind === "auth" ? out.provider === "api" ? "the key was refused" : "its login has expired" : out.kind === "rate" ? "rate-limited" : "out of usage"}), so later sessions may have no note and this one may be behind. Tell the engineer if they rely on it. ${writersWords()}\n` : "";
-  return `${paused}Where the last session on branch ${h.branch} left off (${TOOL_NAMES[h.tool] ?? h.tool}, ${age(h.created_at, now)}). Written by muninn from that session's log. Check it against the code before relying on it${old ? `. It's ${age(h.created_at, now)} old, so run git log to see what changed since, and treat its next steps as possibly out of date` : ""}:\n${h.text}`;
+  return `${paused}Where the last session on branch ${h.branch} left off (${TOOL_NAMES[h.tool] ?? h.tool}, ${age(h.created_at, now)}). Written by Tracehare Crew from that session's log. Check it against the code before relying on it${old ? `. It's ${age(h.created_at, now)} old, so run git log to see what changed since, and treat its next steps as possibly out of date` : ""}:\n${h.text}`;
 };
 
 /** A session that carried on this long after its handoff was written gets a new one: the old one stops where it was written. */

@@ -36,13 +36,13 @@ a{color:inherit}
 
 <sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}">
 <div class="sn-sec">
-<x-import component-from-global-scope="Tracehare.EmptyState" kind="setup" title="No lessons kept yet, so agents are told nothing." body="muninn found 6 things you told your agents more than once. Keep the ones you want them told."></x-import>
+<x-import component-from-global-scope="Tracehare.EmptyState" kind="setup" title="No lessons kept yet, so agents are told nothing." body="Tracehare Crew found 6 things you told your agents more than once. Keep the ones you want them told."></x-import>
 <div style="margin-top: 12px"><a class="th-btn" href="Review.dc.html">Keep the first lessons</a></div>
 </div>
 </sc-if>
 
 <sc-if value="{{isReady}}" hint-placeholder-val="{{ true }}">
-<p style="font-size: 20px; line-height: 1.45; margin: 24px 0 0; max-width: 64ch">You kept 21. <b>14 stopped the problem</b> they were kept for. <b>1 came back</b> once. For 6, muninn can't tell yet: nothing they would catch has happened since.</p>
+<p style="font-size: 20px; line-height: 1.45; margin: 24px 0 0; max-width: 64ch">You kept 21. <b>14 stopped the problem</b> they were kept for. <b>1 came back</b> once. For 6, Tracehare Crew can't tell yet: nothing they would catch has happened since.</p>
 
 <section class="sn-sec" aria-labelledby="every">
 <div class="sn-sec__head"><h2 id="every"><details class="sn-word"><summary>Every session</summary><span>Every session: told at the start of each session, before the agent does anything. To keep that start short, a repo holds at most 10 of these and every repo shares 5. shop-api uses 6 of its 10.</span></details> · 9</h2></div>
@@ -74,15 +74,15 @@ a{color:inherit}
 </section>
 
 <section class="sn-sec" aria-labelledby="search">
-<div class="sn-sec__head"><h2 id="search"><details class="sn-word"><summary>Only when searched</summary><span>Only when searched: never told on its own. An agent finds it when it asks muninn, and Ask uses it in answers.</span></details> · 3</h2></div>
+<div class="sn-sec__head"><h2 id="search"><details class="sn-word"><summary>Only when searched</summary><span>Only when searched: never told on its own. An agent finds it when it asks Tracehare Crew, and Ask uses it in answers.</span></details> · 3</h2></div>
 <a class="sn-lesson" href="Lesson.dc.html">
 <div><div class="sn-lesson__words">The refunds API rounds amounts to the cent before checking limits.</div><div class="sn-meta"><span>shop-api</span><span>Kept 6 Dec</span></div></div>
-<div class="sn-lesson__work"><span class="sn-state sn-state--soft">Can't tell yet</span><br>Found by agents 4 times. muninn can't check this one: it has no problem to watch for.</div>
+<div class="sn-lesson__work"><span class="sn-state sn-state--soft">Can't tell yet</span><br>Found by agents 4 times. Tracehare Crew can't check this one: it has no problem to watch for.</div>
 </a>
 </section>
 
 <section class="sn-sec" aria-labelledby="files">
-<div class="sn-sec__head"><h2 id="files"><details class="sn-word"><summary>As a setting or a file</summary><span>As a setting or a file: muninn changes the tool's settings, CLAUDE.md or AGENTS.md, or adds a skill. The tool then follows it without being told.</span></details> · 1</h2></div>
+<div class="sn-sec__head"><h2 id="files"><details class="sn-word"><summary>As a setting or a file</summary><span>As a setting or a file: crew changes the tool's settings, CLAUDE.md or AGENTS.md, or adds a skill. The tool then follows it without being told.</span></details> · 1</h2></div>
 <a class="sn-lesson" href="Lesson.dc.html">
 <div><div class="sn-lesson__words">Ask before running <span class="sn-code">rm -rf</span>.</div><div class="sn-meta"><span>shop-api</span><span class="sn-code">.claude/settings.local.json</span><span>Kept 30 Nov</span></div></div>
 <div class="sn-lesson__work"><span class="sn-state">Stopped it</span><br>Claude Code asked first 3 times. You said yes twice.</div>

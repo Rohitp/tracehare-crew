@@ -61,7 +61,7 @@ it("saves only private keys, prefers the environment and exposes only a masked h
 });
 it("never takes a key from argv or prints it, and needs no network to report a missing key", async () => {
   const cli = (args: string[], input = "") => spawnSync(process.execPath, ["dist/cli.js", "key", ...args], { encoding: "utf8", input });
-  expect(await testKey()).toMatchObject({ ok: false, words: "No API key is set for Anthropic. Run `muninn key set anthropic`." });
+  expect(await testKey()).toMatchObject({ ok: false, words: "No API key is set for Anthropic. Run `crew key set anthropic`." });
   expect(mock.init).not.toHaveBeenCalled();
   expect(cli(["test"]).stdout).toContain("No API key");
   const bad = cli(["set", "openai", secret]);
@@ -70,7 +70,7 @@ it("never takes a key from argv or prints it, and needs no network to report a m
   const saved = cli(["set", "openai"], secret);
   expect(saved.status).toBe(0);
   expect(saved.stdout + saved.stderr).not.toContain(secret);
-  expect(saved.stdout).toContain("muninn key model");
+  expect(saved.stdout).toContain("crew key model");
   expect(keyFor("openai")).toBe(secret);
   expect(statSync(keyFile()).mode & 0o777).toBe(0o600);
 });
@@ -110,7 +110,7 @@ it("does not retry refusal or ordinary errors, redacts secrets and falls back af
   expect(pausedWriters()).toEqual({});
   expect(await r.runAsync!("hi")).toBe("backup");
   expect(r.calls![0]?.provider).toBe("claude");
-  expect(writersWords()).toMatch(/Anthropic API key was refused.*writing via Claude.*muninn key set anthropic/);
+  expect(writersWords()).toMatch(/Anthropic API key was refused.*writing via Claude.*crew key set anthropic/);
   expect(readFileSync(join(home(), "ai-out.json"), "utf8")).not.toContain(secret);
 });
 it.each(["openai", "openrouter"] as const)("requires a model for %s and reports the returned usage", async p => {
@@ -141,7 +141,7 @@ it("runs the built synchronous child with the key only in its environment", () =
   saveSettings({ apiProvider: "openai", apiModel: "example" });
   const stub = join(home(), "fetch.mjs");
   writeFileSync(stub, `globalThis.fetch = async (url, opts) => {
-    const key = process.env.MUNINN_CHILD_KEY;
+    const key = process.env.TRACEHARE_CREW_CHILD_KEY;
     if (!key || process.argv.join(" ").includes(key) || opts.body.includes(key) || new Headers(opts.headers).get("authorization") !== "Bearer " + key) throw Error("Bad key handling");
     return Response.json({ model:"example", choices:[{message:{content:"child reply"}}] });
   };`);

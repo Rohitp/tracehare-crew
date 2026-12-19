@@ -2,8 +2,8 @@ import type { Client } from "@libsql/client";
 import { randomUUID } from "node:crypto";
 
 /**
- * How much muninn speaks without being asked, per repo:
- * quiet: never (agents can still run muninn ask); start: only when a session starts (rules and the handoff);
+ * How much Tracehare Crew speaks without being asked, per repo:
+ * quiet: never (agents can still run crew ask); start: only when a session starts (rules and the handoff);
  * anytime: also mid-task, when a keyword or a failed command matches.
  */
 export type Dial = "quiet" | "start" | "anytime";

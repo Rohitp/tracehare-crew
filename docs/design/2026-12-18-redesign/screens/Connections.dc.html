@@ -36,7 +36,7 @@ a{color:inherit}
 
 <sc-if value="{{showBody}}" hint-placeholder-val="{{ true }}">
 <section class="sn-sec" aria-labelledby="writer">
-<div class="sn-sec__head"><h2 id="writer">Who writes muninn's notes and lessons</h2><span class="sn-aside">Summaries, suggestions and answers in Ask</span></div>
+<div class="sn-sec__head"><h2 id="writer">Who writes Tracehare Crew's notes and lessons</h2><span class="sn-aside">Summaries, suggestions and answers in Ask</span></div>
 <div class="sn-writer">
 <div>
 <div class="sn-agent__role"><span class="sn-tool"><b>CC</b>Claude</span><sc-if value="{{claudeOut}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Tracehare.Tag" kind="failed">Signed out</x-import></sc-if><sc-if value="{{claudeOk}}" hint-placeholder-val="{{ false }}"><span class="sn-state">Writes now</span></sc-if></div>
@@ -57,7 +57,7 @@ a{color:inherit}
 </section>
 
 <section class="sn-sec" aria-labelledby="tools">
-<div class="sn-sec__head"><h2 id="tools">Your tools</h2><span class="sn-aside">From the sessions muninn read</span></div>
+<div class="sn-sec__head"><h2 id="tools">Your tools</h2><span class="sn-aside">From the sessions Tracehare Crew read</span></div>
 
 <div class="sn-conn">
 <div><span class="sn-tool"><b>CC</b>Claude Code</span><div class="th-soft" style="font-size: 15px; margin-top: 4px">180 sessions</div></div>
@@ -75,21 +75,21 @@ a{color:inherit}
 <sc-if value="{{codexBroken}}" hint-placeholder-val="{{ false }}">
 <div class="sn-conn" style="background: var(--failed-tint)">
 <div><span class="sn-tool sn-tool--cx"><b>CX</b>Codex</span><div class="th-soft" style="font-size: 15px; margin-top: 4px">20 sessions</div></div>
-<div class="sn-conn__state"><x-import component-from-global-scope="Tracehare.Tag" kind="failed">Not working</x-import><div style="margin-top: 6px"><b>Codex hasn't run muninn's hooks, so its agents got no lessons in 6 sessions since 26 Nov.</b> In Codex, open Settings → Hooks and approve muninn's entries.</div></div>
+<div class="sn-conn__state"><x-import component-from-global-scope="Tracehare.Tag" kind="failed">Not working</x-import><div style="margin-top: 6px"><b>Codex hasn't run Tracehare Crew's hooks, so its agents got no lessons in 6 sessions since 26 Nov.</b> In Codex, open Settings → Hooks and approve Tracehare Crew's entries.</div></div>
 <div><x-import component-from-global-scope="Tracehare.Button" variant="outline" size="small" on-click="{{fixCodex}}">Check again</x-import></div>
 </div>
 </sc-if>
 
 <div class="sn-conn">
 <div><span class="sn-tool sn-tool--cu"><b>CU</b>Cursor</span><div class="th-soft" style="font-size: 15px; margin-top: 4px">12 sessions</div></div>
-<div class="sn-conn__state"><x-import component-from-global-scope="Tracehare.Tag" kind="amber">Partly</x-import><div style="margin-top: 6px">Told by a rules file in each repo. Only “every session” lessons reach it. web-app has the file; shop-api doesn't. Cursor doesn't say when it reads the file, so muninn can't tell if it was told.</div></div>
-<div><x-import component-from-global-scope="Tracehare.CopyButton" value="muninn setup cursor --repo shop-api" label="Copy the fix" size="small"></x-import></div>
+<div class="sn-conn__state"><x-import component-from-global-scope="Tracehare.Tag" kind="amber">Partly</x-import><div style="margin-top: 6px">Told by a rules file in each repo. Only “every session” lessons reach it. web-app has the file; shop-api doesn't. Cursor doesn't say when it reads the file, so Tracehare Crew can't tell if it was told.</div></div>
+<div><x-import component-from-global-scope="Tracehare.CopyButton" value="crew setup cursor --repo shop-api" label="Copy the fix" size="small"></x-import></div>
 </div>
 
 <div class="sn-conn">
 <div><span class="sn-tool sn-tool--ag"><b>AG</b>Antigravity</span><div class="th-soft" style="font-size: 15px; margin-top: 4px">0 sessions in 30 days</div></div>
-<div class="sn-conn__state"><span class="sn-state sn-state--soft">Not set up</span><div style="margin-top: 6px">Would be told through muninn's MCP server, when an agent asks.</div></div>
-<div><x-import component-from-global-scope="Tracehare.CopyButton" value="muninn setup antigravity" label="Copy the setup command" size="small"></x-import></div>
+<div class="sn-conn__state"><span class="sn-state sn-state--soft">Not set up</span><div style="margin-top: 6px">Would be told through Tracehare Crew's MCP server, when an agent asks.</div></div>
+<div><x-import component-from-global-scope="Tracehare.CopyButton" value="crew setup antigravity" label="Copy the setup command" size="small"></x-import></div>
 </div>
 </section>
 

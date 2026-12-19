@@ -80,7 +80,7 @@ describe("working now", () => {
     ]));
   });
 
-  it("uses the agent's own note over muninn's guess, wherever the note was written", async () => {
+  it("uses the agent's own note over Tracehare Crew's guess, wherever the note was written", async () => {
     seedRun();
     const db = await openDb();
     const out = await callTool(db, "plan_note", { repo, branch: "claude/clever-hertz-d53fb1", who: "m12-ui-library", text: "Waiting for 12.7 checks; the Overview screen is next.", state: "blocked" }, async () => null);
@@ -90,7 +90,7 @@ describe("working now", () => {
     expect(workingLines([ui]).join("\n")).toMatch(/BLOCKED: Waiting for 12.7/);
   });
 
-  it("shows notes for agents muninn can't see running, and drops old ones", async () => {
+  it("shows notes for agents Tracehare Crew can't see running, and drops old ones", async () => {
     const db = await openDb();
     await callTool(db, "plan_note", { repo, branch: "main", who: "coordinator", text: "Milestone 12 needs your Stripe test key before Budget can start.", state: "waiting" }, async () => null);
     await db.execute({ sql: "INSERT INTO plan_notes (repo_id,branch,who,state,text,at) VALUES (?,?,?,?,?,?)", args: [repo, "main", "old", "working", "Something from two days ago.", at(48 * 60)] });

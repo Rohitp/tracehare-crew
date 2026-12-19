@@ -168,7 +168,7 @@ export async function keepLine(db: Client, id: string) {
   await db.execute({ sql: "UPDATE memory_lines SET status='kept' WHERE id=?", args: [id] });
 }
 
-/** The repo's top folder on this machine, from the folders muninn has seen it in. */
+/** The repo's top folder on this machine, from the folders Tracehare Crew has seen it in. */
 export async function rootOf(db: Client, repo: string): Promise<string | null> {
   const paths = String((await db.execute({ sql: "SELECT paths FROM repos WHERE id=?", args: [repo] })).rows[0]?.paths ?? "[]");
   let list: string[] = [];

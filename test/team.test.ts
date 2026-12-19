@@ -33,13 +33,13 @@ describe("team lessons in the repo", () => {
     const r = await share(await openDb(), repo);
     expect(r.lessons).toBe(2);
     expect(r.files.sort()).toEqual([".agents/rules/team-lessons.md", ".cursor/rules/team-lessons.mdc", ".github/copilot-instructions.md", TEAM_FILE, "AGENTS.md", "CLAUDE.md"].sort());
-    expect(read("CLAUDE.md")).toMatch(/^# Project\n\nOur own notes\.\n\n<!-- muninn:team:start -->/);
+    expect(read("CLAUDE.md")).toMatch(/^# Project\n\nOur own notes\.\n\n<!-- crew:team:start -->/);
     expect(read("CLAUDE.md")).toContain('- When the task involves "migration": Migrations need a down step.');
     expect(read(TEAM_FILE)).not.toContain("Only for me");
     expect(read(TEAM_FILE)).not.toContain("Only found by search");
     expect(read(".cursor/rules/team-lessons.mdc")).toContain("alwaysApply: true");
     expect(read(".agents/rules/team-lessons.md")).toContain("trigger: always_on");
-    // Running it again changes nothing; turning it off takes muninn's parts out and leaves yours.
+    // Running it again changes nothing; turning it off takes Tracehare Crew's parts out and leaves yours.
     expect((await share(await openDb(), repo)).files).toEqual([]);
     await unshare(await openDb(), repo);
     expect(read("CLAUDE.md")).toBe("# Project\n\nOur own notes.\n");
@@ -49,7 +49,7 @@ describe("team lessons in the repo", () => {
   it("reads a teammate's lessons back, once", async () => {
     const ls = [{ id: "a", text: "Run make check before pushing.", keyword: null }, { id: "b", text: "Seed data lives in fixtures.", keyword: "seed" }];
     expect(parseTeamFile(teamFile(ls))).toEqual([{ text: "Run make check before pushing.", keyword: null }, { text: "Seed data lives in fixtures.", keyword: "seed" }]);
-    mkdirSync(join(root, ".muninn")); writeFileSync(join(root, TEAM_FILE), teamFile(ls));
+    mkdirSync(join(root, ".tracehare-crew")); writeFileSync(join(root, TEAM_FILE), teamFile(ls));
     const db = await openDb();
     expect(await importTeam(db, repo)).toBe(2);
     expect(await importTeam(db, repo)).toBe(0);
@@ -66,19 +66,19 @@ describe("team lessons in the repo", () => {
     expect(logged).toMatchObject({ outcome: "sent", trigger_id: "CLAUDE.md" });
     // Codex reads AGENTS.md, which wasn't written here, so it still gets it from the hook.
     expect(await deliver(db, "codex", { hook_event_name: "SessionStart", source: "startup", session_id: "s2", cwd: root })).toContain("Use pnpm");
-    // muninn's own Cursor rule leaves it out, since the team rule has it.
+    // Tracehare Crew's own Cursor rule leaves it out, since the team rule has it.
     expect((await cursorRules(db, repo, root))[0]!.body).not.toContain("Use pnpm");
   });
   it("says when git ignores the shared copy, and what to put in .gitignore to keep it", async () => {
     await lesson("Use pnpm, not npm.");
-    writeFileSync(join(root, ".gitignore"), "node_modules/\n.muninn/\n");
+    writeFileSync(join(root, ".gitignore"), "node_modules/\n.tracehare-crew/\n");
     const r = await share(await openDb(), repo, ["cursor"]);
-    expect(r.ignored).toMatchObject({ line: 2, pattern: ".muninn/" });
+    expect(r.ignored).toMatchObject({ line: 2, pattern: ".tracehare-crew/" });
     // A "!" line can't bring back a file in an ignored folder: ignore the folder's contents instead.
-    expect(letThrough(".muninn/")).toEqual([".muninn/*", `!${TEAM_FILE}`]);
-    writeFileSync(join(root, ".gitignore"), `node_modules/\n${letThrough(".muninn/").join("\n")}\n`);
+    expect(letThrough(".tracehare-crew/")).toEqual([".tracehare-crew/*", `!${TEAM_FILE}`]);
+    writeFileSync(join(root, ".gitignore"), `node_modules/\n${letThrough(".tracehare-crew/").join("\n")}\n`);
     expect(ignoredBy(root, TEAM_FILE)).toBeNull();
-    expect(ignoredBy(root, ".muninn/out/x.log")).not.toBeNull();
+    expect(ignoredBy(root, ".tracehare-crew/out/x.log")).not.toBeNull();
     expect(letThrough("*.md")).toEqual([`!${TEAM_FILE}`]);
   });
 });

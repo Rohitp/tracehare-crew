@@ -5,16 +5,16 @@ import { join, resolve } from "node:path";
 
 /**
  * Lessons in CLAUDE.local.md: the file Claude Code reads at the start of every session in a repo, meant for
- * one person's machine and kept out of git. Claude Code reads it even where muninn's hooks aren't installed
+ * one person's machine and kept out of git. Claude Code reads it even where Tracehare Crew's hooks aren't installed
  * or don't run. Per repo, off by default:
  *   off    no file is written
  *   local  "This machine only": always-on lessons go in CLAUDE.local.md, which git is told to ignore
- * muninn owns only the part between its two marker lines and leaves the rest of the file as it is.
+ * Tracehare Crew owns only the part between its two marker lines and leaves the rest of the file as it is.
  */
 export type LessonFileMode = "off" | "local";
 export const FILE = "CLAUDE.local.md";
-export const START = "<!-- muninn:lessons:start -->";
-export const END = "<!-- muninn:lessons:end -->";
+export const START = "<!-- crew:lessons:start -->";
+export const END = "<!-- crew:lessons:end -->";
 
 const key = (repo: string) => `lesson_file:${repo}`;
 const git = (cwd: string, ...a: string[]) => execFileSync("git", ["-C", cwd, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -24,11 +24,11 @@ export async function lessonFileMode(db: Client, repo: string): Promise<LessonFi
   return v === "local" ? "local" : "off";
 }
 
-/** Lesson text can't hold a marker, or a quote from a session could end muninn's part of the file early. */
+/** Lesson text can't hold a marker, or a quote from a session could end Tracehare Crew's part of the file early. */
 export const clean = (t: string) => t.replace(/\s+/g, " ").replace(/<!--/g, "&lt;!--").replace(/-->/g, "--&gt;").trim();
 
 /**
- * Where muninn's part of a file starts and ends: a line that is exactly the start marker, through the next line
+ * Where Tracehare Crew's part of a file starts and ends: a line that is exactly the start marker, through the next line
  * that is exactly the end marker. A marker quoted in a sentence, indented, or inside a code example doesn't count.
  */
 export function findBlock(text: string, startMark = START, endMark = END): { start: number; end: number } | null {
@@ -46,9 +46,10 @@ export function findBlock(text: string, startMark = START, endMark = END): { sta
   return null;
 }
 
-/** The file with muninn's part replaced, added at the end, or taken out (block null). Everything else is kept. */
+/** The file with Tracehare Crew's part replaced, added at the end, or taken out (block null). Everything else is kept. */
 export function withBlock(text: string, block: string | null, startMark = START, endMark = END): string {
-  const at = findBlock(text, startMark, endMark);
+  const at = findBlock(text, startMark, endMark) ??
+    findBlock(text, startMark.replace("crew:", "muninn:"), endMark.replace("crew:", "muninn:"));
   if (at) {
     const before = text.slice(0, at.start), after = text.slice(at.end).replace(/^\r?\n/, "");
     if (block) return before + block + "\n" + after;
@@ -65,13 +66,13 @@ export async function blockFor(db: Client, repo: string): Promise<string> {
     .filter((r) => !(shared.targets.has("claude") && shared.ids.has(String(r.id))));
   return [
     START,
-    "## Lessons from muninn",
+    "## Lessons from Tracehare Crew",
     "",
-    "Kept by muninn from earlier coding sessions, and rewritten when lessons change. Edit them in `muninn ui`; changes made here are overwritten.",
+    "Kept by Tracehare Crew from earlier coding sessions, and rewritten when lessons change. Edit them in `crew ui`; changes made here are overwritten.",
     "",
     ...(rows.length ? rows.map((r) => `- ${clean(String(r.text))}`) : ["- None yet."]),
     "",
-    'To find how something works or runs in this repo, run `muninn ask "your question"` in the terminal.',
+    'To find how something works or runs in this repo, run `crew ask "your question"` in the terminal.',
     END,
   ].join("\n");
 }
@@ -85,15 +86,15 @@ export function keepOutOfGit(root: string, path = FILE, why = "lessons for this 
   try { git(root, "check-ignore", "-q", path); return; } catch { /* not ignored yet */ }
   const info = join(resolve(root, git(root, "rev-parse", "--git-common-dir")), "info");
   mkdirSync(info, { recursive: true });
-  appendFileSync(join(info, "exclude"), `\n# Written by muninn: ${why}\n${path}\n`);
+  appendFileSync(join(info, "exclude"), `\n# Written by Tracehare Crew: ${why}\n${path}\n`);
 }
-/** A repo's folder on this machine, from the paths muninn has seen it at. */
+/** A repo's folder on this machine, from the paths Tracehare Crew has seen it at. */
 export async function repoRoot(db: Client, repo: string): Promise<string | null> {
   const row = (await db.execute({ sql: "SELECT paths FROM repos WHERE id=?", args: [repo] })).rows[0];
   return row ? rootOf(JSON.parse(String(row.paths))) : null;
 }
 
-/** Writes or removes muninn's part of CLAUDE.local.md for one repo, to match its setting. */
+/** Writes or removes Tracehare Crew's part of CLAUDE.local.md for one repo, to match its setting. */
 export async function writeLessonFile(db: Client, repo: string): Promise<{ file: string; mode: LessonFileMode } | null> {
   const row = (await db.execute({ sql: "SELECT paths FROM repos WHERE id=?", args: [repo] })).rows[0];
   const root = row ? rootOf(JSON.parse(String(row.paths))) : null;
@@ -104,7 +105,7 @@ export async function writeLessonFile(db: Client, repo: string): Promise<{ file:
   if (mode === "off") {
     if (!findBlock(before)) return { file, mode };
     const after = withBlock(before, null);
-    // Remove the file only if muninn's part was all there was.
+    // Remove the file only if Tracehare Crew's part was all there was.
     if (after.trim()) writeFileSync(file, after); else rmSync(file);
     return { file, mode };
   }

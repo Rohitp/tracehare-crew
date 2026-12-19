@@ -5,6 +5,7 @@ dist/
 
 # Spike output and local data. Real logs and their content are never committed.
 .muninn/
+.tracehare-crew/
 *.db
 *.db-wal
 *.db-shm

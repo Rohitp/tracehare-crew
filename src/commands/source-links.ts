@@ -6,7 +6,7 @@ import type { Source } from "./answer.js";
 /** Somewhere a source can be opened: a page on GitHub, or the session's log on this machine. */
 export type SourceLink = { label: string; url?: string; log?: string; mono?: boolean };
 
-/** https://github.com/owner/name for a repo muninn knows by its GitHub address, else null. */
+/** https://github.com/owner/name for a repo Tracehare Crew knows by its GitHub address, else null. */
 export function githubUrl(repo: string | null | undefined): string | null {
   const m = repo ? /^github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?$/i.exec(repo) : null;
   return m ? `https://github.com/${m[1]}/${m[2]}` : null;
@@ -41,7 +41,7 @@ export async function withLinks(db: Client, sources: Source[]): Promise<(Source 
     const links: SourceLink[] = [];
     const gh = githubUrl(s.repo);
     let text = s.text;
-    // Finished work carries the commit or PR muninn grouped it under.
+    // Finished work carries the commit or PR Tracehare Crew grouped it under.
     if (s.id.startsWith("plan:")) {
       const ref = (await db.execute({ sql: "SELECT o.ref FROM plan_items i JOIN plan_outcomes o ON o.id=i.outcome_id WHERE i.id=?", args: [s.id.slice(5)] }).catch(() => ({ rows: [] }))).rows[0]?.ref;
       if (ref) text += ` ${String(ref)}`;

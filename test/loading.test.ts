@@ -50,7 +50,7 @@ it.each(["home","agents","run/a","review","lessons","lesson/a","branches","branc
 it("aborts a hung response body and explains the delay",async () => {
   vi.useFakeTimers();
   const b = browser("lessons",{impact:({signal}:RequestInit) => new Promise((_,fail) => signal!.addEventListener("abort",fail))});
-  const result = expect(b.api("impact")).rejects.toThrow("muninn took too long to answer.");
+  const result = expect(b.api("impact")).rejects.toThrow("Tracehare Crew took too long to answer.");
   await vi.advanceTimersByTimeAsync(20000);
   await result;
 });
@@ -201,7 +201,7 @@ it("shares the accessible timeline across views and uses the Alert hare only for
   expect(b.main.querySelector('.sn-event--waiting')?.dataset.action).toBe("above");
   expect(b.main.querySelector('.sn-seg.cut-left')).toBeTruthy();
   const mark = b.main.querySelector("button.sn-event--decision")!;
-  b.document.onfocusin({target:mark});
+  mark.dispatchEvent(new b.document.defaultView!.Event("focusin", { bubbles: true }));
   expect(b.main.querySelector(".sn-readout")?.textContent).toContain("The testing agent chose <staging>");
   await b.act("view","task");
   expect(b.main.querySelectorAll(".sn-time button.sn-event")).toHaveLength(2);

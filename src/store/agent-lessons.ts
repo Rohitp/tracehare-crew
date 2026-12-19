@@ -64,7 +64,7 @@ export async function addLesson(db: Client, repo: string | null, args: unknown, 
     const live = matches.find(m => m.status === "live" && m.checked) ?? matches.find(m => m.status === "live");
     const target = live && await getLesson(tx, live.id);
     const reason = !a.quote ? "there is no quote from the engineer"
-      : !seen ? "muninn couldn't find the engineer's words in this session"
+      : !seen ? "Tracehare Crew couldn't find the engineer's words in this session"
       : global ? "it would apply in every repo"
       : a.when === "every_session" ? "it would be told every session"
       : a.when === "keyword" && !keywords.length ? "it needs a keyword"

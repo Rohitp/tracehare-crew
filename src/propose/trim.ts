@@ -28,11 +28,11 @@ const FAMILIES: [Family, RegExp][] = [
   ["install", /^(npm (i|ci|install)|pnpm (i|install|add)|yarn( install| add)?$|bun (i|install|add)|pip3? install|uv (sync|pip install)|poetry install|bundle install|cargo fetch|go mod download|brew install)\b/],
   ["build", /\b(build|tsc|compile|webpack|gradle|mvn|make|cargo b)\b/],
 ];
-export const familyOf = (key: string): Family | null => (key.includes(".muninn/bin/trim") ? null : FAMILIES.find(([, re]) => re.test(key))?.[0] ?? null);
+export const familyOf = (key: string): Family | null => (key.includes(TRIM_PATH) || key.includes(".muninn/bin/trim") ? null : FAMILIES.find(([, re]) => re.test(key))?.[0] ?? null);
 
 /** Where the script lives in the repo, and where it keeps full outputs (kept out of git). */
-export const TRIM_PATH = ".muninn/bin/trim";
-export const TRIM_OUT = ".muninn/out/";
+export const TRIM_PATH = ".tracehare-crew/bin/trim";
+export const TRIM_OUT = ".tracehare-crew/out/";
 /** Lines that matter in any family. Case-insensitive; kept broad on purpose: showing a line too many is safe. */
 export const ERROR_RE = "(error|fail|failed|failure|failing|panic|traceback|exception|warn|warning|fatal|denied|not ok|assert|cannot|can.t|unable|missing|undefined|segmentation|✗|✘|×)";
 /** Output up to this many lines and bytes is shown whole. */
@@ -41,7 +41,7 @@ const SMALL = { lines: 80, bytes: 8000 };
 const TAIL: Record<Exclude<Family, "git">, number> = { test: 30, build: 25, lint: 15, install: 15 };
 
 export const TRIM_SCRIPT = `#!/bin/sh
-# Written by muninn (secondnature). Runs a command, keeps its whole output in ${TRIM_OUT}, and shows only what
+# Written by Tracehare Crew. Runs a command, keeps its whole output in ${TRIM_OUT}, and shows only what
 # matters: every line that looks like an error, failure or warning (with 2 lines after it), the last lines, and
 # the exit code, which is passed through unchanged. Short output is shown whole.
 # Usage: sh ${TRIM_PATH} <test|build|lint|install> -- <command and its arguments>
@@ -78,7 +78,7 @@ exit $code
 export type CheckCase = { name: string; ok: boolean; problem?: string; inBytes: number; outBytes: number };
 /** Runs the script on sample outputs and checks the safety rule on each. */
 export function checkTrim(family: Exclude<Family, "git">, samples: { name: string; text: string; code: number }[], script = TRIM_SCRIPT): CheckCase[] {
-  const dir = mkdtempSync(join(tmpdir(), "muninn-trim-"));
+  const dir = mkdtempSync(join(tmpdir(), "crew-trim-"));
   try {
     const file = join(dir, "trim");
     writeFileSync(file, script);
@@ -146,7 +146,7 @@ export function trimProposals(repo: string, sessions: Session[], rows: WasteRow[
     const cases = family === "git" ? [] : checkTrim(family, stressSamples(family));
     if (cases.some((c) => !c.ok)) continue;
     const money = r.costUsd != null ? `, about $${r.costUsd.toFixed(2)} counting the cached re-reads on later turns` : "";
-    const used = r.judged >= 2 && r.used != null ? ` The agent went on to use something from it ${r.used} of ${r.judged} time(s) muninn could judge.` : "";
+    const used = r.judged >= 2 && r.used != null ? ` The agent went on to use something from it ${r.used} of ${r.judged} time(s) Tracehare Crew could judge.` : "";
     const lesson = LESSON[family](cmd);
     out.push({
       repo_id: repo, kind: "trim", key: `trim:${r.key}`,

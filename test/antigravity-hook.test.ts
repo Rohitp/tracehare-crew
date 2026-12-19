@@ -15,11 +15,11 @@ describe("Antigravity hooks", () => {
   it("are added to Antigravity's global hooks file beside the engineer's own, and removed cleanly", () => {
     mkdirSync(dirname(antigravityHooksFile()), { recursive: true });
     writeFileSync(antigravityHooksFile(), JSON.stringify({ mine: { Stop: [{ type: "command", command: "./x.sh" }] } }));
-    expect(setAntigravityHooks((ev) => `muninn hook --client antigravity --event ${ev}`, true)).toBe(true);
+    expect(setAntigravityHooks((ev) => `crew hook --client antigravity --event ${ev}`, true)).toBe(true);
     const cfg = JSON.parse(readFileSync(antigravityHooksFile(), "utf8"));
     expect(cfg.mine).toBeDefined();
-    expect(cfg.muninn.PostToolUse[0]).toMatchObject({ matcher: "run_command", hooks: [{ command: "muninn hook --client antigravity --event PostToolUse" }] });
-    expect(cfg.muninn.PreInvocation[0].command).toContain("--event PreInvocation");
+    expect(cfg.crew.PostToolUse[0]).toMatchObject({ matcher: "run_command", hooks: [{ command: "crew hook --client antigravity --event PostToolUse" }] });
+    expect(cfg.crew.PreInvocation[0].command).toContain("--event PreInvocation");
     setAntigravityHooks(() => "", false);
     expect(JSON.parse(readFileSync(antigravityHooksFile(), "utf8"))).toEqual({ mine: { Stop: [{ type: "command", command: "./x.sh" }] } });
   });

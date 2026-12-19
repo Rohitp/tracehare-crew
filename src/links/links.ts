@@ -8,8 +8,8 @@ import { repoIdentity } from "../repo/identity.js";
 import { unvec } from "../store/sessions.js";
 
 /**
- * A light ontology: the kinds of things muninn keeps and named relationships between them. Stored as rows in
- * one table; most links come from facts muninn already records, and "motivates" from similar meaning.
+ * A light ontology: the kinds of things Tracehare Crew keeps and named relationships between them. Stored as rows in
+ * one table; most links come from facts Tracehare Crew already records, and "motivates" from similar meaning.
  *
  *   step      part_of    outcome   a finished step belongs to the outcome it was grouped into
  *   outcome   built_in   session   the sessions its steps came from
@@ -42,7 +42,7 @@ export const RELS: Record<Rel, { from: Kind; to: Kind; label: string; back: stri
 export const MOTIVATES_MIN = 0.66;
 const MOTIVATES_MAX = 3;
 
-/** How muninn knows a link: recorded facts, similar meaning (a candidate), checked by your Claude, set by you, or rejected. */
+/** How Tracehare Crew knows a link: recorded facts, similar meaning (a candidate), checked by your Claude, set by you, or rejected. */
 export type How = "known" | "meaning" | "confirmed" | "person" | "rejected" | "missing";
 type Link = { src: [Kind, string]; rel: Rel; dst: [Kind, string]; how: How; score?: number; repo: string | null };
 async function put(db: Client, l: Link) {
@@ -50,7 +50,7 @@ async function put(db: Client, l: Link) {
 }
 
 /**
- * Rebuilds the links muninn can work out: everything from recorded facts, plus "motivates" by meaning. Links you
+ * Rebuilds the links Tracehare Crew can work out: everything from recorded facts, plus "motivates" by meaning. Links you
  * made yourself are kept. Sessions, when given, add which files each touched.
  */
 export async function buildLinks(db: Client, sessions: Session[] = []): Promise<Record<Rel, number>> {
@@ -193,7 +193,7 @@ export async function relatedText(db: Client, about: string, repo: string | null
     const files = await filesFor(db, outcomes, 15);
     if (files.files.length) lines.push(files.fromGit ? "Files its commits changed:" : "Files its sessions worked on:", ...files.files.map((f) => `- ${f}`));
   }
-  lines.push("", "These links come from muninn's notes. Check the code itself for what is affected today.");
+  lines.push("", "These links come from Tracehare Crew's notes. Check the code itself for what is affected today.");
   return lines.join("\n");
 }
 
@@ -227,7 +227,7 @@ export async function setLink(db: Client, src: [Kind, string], rel: Rel, dst: [K
   await db.execute({ sql: "INSERT OR REPLACE INTO links (src_type,src_id,rel,dst_type,dst_id,how,score,repo_id,created_at) VALUES (?,?,?,?,?,?,NULL,?,?)", args: [src[0], src[1], rel, dst[0], dst[1], keep ? "person" : "rejected", repo, new Date().toISOString()] });
 }
 
-/** muninn link|unlink "<decision>" "<work>": that decision did, or didn't, lead to that work. */
+/** crew link|unlink "<decision>" "<work>": that decision did, or didn't, lead to that work. */
 export async function linkCmd(db: Client, keep: boolean, decisionAbout: string, workAbout: string, repo: string | null, embed: import("../embed/model.js").Embed): Promise<string> {
   const { gatherSources } = await import("../commands/answer.js");
   const find = async (about: string, want: "decision" | "outcome") => {
@@ -243,5 +243,5 @@ export async function linkCmd(db: Client, keep: boolean, decisionAbout: string, 
   if (!o) return `Found no finished work about "${workAbout}".`;
   await setLink(db, ["decision", d], "motivates", ["outcome", o], keep);
   const [dd, oo] = await Promise.all([describe(db, "decision", d), describe(db, "outcome", o)]);
-  return keep ? `Linked: "${dd.title}" led to "${oo.title}". It stays through rebuilds.` : `Unlinked: "${dd.title}" didn't lead to "${oo.title}". muninn won't link them again.`;
+  return keep ? `Linked: "${dd.title}" led to "${oo.title}". It stays through rebuilds.` : `Unlinked: "${dd.title}" didn't lead to "${oo.title}". Tracehare Crew won't link them again.`;
 }

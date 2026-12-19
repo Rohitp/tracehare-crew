@@ -39,7 +39,7 @@ export function scanLogs(): Scan {
   const f = logFiles();
   const scan: Scan = { sessions: [], byRepo: new Map(), missingFolder: 0, ownRuns: 0, files: { claude: f.claude.length, codex: f.codex.length, cursor: f.cursor.length, antigravity: f.antigravity.length } };
   const all = [...f.claude.map(readClaude), ...f.codex.map(readCodex), ...f.cursor.map((x) => readCursor(x, f.roots.cursor)), ...f.antigravity.map(readAntigravity)];
-  // Sessions whose log the tool has since deleted, read from muninn's compressed copy.
+  // Sessions whose log the tool has since deleted, read from Tracehare Crew's compressed copy.
   for (const a of archivedOnly()) { try { all.push(a.tool === "claude" ? readClaude(a.file) : readCodex(a.file)); } catch { /* a damaged copy */ } }
   // Subagents go with the session that started them: same repo, never counted as sessions of their own.
   const subs = new Map<string, Session[]>();
@@ -93,7 +93,7 @@ function folderOf(file: string, tool: "claude" | "codex" | "cursor", cursorRoot:
 
 /**
  * Every repo you have sessions in on this machine, from the logs themselves, without a scan.
- * The page lists these so a repo shows up whether or not muninn has learned anything there yet.
+ * The page lists these so a repo shows up whether or not Tracehare Crew has learned anything there yet.
  */
 export function reposInLogs(): Map<string, string> {
   const f = logFiles();

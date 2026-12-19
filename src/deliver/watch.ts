@@ -58,13 +58,13 @@ export function warningsFor(s: Seen, done: Set<string>): Warning[] {
   const level = [...WATCH.levels].reverse().find((l) => s.context >= l);
   if (level && !done.has(`heavy:${level}`)) out.push({
     key: `heavy:${level}`,
-    agent: `muninn: this session now re-reads about ${k(s.context)} tokens of context on every step, even small ones. When you start a new phase (review fixes, QA fixes, rebase and merge, a small follow-up), hand it to a fresh agent or session with a short brief and a hand-over note rather than carrying this history.`,
-    note: `Carries about ${k(s.context)} of context on every step; muninn suggested a fresh agent for the next phase.`,
+    agent: `Tracehare Crew: this session now re-reads about ${k(s.context)} tokens of context on every step, even small ones. When you start a new phase (review fixes, QA fixes, rebase and merge, a small follow-up), hand it to a fresh agent or session with a short brief and a hand-over note rather than carrying this history.`,
+    note: `Carries about ${k(s.context)} of context on every step; Tracehare Crew suggested a fresh agent for the next phase.`,
   });
   if (s.waits >= WATCH.waitsAt && !done.has("wait")) out.push({
     key: "wait",
-    agent: `muninn: you've waited by re-running a check ${s.waits} times recently, and each check re-reads about ${k(s.context)} tokens of context. Run the slow step in the background and wait for its completion notice instead of polling.`,
-    note: `Waiting by re-running a check (${s.waits} times recently), each re-reading about ${k(s.context)}; muninn suggested waiting for the completion notice instead.`,
+    agent: `Tracehare Crew: you've waited by re-running a check ${s.waits} times recently, and each check re-reads about ${k(s.context)} tokens of context. Run the slow step in the background and wait for its completion notice instead of polling.`,
+    note: `Waiting by re-running a check (${s.waits} times recently), each re-reading about ${k(s.context)}; Tracehare Crew suggested waiting for the completion notice instead.`,
   });
   return out;
 }
@@ -94,11 +94,11 @@ export async function watchSession(input: { session_id?: string; transcript_path
   try {
     if (repo) {
       const { setNote } = await import("../plan/live.js");
-      const who = `muninn on ${seen.title ?? "a session"}`.slice(0, 60);
+      const who = `Tracehare Crew on ${seen.title ?? "a session"}`.slice(0, 60);
       await setNote(db, { repo_id: repo, branch: seen.branch && seen.branch !== "HEAD" ? seen.branch : "main", who, state: "working", text: ws.map((w) => w.note).join(" ") });
     }
   } catch { /* the note is extra */ }
-  // The dial set to quiet: muninn speaks to agents only when asked.
+  // The dial set to quiet: Tracehare Crew speaks to agents only when asked.
   const { getDial } = await import("../store/dial.js");
   if ((await getDial(db, repo)) === "quiet") return null;
   return ws.map((w) => w.agent).join("\n");

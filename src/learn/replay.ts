@@ -25,7 +25,7 @@ const around = (text: string, word: string) => {
 export function replay(repo: string, route: "always" | "keyword" | "none", words: string[], sessions = sessionsFor(repo)): Replay {
   const n = sessions.length;
   if (route === "always") return { sessions: n, told: n, examples: [], sentence: n ? `It would have been told at the start of all ${n} of your sessions here.` : "No sessions here yet." };
-  if (route === "none") return { sessions: n, told: 0, examples: [], sentence: "It's never told on its own. Agents find it only by running muninn ask." };
+  if (route === "none") return { sessions: n, told: 0, examples: [], sentence: "It's never told on its own. Agents find it only by running crew ask." };
   const ws = words.map((w) => w.trim()).filter(Boolean);
   if (!ws.length) return { sessions: n, told: 0, examples: [], sentence: "Add a word first." };
   let told = 0;
