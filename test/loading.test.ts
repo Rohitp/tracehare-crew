@@ -189,7 +189,7 @@ it("keeps a draft when a late clash check arrives",async () => {
   expect(b.main.textContent).not.toContain("Still loading");
 });
 
-it("shares the accessible timeline across views and uses the Alert hare only for the question",async () => {
+it("shows the accessible timeline on Agents and uses the Alert hare only for the question",async () => {
   const now = Date.now(), from = now-10800000;
   const a = {name:"testing",repo:"shop",doing:"Ship?",state:"waiting",at:new Date(now).toISOString(),question:0};
   const marks = [{kind:"decision",at:from+1000,text:"the testing agent chose <staging>"},
@@ -203,9 +203,9 @@ it("shares the accessible timeline across views and uses the Alert hare only for
   const mark = b.main.querySelector("button.sn-event--decision")!;
   mark.dispatchEvent(new b.document.defaultView!.Event("focusin", { bubbles: true }));
   expect(b.main.querySelector(".sn-readout")?.textContent).toContain("The testing agent chose <staging>");
-  await b.act("view","task");
+  expect(b.main.querySelector('a[href="#tasks"]')?.textContent).toBe("See all tasks");
   expect(b.main.querySelectorAll(".sn-time button.sn-event")).toHaveLength(2);
-  expect(b.main.textContent).toContain("Done today · 1 item");
+  expect(b.main.textContent).not.toMatch(/Done today|By task|By agent|Last day/);
   await b.act("earlier");
   expect(b.fetch.mock.calls.at(-1)?.[0]).toContain("to="+from);
 });
@@ -339,4 +339,61 @@ it("waits for counts and a second press before forgetting the named repo",async 
   await confirm.onclick();
   expect(deletes()).toHaveLength(1);
   expect(JSON.parse(deletes()[0][1].body)).toEqual({repo:"scratch/shop",forget:true});
+});
+
+it("keeps task filters in the link and sends an answer to the exact question",async () => {
+  const at = new Date().toISOString();
+  const question = {name:"fixer",who:"Fixer",repo:"shop",noteBranch:"fix/a",at,doing:"Ship?",options:["<wait>"]};
+  const task = {id:"t",title:"Fix totals",repo:"shop",branch:"fix/a",name:"fixer",tool:"codex",status:"waiting",
+    notes:[],expires:at,question,run:"r"};
+  const tasks = {counts:{total:1},groups:[{status:"waiting",tasks:[task]}],roles:{shop:["fixer"]}};
+  const b = browser("tasks?branch=fix%2Fa&agent=fixer",{tasks,"tasks/count":1,answers:{created_at:at}});
+  await b.load();
+  expect(b.fetch.mock.calls.some(([url]:string[]) => url.includes("/api/tasks?repo=&branch=fix%2Fa&agent=fixer"))).toBe(true);
+  expect(b.main.textContent).toContain("Fix totals");
+  expect(b.main.querySelector('a[href="#branches/shop/fix%2Fa"]')).toBeTruthy();
+  expect(b.document.querySelector('a[href="#tasks"] .sn-flag').textContent).toBe("1");
+  expect(b.main.querySelector('[data-action="pick-answer"]').textContent).toBe("<wait>");
+  b.main.querySelector("textarea").value = "Wait";
+  b.replies["tasks/count"] = 0;
+  b.replies.tasks = {...tasks,groups:[{status:"claimed",tasks:[{...task,status:"claimed",question:null}]}]};
+  await b.act("send-answer","",b.main.querySelector('[data-action="send-answer"]'));
+  const sent = b.fetch.mock.calls.find(([url]:string[]) => url.startsWith("/api/answers?"));
+  expect(JSON.parse(sent[1].body)).toEqual({repo:"shop",branch:"fix/a",who:"Fixer",at,text:"Wait"});
+  expect(b.main.textContent).toContain("Sent to the fixer agent at ");
+  expect(b.document.querySelector('a[href="#tasks"] .sn-flag')).toBeNull();
+  expect(b.main.querySelector('[data-action="send-answer"]')).toBeNull();
+});
+
+it("offers retry on Tasks and shows the sitting hare when there are no tasks",async () => {
+  const b = browser("tasks",{tasks:() => { throw Error("offline"); }});
+  await b.load();
+  expect(b.main.textContent).toContain("This page could not load.");
+  b.replies.tasks = {counts:{total:0},groups:[]};
+  await b.act("retry-part","tasks");
+  expect(b.main.textContent).toContain("No tasks yet");
+  expect(b.main.querySelector('[data-pose="sit"]')).toBeTruthy();
+});
+
+it.each(["release","hand","done"])("shows a receipt for the task and agent after %s",async action => {
+  const task = {id:"t",title:"Check <totals>",repo:"shop",branch:"main",name:"fixer",tool:"codex",
+    status:"claimed",notes:[],expires:new Date(Date.now()+12*60000).toISOString()};
+  const tasks = {counts:{total:1},groups:[{status:"claimed",tasks:[task]}],roles:{shop:["review"]}};
+  const b = browser("tasks",{tasks});
+  await b.load();
+  expect(b.main.textContent).toContain("Claim runs out in 12 min");
+  expect(b.main.querySelector(".sn-tool b").textContent).toBe("CX");
+  expect(b.main.querySelector("datalist option").value).toBe("review");
+  const button = b.main.querySelector(`[data-action="task-${action}"]`);
+  const body = action === "hand" ? {id:"t",role:"review",note:"Check the sums."} : {id:"t"};
+  if (action === "hand") {
+    b.main.querySelector("details input").value = "review";
+    b.main.querySelector("details textarea").value = "Check the sums.";
+  }
+  await b.act("task-"+action,"t",button);
+  const call = b.fetch.mock.calls.find(([url]:string[]) => url.startsWith("/api/tasks/"+action+"?"));
+  expect(JSON.parse(call[1].body)).toEqual(body);
+  const receipt = b.main.querySelector(".sn-toast").textContent;
+  expect(receipt).toContain("Check <totals>");
+  expect(receipt).toContain(action === "hand" ? "the review agent" : "the fixer agent");
 });

@@ -11,7 +11,7 @@ import { callTool } from "../src/mcp/server.js";
 import { repoIdentity } from "../src/repo/identity.js";
 import { askSentence, board } from "../src/ui/board.js";
 import { runPage } from "../src/ui/run.js";
-import { tasks, taskAction } from "../src/store/board.js";
+import { engineerTask, tasks, taskAction } from "../src/store/board.js";
 import { createLesson } from "../src/store/lessons.js";
 
 let db: Awaited<ReturnType<typeof openDb>>, root: string, repo: string;
@@ -39,7 +39,7 @@ it("upgrades a populated version 32 database without losing notes",async () => {
   db.close();
   db = await openDb();
   expect((await db.execute("SELECT * FROM plan_notes")).rows[0]).toMatchObject({text:"Still here",session:null,options:null});
-  expect((await db.execute("SELECT value FROM meta WHERE key='schema_version'")).rows[0]?.value).toBe("35");
+  expect((await db.execute("SELECT value FROM meta WHERE key='schema_version'")).rows[0]?.value).toBe("36");
 });
 
 it.each(["PostToolUse","UserPromptSubmit","SessionStart"])("delivers once on %s and clears waiting",async hook_event_name => {
@@ -199,9 +199,9 @@ it("counts completed work since local midnight, including replaced notes, once p
 
 it("shows work from a role's note once, with or without a current claim",async () => {
   await setNote(db,{repo_id:repo,branch:"main",who:"Testing",session:"u",state:"working",text:"Checking totals"});
-  expect((await board(db,repo)).unclaimedWork).toMatchObject([{name:"testing"}]);
+  expect((await board(db,repo)).agents).toMatchObject([{name:"testing"}]);
   await taskAction(db,"claim_task",repo,"main","u",null,{title:"Check totals",who:"Testing"});
-  expect((await board(db,repo)).unclaimedWork).toHaveLength(0);
+  expect((await board(db,repo)).agents).toMatchObject([{name:"testing",task:"Check totals"}]);
 });
 
 it("counts a session hand-off with a Done line only if its work wasn't already counted",async () => {
@@ -229,4 +229,78 @@ it("puts decisions and an open question on the same run and board timeline",asyn
     expect(chart?.rows[0]?.marks[0]?.text).toContain("Use staging");
   }
   expect(b.done.count).toBe(0);
+});
+
+it("hands recent progress to the next claimant and clears the requested role", async () => {
+  const title = "Check totals";
+  await tool("claim_task",{title,who:"builder"});
+  await tool("task_note",{task:title,text:"Found a rounding error."});
+  const {id} = (await tasks(db,repo))[0]!;
+  await engineerTask(db,"hand",{id,role:"fixer",note:"Check refunds."});
+  expect((await tasks(db,repo))[0]).toMatchObject({status:"open",holder:null,holder_session:null,for_role:"fixer"});
+  const reply = await tool("claim_task",{title,who:"fixer"});
+  expect(reply).toContain("The engineer requested the fixer agent.");
+  expect(reply).toContain("The engineer handed this to the fixer agent: Check refunds.");
+  expect(reply).toContain("Found a rounding error.");
+  expect((await tasks(db,repo))[0]?.for_role).toBeNull();
+});
+
+it("lets the engineer release and finish a task without the claiming session", async () => {
+  await tool("claim_task",{title:"Review totals",who:"reviewer"});
+  const {id} = (await tasks(db,repo))[0]!;
+  await engineerTask(db,"release",{id});
+  expect((await tasks(db,repo))[0]).toMatchObject({status:"open",holder:null,holder_session:null,
+    notes:[{who:"the engineer",text:"The engineer released the claim."}]});
+  await expect(engineerTask(db,"release",{id})).rejects.toThrow("No agent");
+  await engineerTask(db,"done",{id});
+  expect((await tasks(db,repo))[0]).toMatchObject({status:"done",done_at:expect.any(String),notes:[expect.anything(),{who:"the engineer"}]});
+  for (const action of ["release","hand","done"] as const)
+    await expect(engineerTask(db,action,{id,role:"fixer"})).rejects.toThrow("already done");
+  await expect(engineerTask(db,"done",{id:"gone"})).rejects.toThrow("doesn't exist");
+});
+
+it("groups tasks only, matches questions by name or session on the branch, and filters the list", async () => {
+  const now = Date.now();
+  const claim = (title:string,who:string,branch="main",at=now) =>
+    taskAction(db,"claim_task",repo,branch,title,null,{title,who},at);
+  await claim("Ask","Builder");
+  await claim("Check","qa");
+  await claim("Late","builder","main",now-1800000);
+  await claim("Build","builder","other");
+  await claim("Open","docs");
+  await claim("Done","review");
+  const yesterday = new Date(now).setHours(-1,0,0,0);
+  await claim("Yesterday","qa","main",yesterday);
+  await taskAction(db,"finish_task",repo,"main","Yesterday",null,{task:"Yesterday"},yesterday);
+  await taskAction(db,"release_task",repo,"main","Open",null,{task:"Open"});
+  await taskAction(db,"finish_task",repo,"main","Done",null,{task:"Done"});
+  const n = await note(null);
+  await setNote(db,{repo_id:repo,branch:"main",who:"testing",session:"Check",state:"waiting",text:"Ship now?",tool:"codex"});
+  await setNote(db,{repo_id:repo,branch:"main",who:"alone",state:"waiting",text:"No task"});
+  const at = new Date(now-1000).toISOString();
+  const run = {id:"r",repo_id:repo,sessions:[{id:"Ask",started_at:at,role:"builder",tool:"claude-code"}]};
+  await db.execute({sql:"INSERT INTO runs VALUES ('r',?,?,?,1,?)",args:[repo,at,at,JSON.stringify(run)]});
+  const get = (filters={}) => routes["GET /api/tasks"]!(db,new URLSearchParams({repo,...filters}),{});
+  const count = () => routes["GET /api/tasks/count"]!(db,new URLSearchParams({repo}),{});
+  expect(await get()).toMatchObject({counts:{total:6,waiting:2},groups:[
+    {status:"waiting",tasks:[{title:"Ask",run:"r",tool:"claude-code",question:{doing:"Which provider?",options:["Fake","Test"]}},
+      {title:"Check",tool:"codex",question:{doing:"Ship now?"}}]},
+    {status:"expired",tasks:[{title:"Late"}]}, {status:"claimed",tasks:[{title:"Build"}]},
+    {status:"open",tasks:[{title:"Open"}]}, {status:"done",tasks:[{title:"Done"}]},
+  ]});
+  expect(await get({agent:"BUILDER"})).toMatchObject({counts:{total:3}});
+  expect(await get({branch:"other",agent:"builder"})).toMatchObject({counts:{total:1,waiting:0}});
+  expect(await get({branch:"other",agent:"qa"})).toMatchObject({groups:[]});
+  expect(await count()).toBe(2);
+  await send(n.at);
+  expect(await count()).toBe(1);
+  expect(await get()).toMatchObject({counts:{waiting:1,claimed:2}});
+});
+
+it("keeps the claiming app before a run is saved and scopes role suggestions to the repo", async () => {
+  await callTool(db,"claim_task",{repo,branch:"main",title:"Test",who:"main"},async()=>null,[],"codex");
+  await setNote(db,{repo_id:repo,branch:"main",who:"Reviewer",state:"working",text:"Checking totals"});
+  await setNote(db,{repo_id:"elsewhere",branch:"main",who:"designer",state:"working",text:"Reviewing layout"});
+  const page = await routes["GET /api/tasks"]!(db,new URLSearchParams(),{});
+  expect(page).toMatchObject({groups:[{status:"claimed",tasks:[{tool:"codex"}]}],roles:{[repo]:["reviewer"]}});
 });

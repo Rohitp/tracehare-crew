@@ -50,12 +50,12 @@ it("escapes the agent card and only shows it while lessons need checking", () =>
     .toContain("The builder agent: working, no note yet");
 });
 
-it("keeps the question above both views, escapes picks and shows the delivery receipt", () => {
+it("keeps the question on Home and Agents, escapes picks and shows the delivery receipt", () => {
   const setup = `
     const a = {state:"waiting", name:"<fixer>", tool:"codex", doing:"<question>", at:"2026-12-18", options:["<fake>"], repo:"shop", branch:"main"};
     data.board = { agents:[a], waiting:[a], last:[], tasks:[], asks:[] };
   `;
-  for (const view of ["homeNext()", "agents()", "byTask = true; agents()"]) {
+  for (const view of ["homeNext()", "agents()"]) {
     const html = render(setup + view);
     expect(html).toContain("Send to the &lt;fixer&gt; agent");
     expect(html).toContain("&lt;fake&gt;");
