@@ -22,9 +22,9 @@ import { keepLine, openFlags, removeLine, restoreLine, rootOf } from "../memory/
 import { writerNotice as aiState, writerState, writerNames, clearAiOut, pickRunner, saveUsage } from "../learn/writer.js";
 import { cachedReport, checkScan, insights, savedProof } from "./reports.js";
 import { defaultRoute, isPreference, similar, suggestKeyword, usefulKeyword, worthSentence } from "../commands/review.js";
-import { currentProvider, keyInfo, modelName, provider } from "../learn/keys.js";
+import { currentProvider, keyInfo, modelName, provider, providers, hasSavedKey } from "../learn/keys.js";
 import { anthropicModel } from "../learn/api.js";
-import { changeKey, testKey } from "../commands/key.js";
+import { changeKey, testDraft } from "../commands/key.js";
 import { crewEnv, home, saveSettings, settings } from "../config.js";
 import { syncCursor } from "../deliver/cursor.js";
 import { lessonFileMode, setLessonFile } from "../deliver/local-file.js";
@@ -529,6 +529,10 @@ export const routes: Record<string, Handler> = {
       writer: crewEnv("WRITER") || cfg.writer, found: Object.fromEntries(writerStates.filter(w => w.name !== "api").map(w => [w.name, w.state !== "not installed"])),
       writers: cfg.writers, writerStates, writerFromEnv: !!crewEnv("WRITER"),
       apiProvider, apiModel: cfg.apiModel, key: keyInfo(apiProvider),
+      keys: Object.fromEntries(Object.keys(providers).map(name => {
+        const p = provider(name);
+        return [p, { saved:hasSavedKey(p), environment:keyInfo(p).from === "env" }];
+      })),
       defaults: { background: anthropicModel("background"), judge: anthropicModel("judge") },
       cost: { calls: Number(c.n ?? 0), usd: c.priced ? Number(c.cost ?? 0) : null, unpriced: Number(c.n ?? 0) - Number(c.priced ?? 0) },
       kept: { exchanges, bytes }, home: home(), ignored: [...(await ignoredRepos(db))], shared,
@@ -594,7 +598,7 @@ export const routes: Record<string, Handler> = {
     changeKey(p, null);
     return { ok: true, key: keyInfo(p) };
   },
-  "POST /api/key-test": async () => testKey(),
+  "POST /api/key-test": async (_db, _q, b) => testDraft(b),
   "POST /api/ai-retry": async () => { clearAiOut(); return { ok: true }; },
   "POST /api/scan": async () => ({ started: startAutoScan({ force: true }), running: true }),
   // What a run of autonomous work shows: kept findings for runs the page lists, or one call to your Claude for a run.

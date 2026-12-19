@@ -166,3 +166,30 @@ it("distinguishes exhausted allowances from temporary rate limits", async () => 
   expect(mock.chat).toHaveBeenCalledOnce();
   expect(aiOut()?.kind).toBe("usage");
 });
+
+it("tests the typed key before saving, keeps the previous setup on failure and reuses a saved key",async () => {
+  const db = await openDb();
+  const draft = {provider:"openai",model:"model-a",key:secret,save:true};
+  const probe = (body:object) => routes["POST /api/key-test"]!(db,new URLSearchParams(),body);
+  const config = () => readFileSync(join(home(),"config.json"),"utf8");
+  writeKey("openai","previous");
+  const before = config();
+  mock.chat.mockRejectedValueOnce(new mock.classes.AuthenticationError(secret));
+  const failed = await probe(draft);
+  expect(mock.init).toHaveBeenCalledWith(expect.objectContaining({apiKey:secret}));
+  expect(mock.chat).toHaveBeenCalledWith(expect.objectContaining({model:"model-a"}));
+  expect(failed).toMatchObject({ok:false});
+  expect(JSON.stringify(failed)).not.toContain(secret);
+  expect(config()).toBe(before);
+  expect(keyFor("openai")).toBe("previous");
+  expect(pausedWriters()).toEqual({});
+  mock.chat.mockResolvedValue({choices:[{message:{content:"ok"}}]});
+  expect(await probe({...draft,save:false})).toMatchObject({ok:true});
+  expect(keyFor("openai")).toBe("previous");
+  expect(await probe(draft)).toMatchObject({ok:true});
+  expect(keyFor("openai")).toBe(secret);
+  expect(JSON.parse(config())).toMatchObject({apiProvider:"openai",apiModel:"model-a"});
+  await probe({...draft,key:""});
+  expect(mock.init).toHaveBeenLastCalledWith(expect.objectContaining({apiKey:secret}));
+  db.close();
+});

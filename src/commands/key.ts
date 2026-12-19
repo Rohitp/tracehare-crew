@@ -76,3 +76,32 @@ export async function keyCommand([action, arg, ...extra]: string[]) {
   console.log(`Using ${name} for API calls.`);
   if (!settings().apiModel) console.log(p === "anthropic" ? `Summaries use ${anthropicModel("background")}. Lessons use ${anthropicModel("judge")}.` : "Choose a model with `crew key model <name>`.");
 }
+
+/** Probe exactly the draft shown in Settings. A failed probe must not pause the current LLM. */
+export async function testDraft(b: Record<string, unknown>) {
+  const p = provider(b.provider ?? currentProvider());
+  const model = modelName(b.model ?? (p === currentProvider() ? settings().apiModel : ""));
+  const key = typeof b.key === "string" ? b.key.trim() : "";
+  const name = providers[p];
+  if (/\s/.test(key)) throw Error("Enter the key without spaces.");
+  if (!key && !keyInfo(p).set) throw Error(`Enter a key for ${name}.`);
+  if (!model && p !== "anthropic") throw Error(`Choose a model for ${name}.`);
+  const probe = { ...request("background", "Reply with the word ok", true), provider:p, model:model || anthropicModel("background") };
+  // Never relay provider text. Even an error can contain part of a credential.
+  const reply = await callApi(probe, key || undefined).catch(() => { throw Error(`Couldn't reach ${name}. Try again.`); });
+  if ("error" in reply) {
+    const reasons = {
+      auth: `${name} refused the key. Check the key and its permissions.`,
+      usage: `Check your billing or remaining credit with ${name}.`,
+      rate: `${name} is limiting requests. Try again later.`,
+      error: `Couldn't get a reply from ${name}. Check the model and your connection.`,
+    };
+    return { ok:false, words:reasons[reply.error.kind] };
+  }
+  if (b.save === true) {
+    if (key) changeKey(p, key);
+    saveSettings({ apiProvider:p, apiModel:model });
+    clearAiOut("api");
+  }
+  return { ok:true, words:`Your ${name} key works.` + (b.save === true ? " Settings saved." : "") };
+}
