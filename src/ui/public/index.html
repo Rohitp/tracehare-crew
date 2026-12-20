@@ -254,7 +254,7 @@ function age(at) {
 const working = (ws) =>
   join(ws.filter(w => !w.at || Date.now() - Date.parse(w.at) <= 2 * 3600000), w => {
     const status = w.state === "quiet" ? "No news for " + duration(w.at) :
-      w.state === "waiting" ? w.sent ? "Answer sent" : tag("Waiting for you") :
+      w.state === "waiting" ? w.sent ? "Answer saved" : tag("Waiting for you") :
       w.state === "done" ? "Done" : w.state === "blocked" ? "Waiting" : '<i class="sn-busy"></i> Working';
     const note = ["note","record"].includes(w.from) && w.doing
       ? " · " + esc(w.doing) + " · " + age(w.at)
@@ -306,6 +306,15 @@ function gotWrongForm(container, { session, step }) {
   };
 }
 const picture = pose => typeof hare === "undefined" ? "" : hare.picture(pose);
+// Something broken that Home must not hide behind "Nothing needs you".
+function problem() {
+  const { scan = {}, tools = [] } = data;
+  const broken = tools.find((t) => t.missing || t.state === "Needs repair");
+  if (scan.ai?.blocked) return ["The LLM is paused, so no new lessons or summaries are being written.", "settings/llm", "Open Settings → LLM"];
+  if (scan.stalled) return ["Tracehare Crew stopped reading your sessions.", "connections", "See what happened"];
+  if (broken) return [broken.name + "'s connection needs repair, so its agents aren't told your lessons.", "connections", "Open Connections"];
+  return null;
+}
 function homeNext() {
   const w = waiting().find(a => !a.sent),
     n = reviewCount(),
@@ -316,6 +325,7 @@ function homeNext() {
   if (!w && states.review && !data.review) return region("review", () => "");
   const sent = (data.board?.agents || []).filter(a => a.sent);
   return join(sent, a => receipt(a)) + (w ? answerCard(w,true) + (n ? link("review","After that, " + next) : "") :
+    !n && problem() ? `<section class="sn-next"><div><div class="th-cap">Next</div><h1 class="sn-next__say">${esc(problem()[0])}</h1></div><div class="sn-next__acts">${link(problem()[1], problem()[2], "th-btn")}</div></section>` :
     `<section class="sn-next"><div><div class="th-cap">Next</div><h1 class="sn-next__say">${n ? next : "Nothing needs you."}</h1>
     <p>${n ? data.added.length ? "Agents already get the lessons they added. Check that each one is right." : "Agents aren't told any of these until you keep them." : "New suggestions will show here."}</p></div>
     <div class="sn-next__acts">${n ? link("review",data.added.length ? "Open Review" : "Review the suggestions","th-btn") : picture("settled")}</div></section>`);
@@ -506,7 +516,7 @@ function review() {
     : (sessions ? "Seen in " + count(sessions, "session") + "." : "") + ai;
   let body = `<div class="sn-card__kind">${tag(kind(l), "outline")}${attribution}</div>`;
   if (l.payload) {
-    body += `<h2 class="sn-card__tell">${esc(l.title)}</h2>${esc(uiReason(l.why))} This can be undone.${l.files ? join(l.files, (f) => `<h3 class="th-mono">${esc(f.file)}</h3>${compare("<pre>" + esc(f.before ?? "File does not exist") + "</pre>", "<pre>" + esc(f.after ?? "File removed") + "</pre>")}`) : "<p>The file could not be read. Check the repo and reload Review.</p>"}`;
+    body += `<h2 class="sn-card__tell">${esc(l.title)}</h2><p class="sn-card__say"><b>If you apply it:</b> ${l.files?.length ? "Tracehare Crew changes " + join(l.files, f => "<code>" + esc(f.file) + "</code>").replace(/<\/code><code>/g, "</code>, <code>") + " in this repo, as shown below." : "Tracehare Crew changes a file in this repo."} You can undo it.</p><p class="sn-card__say"><b>Why:</b> ${esc(uiReason(l.why))}</p>${l.files ? join(l.files, (f) => `<h3 class="th-mono">${esc(f.file)}</h3>${compare("<pre>" + esc(f.before ?? "File does not exist") + "</pre>", "<pre>" + esc(f.after ?? "File removed") + "</pre>")}`) : "<p>The file could not be read. Check the repo and reload Review.</p>"}`;
   } else {
     body += `<h2 class="sn-card__tell">${t ? `${delta.added ? "This adds “" + esc(delta.added.length > 70 ? delta.added.slice(0, 68).replace(/ [^ ]*$/, "") + "…" : delta.added) + "” to" : "This shortens"} your lesson “${esc(t.text.length > 45 ? t.text.slice(0, 43).replace(/ [^ ]*$/, "") + "…" : t.text.replace(/\.$/, ""))}”, kept on ${kept(t)}.` : esc(l.after)}</h2>
  <div class="sn-card__say">${t ? "<b>What agents will be told:</b> the words under “After this edit”.<br>" : ""}<b>When:</b> ${word(how.route)}${how.keywords.length ? " (“" + esc(how.keywords.join("”, “")) + "”)" : ""}, in ${how.global ? "every repo" : short((t || l).repo_id)}.<br>
@@ -848,11 +858,13 @@ function connections() {
           ? t === "cursor"
             ? "Told by rules files."
             : "Told by rules and hooks."
-          : "Claude Code calls Tracehare Crew when a session starts and when one of a lesson's words comes up.";
-        const status =
+          : (tools[t]?.[1] || "The tool") + " calls Tracehare Crew when a session starts and when one of a lesson's words comes up.";
+        // The desktop app runs Claude Code underneath, so Claude Code's setup covers it.
+        const viaCode = t === "claude-desktop" && !state?.on && data.tools.find((x) => x.id === "claude-code")?.on;
+        const status = viaCode ? "Uses Claude Code's setup" :
           rules && !repo ? state?.state || "Not set up" : state?.on ? "Working" : state?.state || "Not set up";
         let fix = "";
-        if (!state?.on || (rules && !repo)) {
+        if (!viaCode && (!state?.on || (rules && !repo))) {
           if (t === "codex")
             fix = state?.setup
               ? btn("codex", state.state === "Needs repair" ? "Repair Codex connection" : "Set up Codex")
@@ -862,7 +874,7 @@ function connections() {
           else if (rules)
             fix = repo
               ? btn("rules", state?.missing ? "Restore rules file" : "Set up " + tools[t][1], "outline", t)
-              : btn("pick", "Choose a repo", "quiet");
+              : btn("pick", "Choose a repo to set up its rules file", "quiet");
           else fix = btn("copy", "Copy the setup command", "outline", "crew setup");
         }
         return `<div class="sn-conn"><div>${mark(t)}</div><div><b>${esc(status)}</b><div class="sn-row__sub">${how}<br>${last ? "Last told " + date(last.at, true) + "." : "No lesson told here yet."}</div></div><div>${fix}</div></div>`;
@@ -935,7 +947,7 @@ function lessonSettings(s) {
 function repoSettings(s, privacy) {
   const ids = [...new Set([...data.repos.map(r => r.id),...s.ignored])];
   const empty = '<div class="th-empty">No repos yet. Start a session in a repo to see it here.' + picture("sit") + '</div>';
-  if (!privacy) return "<p>Stopping keeps your saved data. Tracehare Crew stops scanning the repo and telling agents there about lessons.</p>" +
+  if (!privacy) return "<p>Stop reading: Tracehare Crew stops reading the repo's sessions and telling agents there about lessons, and keeps what it saved. Forget: it also deletes what it saved for the repo.</p>" +
     (join(ids,r => {
       const stopped = s.ignored.includes(r);
       return setting(short(r),esc(r) + "<br>" + (stopped ? "Not reading" : "Reading"),
@@ -1033,16 +1045,16 @@ const meta = a => `<div class="sn-meta"><span>${short(a.repo)}</span>${a.worktre
 function receipt(a) {
   const answer = (a.answer || "").trim();
   const excerpt = answer.length > 120 ? answer.slice(0,119) + "…" : answer;
-  const delivery = a.delivered ? "Delivered when it next acted at " + clock(a.delivered) + "." :
-    answer ? "It gets it when it next acts." : "Not delivered yet.";
-  return `<div class="sn-toast" role="status">${a.taskTitle ? "<b>"+esc(a.taskTitle)+"</b> " : ""}Sent to ${esc(agentName(a.name,a.tool))} at ${clock(a.sent)}${answer ? ": '" + esc(excerpt) + "'" : ""}. ${delivery}</div>`;
+  const delivery = a.delivered ? "It read your answer at " + clock(a.delivered) + "." :
+    answer ? "It reads it when it next acts." : "Not read yet.";
+  return `<div class="sn-toast" role="status">${a.taskTitle ? "<b>"+esc(a.taskTitle)+"</b> " : ""}Saved for ${esc(agentName(a.name,a.tool))} at ${clock(a.sent)}${answer ? ": '" + esc(excerpt) + "'" : ""}. ${delivery}</div>`;
 }
 function answerForm(a,i,home = false) {
   return `<div class="sn-answer" data-question="${esc(i)}">
       ${a.options?.length ? '<div class="sn-choices">' + join(a.options,o => btn("pick-answer",esc(o),"outline",o)) + '</div>' : ""}
       <textarea maxlength="8000" required aria-label="Your answer to ${esc(agentName(a.name, a.tool))}" placeholder="${a.options?.length ? "Or write your own answer" : "Your answer"}"></textarea>
       <div class="sn-choices">${btn("send-answer","Send to " + esc(agentName(a.name, a.tool)),"")}${btn("copy-answer","Copy the answer","quiet")}${home ? link("agents","See all agents") : ""}</div>
-      <span class="th-soft">It gets your answer the next time it acts, or when it checks for answers.</span></div>`;
+      <span class="th-soft">Your answer is saved. The agent reads it the next time it acts or checks for answers.</span></div>`;
 }
 function answerCard(a, home = false) {
   const i = waiting().findIndex(w => w.repo === a.repo && w.noteBranch === a.noteBranch && w.who === a.who);
@@ -1376,11 +1388,13 @@ function branches() {
     const trees = data.worktrees?.trees || [];
     const rows = join(data.branches || [],b => {
       const n = trees.filter(t => t.repo === b.repo_id && t.off === b.branch).length;
-      return `<tr><td>${link(path("branches",b.repo_id,b.branch),'<span class="sn-code">' + esc(b.branch) + '</span>')}
-        <div class="th-soft">${short(b.repo_id)}${n ? " · " + count(n,"worktree") + " off this branch" : ""}</div></td>
-        <td>${esc(b.goal || "No goal recorded yet.")}</td><td>${b.note_at ? ([author(b.who, b.tool),agentTool(b.tool)].filter(Boolean).join(" ") || "Author not recorded") + " · " + when(b.note_at) + '<div class="th-soft">' + esc(b.text) + '</div>' : "No note recorded yet."}</td></tr>`;
+      // With every repo showing, five rows called "main" don't tell you which is which, so the repo leads.
+      const name = (repo ? "" : esc(short(b.repo_id)) + " / ") + esc(b.branch);
+      return `<tr><td>${link(path("branches",b.repo_id,b.branch),'<span class="sn-code">' + name + '</span>')}
+        <div class="th-soft">${n ? count(n,"worktree") + " started from this branch" : ""}</div></td>
+        <td>${esc(b.goal || "No goal recorded yet.")}</td><td>${b.note_at ? ([author(b.who, b.tool),agentTool(b.tool)].filter(Boolean).join(" ") || "Tracehare Crew") + " · " + when(b.note_at) + '<div class="th-soft">' + esc(b.text) + '</div>' : "No note recorded yet."}</td></tr>`;
     });
-    return head("Branches","The plans agents keep for each branch. Only agents change them.") +
+    return head("Branches","The plan agents keep for each branch. To change one, tell an agent.") +
       region("branches", () => rows ? '<div class="sn-sec">' + table(["Branch","Goal","Last note"],rows,[26,44,30]) + '</div>' :
         '<section class="th-empty"><div class="th-empty__text"><h2>No branch plans yet.</h2><p>A plan starts when an agent leaves its first note on a branch.</p></div>' + picture("sit") + '</section>') +
       region("worktrees", () => warnings() + (trees.length ? worktreeTable(trees) : ""));
@@ -1410,7 +1424,7 @@ function ask() {
   return (
     head(
       "Ask",
-      "About your lessons, runs and branch plans. Answers say where each part came from.",
+      "About your agents, lessons and branches. Answers say where each part came from.",
       thread ? link("ask", "Start a new question") : "",
     ) +
     (data.settings?.key?.set === false ? '<p class="th-soft">With an API key, the LLM can look through your sessions, runs and plans itself before answering. ' + link(path("settings","llm"),"Settings → LLM") + '.</p>' : "") +

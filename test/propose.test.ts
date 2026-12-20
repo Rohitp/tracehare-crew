@@ -38,7 +38,7 @@ describe("ask-first rules from commands you stop", () => {
     const p = guardProposals(repo, [stop("a", 1), stop("b", 2), sess("c", [ran("git push --force-with-lease", at(3)), ran("git push --force origin y", at(3))])], root);
     expect(p).toHaveLength(1);
     expect(p[0]!.payload).toMatchObject({ rule: "Bash(git push --force:*)", stopped: 2, allowed: 1 });
-    expect(p[0]!.why).toContain("let it run 1 time(s)");
+    expect(p[0]!.why).toContain("let it run 1 time.");
     expect(guardProposals(repo, [stop("a", 1)], root)).toHaveLength(0);
     mkdirSync(join(root, ".claude"));
     writeFileSync(join(root, ".claude", "settings.json"), JSON.stringify({ permissions: { ask: ["Bash(git push:*)"] } }));

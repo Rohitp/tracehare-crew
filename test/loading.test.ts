@@ -284,8 +284,8 @@ it.each(["home","agents"])("removes waiting labels and shows the answer immediat
   b.main.querySelector("textarea").value = "Wait for <tests>";
   await b.act("send-answer","",b.main.querySelector('[data-action="send-answer"]'));
   expect(b.document.querySelector(".sn-root").textContent).not.toMatch(/waiting for you/i);
-  expect(b.main.textContent).toContain("Sent to the fixer agent at ");
-  expect(b.main.textContent).toContain("'Wait for <tests>'. It gets it when it next acts.");
+  expect(b.main.textContent).toContain("Saved for the fixer agent at ");
+  expect(b.main.textContent).toContain("'Wait for <tests>'. It reads it when it next acts.");
 });
 
 it("rewrites old suggestions only in displayed text and keeps code paths intact",async () => {
@@ -361,7 +361,7 @@ it("keeps task filters in the link and sends an answer to the exact question",as
   await b.act("send-answer","",b.main.querySelector('[data-action="send-answer"]'));
   const sent = b.fetch.mock.calls.find(([url]:string[]) => url.startsWith("/api/answers?"));
   expect(JSON.parse(sent[1].body)).toEqual({repo:"shop",branch:"fix/a",who:"Fixer",at,text:"Wait"});
-  expect(b.main.textContent).toContain("Sent to the fixer agent at ");
+  expect(b.main.textContent).toContain("Saved for the fixer agent at ");
   expect(b.document.querySelector('a[href="#tasks"] .sn-flag')).toBeNull();
   expect(b.main.querySelector('[data-action="send-answer"]')).toBeNull();
 });

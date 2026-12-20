@@ -9,6 +9,7 @@ import { wasteIndex, type WasteRow } from "../learn/waste-index.js";
 import { syncLessonFiles } from "../deliver/local-file.js";
 import { createLesson, decide } from "../store/lessons.js";
 import { registerAfter, registerApplier, type NewProposal } from "./store.js";
+const n_ = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /**
  * Learned waste reduction, step 2: for a test, build, lint or install command that keeps showing agents far more
@@ -146,12 +147,12 @@ export function trimProposals(repo: string, sessions: Session[], rows: WasteRow[
     const cases = family === "git" ? [] : checkTrim(family, stressSamples(family));
     if (cases.some((c) => !c.ok)) continue;
     const money = r.costUsd != null ? `, about $${r.costUsd.toFixed(2)} counting the cached re-reads on later turns` : "";
-    const used = r.judged >= 2 && r.used != null ? ` The agent went on to use something from it ${r.used} of ${r.judged} time(s) Tracehare Crew could judge.` : "";
+    const used = r.judged >= 2 && r.used != null ? ` The agent went on to use something from it ${r.used} of the ${n_(r.judged, "time")} Tracehare Crew could judge.` : "";
     const lesson = LESSON[family](cmd);
     out.push({
       repo_id: repo, kind: "trim", key: `trim:${r.key}`,
       title: family === "git" ? `Narrow \`${cmd}\` before reading it` : `Show agents only what matters from \`${cmd}\``,
-      why: `\`${cmd}\` ran ${r.runs} times in ${r.sessions} session(s) and showed agents about ${Math.round(r.tokens / 1000)}k tokens of output${money}.${r.repeated ? ` ${r.repeated} run(s) mostly repeated an earlier run's output.` : ""}${used}` +
+      why: `\`${cmd}\` ran ${n_(r.runs, "time")} in ${n_(r.sessions, "session")} and showed agents about ${Math.round(r.tokens / 1000)}k tokens of output${money}.${r.repeated ? ` ${n_(r.repeated, "run")} mostly repeated an earlier run's output.` : ""}${used}` +
         (family === "git" ? " Git output can't be cut by pattern without losing what you asked for, so this is a lesson only." : ` Applying writes ${TRIM_PATH}, a short script you can read, and keeps a lesson telling agents to use it. The script passes the exit code through, shows every error, failure and warning line, and keeps the whole output in ${TRIM_OUT} (kept out of git).`),
       payload: { family, cmd, key: r.key, lesson, runs: r.runs, tokens: r.tokens, avgTokens: r.avgTokens, costUsd: r.costUsd, check: cases.map(({ name, ok, inBytes, outBytes }) => ({ name, ok, inBytes, outBytes })) },
       evidence: [{ session: "", tool: r.tools[0] ?? "", ts: r.last, quote: redact(`$ ${r.example}`).slice(0, 240) }],

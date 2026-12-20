@@ -4,6 +4,7 @@ import { claudeSettingsFile } from "../commands/install.js";
 import type { Session } from "../logs/types.js";
 import { redact } from "../privacy/redact.js";
 import { registerApplier, type NewProposal } from "./store.js";
+const n_ = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** Commands that are risky on their own, so a one-word rule is still specific enough. */
 const ALONE = new Set(["rm", "sudo", "dd", "kill", "killall", "pkill", "shutdown", "reboot", "mkfs", "chmod", "chown"]);
@@ -69,7 +70,7 @@ export function guardProposals(repo: string, sessions: Session[], root: string |
     out.push({
       repo_id: repo, kind: "guard", key: `guard:${rule}`,
       title: `Ask before running \`${prefix}\``,
-      why: `You stopped \`${prefix}\` ${hits.length} times in ${sessionsHit} session(s) before it ran${allowed ? `, and let it run ${allowed} time(s)` : ", and never let it run"}. With this rule Claude Code asks you first, in every mode including auto mode${allowed ? `, so it would also have asked those ${allowed} time(s)` : ""}. It's written to this repo's ${LOCAL_SETTINGS}, which stays on this machine.`,
+      why: `You stopped \`${prefix}\` ${n_(hits.length, "time")} in ${n_(sessionsHit, "session")} before it ran${allowed ? `, and let it run ${n_(allowed, "time")}` : ", and never let it run"}. With this rule Claude Code asks you first, in every mode including auto mode${allowed ? `, so it would also have asked ${allowed === 1 ? "that time" : `those ${allowed} times`}` : ""}. It's written to this repo's ${LOCAL_SETTINGS}, which stays on this machine.`,
       payload: { rule, list: "ask", prefix, stopped: hits.length, allowed },
       evidence: hits.slice(-3).map((h) => ({ session: h.session, tool: h.tool, ts: h.ts, quote: redact(`stopped: ${h.cmd.replace(/\s+/g, " ").slice(0, 160)}`) })),
     });

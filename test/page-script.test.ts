@@ -62,8 +62,8 @@ it("keeps the question on Home and Agents, escapes picks and shows the delivery 
     expect(html).not.toMatch(/<fake>|<question>|<fixer>/);
   }
   expect(render(setup + 'a.options = []; agents()')).not.toContain('data-action="pick-answer"');
-  expect(render(setup + 'a.sent = a.at; agents()')).toContain("Not delivered yet");
-  expect(render(setup + 'a.sent = a.delivered = a.at; a.state = "working"; data.board.waiting = []; agents()')).toContain("Delivered when it next acted");
+  expect(render(setup + 'a.sent = a.at; agents()')).toContain("Not read yet");
+  expect(render(setup + 'a.sent = a.delivered = a.at; a.state = "working"; data.board.waiting = []; agents()')).toContain("It read your answer at");
 });
 
 it("renders run steps with escaped session and step references for corrections", () => {
