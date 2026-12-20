@@ -61,8 +61,7 @@ const row = (h, p = "", side = "", href = "") =>
   `<${href ? 'a href="#' + esc(href) + '"' : "div"} class="sn-row"><div><div class="sn-row__title">${h}</div><div class="sn-row__sub">${p}</div></div><div class="sn-row__side">${side}</div></${href ? "a" : "div"}>`;
 const tag = (s, kind = "amber") => `<span class="th-tag th-tag--${kind}">${s}</span>`,
   // Both tags open a one-line explanation, like the other explained terms.
-  ai = '<details class="sn-word th-ai"><summary>Written by the LLM</summary><span>The LLM you chose in Settings → LLM wrote these words from your sessions. Read them before you keep them.</span></details>',
-  judged = '<details class="sn-word th-ai"><summary>Judged by the LLM</summary><span>After agents were told this lesson, the LLM read those sessions and judged, for each one, whether the agent did what the lesson says (followed), didn\'t (ignored), or never had the chance (not relevant). It\'s the LLM\'s reading, not a test.</span></details>';
+  ai = '<details class="sn-word th-ai"><summary>Written by the LLM</summary><span>The LLM you chose in Settings → LLM wrote these words from your sessions. Read them before you keep them.</span></details>';
 const options = (items, v) =>
   join(
     Object.entries(items),
@@ -133,6 +132,18 @@ function crewDown(kind) {
   }, 3000);
 }
 const crewHeaders = { "x-crew-token": "__TOKEN__", "content-type": "application/json" };
+// The page in this tab, and a note when Tracehare Crew has a newer one, so an open tab doesn't quietly show old screens.
+const PAGE_VERSION = "__PAGE__";
+function newerPage(served) {
+  if (!served || served === PAGE_VERSION || document.querySelector("#newer-page")) return;
+  const note = document.createElement("div");
+  note.id = "newer-page";
+  note.className = "sn-newer";
+  note.setAttribute("role", "status");
+  note.innerHTML = 'Tracehare Crew has been updated. <button type="button" class="th-btn">Reload to see the new version</button>';
+  note.querySelector("button").onclick = () => location.reload();
+  document.body.append(note);
+}
 async function api(route, args = {}, body) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20000);
@@ -143,6 +154,7 @@ async function api(route, args = {}, body) {
       ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
     });
     if (r.status === 403) { crewDown("old-link"); throw Error("This link is from an older Tracehare Crew."); }
+    newerPage(r.headers?.get?.("x-crew-page"));
     const result = await r.json();
     if (!r.ok) throw Error(result.error);
     return result;
@@ -356,6 +368,32 @@ const scope = (l) => (l.scope === "global" ? "every repo" : short(l.repo_id)) + 
 const kept = (l) => date(l.keptAt || l.reviewed_at || l.updated_at);
 const why = (l) =>
   `${esc(uiReason(l.edit?.why || l.why || l.origin))} ${l.sessions ? "Seen in " + count(l.sessions, "session") + "." : (l.examples || l.evidence?.length) ? count(l.examples || l.evidence.length, "example") + "." : "No session count recorded."}`;
+// Long lessons and reasons read as points, one sentence each, instead of one block.
+// Abbreviations and code in backticks never end a sentence.
+function sentences(text) {
+  const t = String(text ?? "").trim(), out = [];
+  let cur = "", tick = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    cur += ch;
+    if (ch === "`") tick = !tick;
+    if (tick || !".!?".includes(ch) || !/\s/.test(t[i + 1] ?? "")) continue;
+    if (/\b(e\.g|i\.e|etc|vs|e\.g\.,?)\.$/i.test(cur) || /\b[A-Z]\.$/.test(cur)) continue;
+    if (!/[A-Z`"“(0-9]/.test(t.slice(i + 1).trimStart()[0] ?? "")) continue;
+    out.push(cur.trim()); cur = "";
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+// Code in backticks shows as code.
+const codeIn = (escaped) => escaped.replace(/`([^`]+)`/g, "<code>$1</code>");
+function points(text, cls = "") {
+  const parts = sentences(text);
+  if (parts.length < 2) return `<span class="${cls}">${codeIn(esc(text))}</span>`;
+  return `<ol class="sn-points ${cls}">${parts.map(p => `<li>${codeIn(esc(p))}</li>`).join("")}</ol>`;
+}
+// The same for the before/after comparison, which is already marked up: each sentence starts a new line.
+const lineBreaks = (html) => html.replace(/(?<!\b(?:e\.g|i\.e|etc|vs))([.!?])((?:<\/(?:del|ins|mark|span|b)>)*) (?=(?:<[^>]+>)*[A-Z`“"(])/g, "$1$2<br>");
 // A long reason shows its first two sentences, and the rest folds away.
 function foldLong(label, text) {
   const parts = String(text ?? "").match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [];
@@ -399,8 +437,10 @@ function separateWords(l, delta) {
   if (!addition || addition.includes(" … ") || addition.split(/\s+/).length < 3) return l.after;
   return cap(addition) + (/[.!?]$/.test(addition) ? "" : ".");
 }
-const compare = (left, right, label = "Before") =>
-  `<div class="sn-diff"><div><div class="th-cap">${label}</div><p>${left}</p></div><div><div class="th-cap">After this edit</div><p>${right}</p></div></div>`;
+const compare = (left, right, label = "Before") => {
+  const lines = (h) => h.startsWith("<pre>") ? h : lineBreaks(h);
+  return `<div class="sn-diff"><div><div class="th-cap">${label}</div><p>${lines(left)}</p></div><div><div class="th-cap">After this edit</div><p>${lines(right)}</p></div></div>`;
+};
 const kind = (l) =>
   l.payload
     ? "Change to a setting or file"
@@ -453,7 +493,7 @@ function addedCards() {
       btn(key, label + ' <span class="th-kbd">' + key.toUpperCase() + "</span>", style, l.id);
     return `<article class="sn-card" tabindex="0" data-added="${esc(l.id)}">
       <div class="sn-card__kind">${byline(l.agent_name, l.added)}</div>
-      <h3 class="sn-card__tell">${esc(l.text)}</h3>
+      <div class="sn-card__tell">${points(l.text)}</div>
       ${l.added.quote ? '<q>' + esc(l.added.quote) + '</q>' : ""}
       <div class="sn-card__say"><b>Why:</b> ${esc(uiReason(l.why))}<br>
       <b>When:</b> ${word(route(l))}${l.triggers.length ? " (“" + esc(l.triggers.join("”, “")) + "”)" : ""}, in ${scope(l)}.</div>
@@ -527,7 +567,7 @@ function review() {
   if (l.payload) {
     body += `<h2 class="sn-card__tell">${esc(l.title)}</h2><p class="sn-card__say"><b>If you apply it:</b> ${l.files?.length ? "Tracehare Crew changes " + join(l.files, f => "<code>" + esc(f.file) + "</code>").replace(/<\/code><code>/g, "</code>, <code>") + " in this repo, as shown below." : "Tracehare Crew changes a file in this repo."} You can undo it.</p>${foldLong("Why", uiReason(l.why))}${l.files ? join(l.files, (f) => `<h3 class="th-mono">${esc(f.file)}</h3>${compare("<pre>" + esc(f.before ?? "File does not exist") + "</pre>", "<pre>" + esc(f.after ?? "File removed") + "</pre>")}`) : "<p>The file could not be read. Check the repo and reload Review.</p>"}`;
   } else {
-    body += `<h2 class="sn-card__tell">${t ? `${delta.added ? "This adds “" + esc(delta.added.length > 70 ? delta.added.slice(0, 68).replace(/ [^ ]*$/, "") + "…" : delta.added) + "” to" : "This shortens"} your lesson “${esc(t.text.length > 45 ? t.text.slice(0, 43).replace(/ [^ ]*$/, "") + "…" : t.text.replace(/\.$/, ""))}”, kept on ${kept(t)}.` : esc(l.after)}</h2>
+    body += `<h2 class="sn-card__tell">${t ? `${delta.added ? "This adds “" + esc(delta.added.length > 70 ? delta.added.slice(0, 68).replace(/ [^ ]*$/, "") + "…" : delta.added) + "” to" : "This shortens"} your lesson “${esc(t.text.length > 45 ? t.text.slice(0, 43).replace(/ [^ ]*$/, "") + "…" : t.text.replace(/\.$/, ""))}”, kept on ${kept(t)}.` : ""}</h2>${t ? "" : `<div class="sn-card__tell">${points(l.after)}</div>`}
  <div class="sn-card__say">${t ? "<b>What agents will be told:</b> the words under “After this edit”.<br>" : ""}<b>When:</b> ${word(how.route)}${how.keywords.length ? " (“" + esc(how.keywords.join("”, “")) + "”)" : ""}, in ${how.global ? "every repo" : short((t || l).repo_id)}.<br>
  <b>Why:</b> ${l.edit ? esc(uiReason(l.edit.why || l.origin)) + (sessions ? " Seen in " + count(sessions, "session") + "." : "") : why(l)}</div>`;
     if (t) body += lessonChecks(t);
@@ -548,7 +588,7 @@ function review() {
     // One short line per choice, before the buttons. The separate lesson's words fold away: the comparison above already shows them.
     if (t) body += `<ul class="sn-what-if">
       <li><b>Update the kept lesson:</b> agents get the words under “After this edit” instead.</li>
-      <li><b>Keep it as a separate lesson:</b> the kept lesson stays, and the new part becomes a second lesson. <details class="sn-what-if__see"><summary>See it</summary><p>${esc(separate)}</p></details></li>
+      <li><b>Keep it as a separate lesson:</b> the kept lesson stays, and the new part becomes a second lesson. <details class="sn-what-if__see"><summary>See it</summary><div>${points(separate)}</div></details></li>
       <li><b>Don't keep:</b> nothing changes.</li></ul>`;
     body += `<div class="sn-card__acts">${l.payload && !l.files ? "" : action("k", t ? "Update the kept lesson" : l.payload ? (l.kind === "guard" ? "Add the rule" : "Apply the change") : "Keep the lesson", "")}${t ? action("s", "Keep it as a separate lesson") : ""}${action("d", "Don't keep")}${l.payload ? "" : action("e", "Edit the words", "quiet")}${action("→", "Skip for now", "quiet")}</div>`;
   }
@@ -747,11 +787,32 @@ function result(l) {
 }
 const pending = (l) =>
   l.pendingEdit || data.suggestions.some((x) => (x.edit ? x.id === l.id : x.similar?.id === l.id));
-function lessonChecks(l) {
+// On lists: the LLM's counts in a line, with a link to the lesson page that shows what it read.
+function lessonChecks(l, linked = true) {
   const c = l.checks;
   const parts = c ? [c.followed && "followed " + c.followed, c.ignored && "ignored " + c.ignored,
     c.irrelevant && "not relevant " + c.irrelevant].filter(Boolean) : [];
-  return `<div class="sn-meta">${parts.length ? cap(parts.join(" · ")) + " " + judged : "Did agents follow it? Not judged yet"}</div>`;
+  if (!parts.length) return `<div class="sn-meta">Did agents follow it? Not judged yet</div>`;
+  const say = `Did agents follow it? ${cap(parts.join(" · "))}, judged by the LLM`;
+  return `<div class="sn-meta">${linked && l.id ? link(path("lesson", l.id), say + " →") : say}</div>`;
+}
+const VERDICT = {
+  followed: ["Followed", "the agent did what the lesson says"],
+  ignored: ["Ignored", "the agent did the opposite"],
+  "not relevant": ["Not relevant", "the session never needed the lesson"],
+};
+// On the lesson page: what the LLM did, its three answers, and each session it read with the agent's own words.
+function judgedSessions(l) {
+  const c = l.checks || {}, total = (c.followed || 0) + (c.ignored || 0) + (c.irrelevant || 0);
+  if (!total) return "<p>Not judged yet. After agents are told this lesson, the LLM reads those sessions and says whether each agent followed it.</p>";
+  const tiles = Object.entries({ followed: c.followed, ignored: c.ignored, "not relevant": c.irrelevant }).map(([k, n]) =>
+    `<div><span class="th-cap">${VERDICT[k][0]}</span><b>${n || 0}</b><span class="th-soft">${VERDICT[k][1]}</span></div>`).join("");
+  return `<p>Agents were told this lesson in ${count(total, "session")} that the LLM has read since. For each one, it found what the agent did and judged it. This is the LLM's reading of the session, not a test.</p>
+    <div class="th-facts sn-verdicts">${tiles}</div>` +
+    (l.moments?.length ? sec("What it read", join(l.moments, m => `<div class="sn-judged">
+      <div>${tag(VERDICT[m.verdict]?.[0] || cap(m.verdict), m.verdict === "ignored" ? "amber" : "outline")}<div class="th-soft">${m.ts || m.judged_at ? date(m.ts || m.judged_at, true) : ""}</div>${m.tool ? mark(m.tool) : ""}</div>
+      <div><span class="th-cap">What the agent did</span><q>${esc(m.quote)}</q>${link(path("session", m.session, m.chunk_id), "Open the session")}</div></div>`),
+      total > l.moments.length ? `Latest ${l.moments.length} of ${total}` : "") : "");
 }
 function reword(l) {
   return l.checks?.often ? link(path("lesson",l.id,"edit"),tag("Often ignored. Reword it?")) : "";
@@ -790,7 +851,7 @@ function lessonRows(list, applied = []) {
               )
             : link(
                 path("lesson", l.id),
-                `<div><div class="sn-lesson__words">${esc(l.text)}</div><div class="sn-row__sub">Why: ${why(l)} ${pending(l) ? "<b>1 suggested edit waits in Review.</b>" : ""}</div><div class="sn-meta">${addedTags(l)} ${scope(l)} · ${l.added_by === "agent" && !l.checked_at ? "Added" : "Kept"} ${kept(l)} ${join(l.tools, (t) => mark(t))}</div></div><div class="sn-lesson__work">${result(l)}${lessonChecks(l)}</div>`,
+                `<div><div class="sn-lesson__words">${points(l.text)}</div><div class="sn-row__sub">Why: ${why(l)} ${pending(l) ? "<b>1 suggested edit waits in Review.</b>" : ""}</div><div class="sn-meta">${addedTags(l)} ${scope(l)} · ${l.added_by === "agent" && !l.checked_at ? "Added" : "Kept"} ${kept(l)} ${join(l.tools, (t) => mark(t))}</div></div><div class="sn-lesson__work">${result(l)}${lessonChecks(l, false)}</div>`,
                 "sn-lesson",
               ) + reword(l),
         ),
@@ -822,15 +883,14 @@ function lesson() {
     " " +
     (l.added ? "" : l.youSaidThis || l.source === "manual" || l.source === "own_words" ? tag("You said this", "soft") : ai) +
     "</div>" +
-    head(esc(l.text)) +
+    `<div class="sn-lesson-head">${points(l.text)}</div>` +
     (l.added ? `<div class="sn-meta">${addedTags(l, true)} ${byline(l.agent_name, l.added)}</div>` : "") +
     (pending(l) ? "<p>1 suggested edit waits. " + link("review", "Review it") + "</p>" : "") +
     (editing === "text"
       ? editor(l.text)
       : `<div class="sn-card__acts">${btn("edit", "Edit the words")}${btn("toggle", l.off ? "Start telling agents" : "Stop telling agents")}</div>`) +
-    sec("Did agents follow it?", lessonChecks(l) + (editing ? "" : reword(l)) +
-      join(l.moments || [], m => row(esc(cap(m.verdict)), "“" + esc(m.quote) + "”", "Open session", path("session",m.session,m.chunk_id)))) +
-    sec("Why it exists", why(l) + " " + (l.added?.quote || l.evidence.length ? "“" + esc(l.added?.quote || l.evidence[0].quote) + "”" : "")) +
+    sec("Did agents follow it?", judgedSessions(l) + (editing ? "" : reword(l))) +
+    sec("Why it exists", `<p>${why(l)}</p>` + (l.added?.quote || l.evidence.length ? `<div class="th-cap">What you said</div><blockquote class="sn-said">${esc(l.added?.quote || l.evidence[0].quote)}</blockquote>` : "")) +
     sec(
       "When it's told",
       word(route(l), true) +

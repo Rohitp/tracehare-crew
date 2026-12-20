@@ -38,12 +38,14 @@ import { reviewTotal } from "../store/review-total.js";
 import { repoIdentity } from "../repo/identity.js";
 import { openDb } from "../store/db.js";
 import { addToOlder, applyEdit, combine, decide, dismissEdit, ensureRepo, getLesson, keywordsInUse, listLessons, waitingEdits } from "../store/lessons.js";
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, writeFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Read on every request, so an edited page shows on the next load without a restart.
 const PAGE_PATH = join(dirname(fileURLToPath(import.meta.url)), "public", "index.html");
+/** When the page file last changed: an open tab compares it with its own, to know a newer page is there. */
+const pageVersion = () => { try { return String(Math.round(statSync(PAGE_PATH).mtimeMs)); } catch { return "0"; } };
 const page = () => readFileSync(PAGE_PATH, "utf8").replace("/* agentName */", () => agentName.toString() + "\n" + wordDiff.toString());
 // Changes whenever this process starts, so an open tab can tell the server restarted with new code.
 const BOOT = randomBytes(6).toString("hex");
@@ -163,7 +165,7 @@ export const routes: Record<string, Handler> = {
       added: l.added_by === "agent" ? await agentSource(db, id) : undefined,
       history,
       moments: (await db.execute({
-        sql: "SELECT session,chunk_id,verdict,quote FROM lesson_checks WHERE lesson_id=? ORDER BY judged_at DESC LIMIT 5", args: [id],
+        sql: "SELECT k.session,k.chunk_id,k.verdict,k.quote,k.judged_at,c.tool,c.ts FROM lesson_checks k LEFT JOIN chunks c ON c.id=k.chunk_id WHERE k.lesson_id=? ORDER BY k.judged_at DESC LIMIT 10", args: [id],
       })).rows.map(r => ({ ...r, quote: plain(String(r.quote)
         // Quotes are exact text from the stored exchange, which marks speakers the way the log does.
         .replace(/\s*\b(ENGINEER|AGENT|RAN|FILES): /g, (_m: string, who: string, at: number) =>
@@ -782,13 +784,13 @@ async function serveNow(args: string[], want: number) {
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     const send = (code: number, body: unknown, type = "application/json") => {
-      res.writeHead(code, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
+      res.writeHead(code, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-crew-page": pageVersion() });
       res.end(type === "application/json" ? JSON.stringify(body) : String(body));
     };
     if (req.headers.host && !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host)) return send(403, { error: "Wrong host." });
     if (req.method === "GET" && url.pathname === "/") {
       if (!same(url.searchParams.get("t") ?? "", token)) return send(403, "This link is out of date. Run crew ui and open the link it prints.", "text/plain");
-      return send(200, page().replace("__TOKEN__", token).replace("__REPO__", JSON.stringify(here)), "text/html; charset=utf-8");
+      return send(200, page().replace("__TOKEN__", token).replace("__PAGE__", pageVersion()).replace("__REPO__", JSON.stringify(here)), "text/html; charset=utf-8");
     }
     if (req.method === "GET" && /^\/(?:hare\.js|tokens\.css|bundle\.css|sn\.css|fonts\/[\w-]+\.woff2)$/.test(url.pathname)) {
       const file=join(dirname(PAGE_PATH),url.pathname);
