@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { recallData } from "../src/commands/recall.js";
@@ -7,7 +7,8 @@ import { readClaude } from "../src/logs/claude-code.js";
 import { scanLogs } from "../src/logs/discover.js";
 import type { LogEvent, Session } from "../src/logs/types.js";
 import { openDb } from "../src/store/db.js";
-import { archivedOnly, archiveLogs, exchanges, indexSessions, keepEnds } from "../src/store/sessions.js";
+import { archiveDir, archivedOnly, archiveLogs, exchanges, indexSessions, keepEnds, scrubLog } from "../src/store/sessions.js";
+import { gunzipSync } from "node:zlib";
 import { fakeEmbed, tmp, useHome, write } from "./helpers.js";
 
 beforeEach(() => { useHome(); });
@@ -90,6 +91,31 @@ describe("keeping logs the tool deletes", () => {
     const s = readClaude(only[0]!.file);
     expect(s.id).toBe("abc");
     expect(scanLogs().sessions.map((x) => x.id)).toEqual(["abc"]);
+  });
+});
+
+describe("private passages in the archive", () => {
+  it("leaves out text inside <private> tags, in new copies and in copies made before", async () => {
+    const root = tmp(); process.env.MUNINN_LOG_ROOT = root;
+    const repo = join(tmp(), "repo"); mkdirSync(repo); execFileSync("git", ["init", "-q", repo]);
+    const log = join(root, "claude", "projects", "p", "sec.jsonl");
+    write(log, [{ type: "user", cwd: repo, timestamp: ts(1), message: { content: "deploy with <private>hunter2-token</private> please" } }]);
+    const db = await openDb();
+    expect(await archiveLogs(db)).toBe(1);
+    const copy = join(archiveDir(), globSync("**/sec.jsonl.gz", { cwd: archiveDir() })[0]!);
+    const text = gunzipSync(readFileSync(copy)).toString("utf8");
+    expect(text).not.toContain("hunter2");
+    expect(text).toContain("[private]");
+    expect(JSON.parse(text.trim()).message.content).toBe("deploy with [private] please");
+    // A copy made by an older version still has the text: the first run after upgrading cleans it.
+    const { gzipSync } = await import("node:zlib");
+    writeFileSync(copy, gzipSync(readFileSync(log)));
+    rmSync(join(archiveDir(), ".private-removed"));
+    await archiveLogs(db);
+    expect(gunzipSync(readFileSync(copy)).toString("utf8")).not.toContain("hunter2");
+  });
+  it("keeps lines that aren't JSON readable", () => {
+    expect(scrubLog('{"a":"x <private>s</private>"}\nnot json <private>s')).toBe('{"a":"x [private]"}\nnot json [private]');
   });
 });
 
