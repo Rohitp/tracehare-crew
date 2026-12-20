@@ -176,16 +176,16 @@ export async function findItem(db: Client, about: string, repo: string | null, e
 }
 
 /** What a decision or piece of work connects to, as text for a chat or the terminal. */
-export async function relatedText(db: Client, about: string, repo: string | null, embed: import("../embed/model.js").Embed): Promise<string> {
+export async function relatedText(db: Client, about: string, repo: string | null, embed: import("../embed/model.js").Embed, cite?: (item: Item) => string): Promise<string> {
   const hit = await findItem(db, about, repo, embed);
   if (!hit) return `Found no decision or finished work about "${about}".`;
   const me = await describe(db, hit.kind, hit.id);
-  const lines = [`${hit.kind === "decision" ? "Decision" : "Outcome"}: ${me.title}${me.date ? ` (${me.date.slice(0, 10)}${me.where ? `, ${me.where}` : ""})` : ""}`];
+  const lines = [`${cite?.(me) ?? ""}${hit.kind === "decision" ? "Decision" : "Outcome"}: ${me.title}${me.date ? ` (${me.date.slice(0, 10)}${me.where ? `, ${me.where}` : ""})` : ""}`];
   if (hit.kind === "decision") { const why = (await db.execute({ sql: "SELECT why FROM plan_items WHERE id=?", args: [hit.id] })).rows[0]?.why; if (why) lines.push(`Because: ${why}`); }
   for (const g of await related(db, hit.kind, hit.id)) {
     if (g.rel === "part_of") { lines.push(`${g.label}: ${g.items.length} step(s)`); continue; }
     if (g.rel === "changes" || g.rel === "touches") continue; // shown once, as files, below
-    lines.push(`${g.label}:`, ...g.items.map((i) => `- ${i.title}${i.date ? ` (${i.date.slice(0, 10)})` : ""}`));
+    lines.push(`${g.label}:`, ...g.items.map((i) => `- ${cite?.(i) ?? ""}${i.title}${i.date ? ` (${i.date.slice(0, 10)})` : ""}`));
   }
   // Files: through the sessions this work (or the work this decision led to) was done in.
   const outcomes = hit.kind === "outcome" ? [hit.id] : (await db.execute({ sql: "SELECT dst_id FROM live_links WHERE src_id=? AND rel='motivates'", args: [hit.id] })).rows.map((r) => String(r.dst_id));

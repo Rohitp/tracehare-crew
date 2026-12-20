@@ -62,7 +62,7 @@ export async function fillExplanations(db: Client, runner: Runner, embed: Embed,
       items.push({ i, kind: String(r.kind ?? "rule"), lesson: String(r.text), quotes });
     }
     const prompt = buildExplainPrompt(items);
-    const reply = opts.async && runner.runAsync ? await runner.runAsync(prompt) : runner.run(prompt);
+    const reply = opts.async && runner.runAsync ? await runner.runAsync(prompt, "\nDATA:\n") : runner.run(prompt, "\nDATA:\n");
     for (const [i, e] of parseExplain(reply, batch.length).entries()) if (e) { await storeExplanation(db, String(batch[i]!.id), e, embed); done++; }
   }
   return done;

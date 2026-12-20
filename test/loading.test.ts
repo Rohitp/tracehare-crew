@@ -34,8 +34,8 @@ function browser(hash: string, override: Record<string, unknown> = {}) {
     return {ok:true,json:async () => typeof result === "function" ? result(init) : result};
   });
   const scrollTo = vi.fn();
-  const ui = runInNewContext(artwork + source + "\n({ load, api, act, refresh, perform, localStorage, sessionStorage, dark, contrast })", {
-    document, location, fetch, AbortController, setTimeout, clearTimeout, URLSearchParams, scrollTo,
+  const ui = runInNewContext(artwork + source + "\n({ load, askNow, api, act, refresh, perform, localStorage, sessionStorage, dark, contrast })", {
+    document, location, fetch, TextDecoderStream, AbortController, setTimeout, clearTimeout, URLSearchParams, scrollTo,
     matchMedia: () => ({matches:true}), localStorage:{}, sessionStorage:{}, performance,
     requestAnimationFrame:vi.fn(),
   });
@@ -506,4 +506,37 @@ it("explains paused lesson checks and shows the recent session count",async () =
   expect(b.main.textContent).toContain("followed your lessons in 4 sessions");
   expect(b.main.textContent).toContain("Lesson checks are waiting");
   expect(b.main.textContent).toContain("out of usage until about 14:00");
+});
+
+it("shows a quiet hint without a key and streams lookup steps with the hare when a key is active", async () => {
+  const b = browser("ask");
+  b.replies.settings.key = {set:false};
+  await b.load();
+  expect(b.main.textContent).toContain("With an API key");
+  b.replies.settings.key.set = true;
+  b.replies.settings.writerStates = [{name:"api",state:"in use"}];
+  await b.load();
+  expect(b.main.textContent).not.toContain("With an API key");
+  let feed!: ReadableStreamDefaultController;
+  const response = new Response(new ReadableStream({start(controller) { feed = controller; }}));
+  b.fetch.mockResolvedValueOnce(response);
+  b.main.querySelector("form input").value = "What did we decide?";
+  const pending = b.askNow();
+  const send = (value:string) => feed.enqueue(new TextEncoder().encode(value));
+  send('{"stage":"lookup","words":"Reading the ');
+  send('branch plan…"}\n');
+  await vi.waitFor(() => expect(b.main.querySelector("#thinking")?.textContent).toContain("Reading the branch plan…"));
+  expect(b.main.querySelector("#thinking svg")).toBeTruthy();
+  send('{"stage":"done","thread":"t"}\n');
+  feed.close();
+  await pending;
+  expect(b.location.hash).toContain("ask/t");
+  expect(b.main.querySelector("#thinking")).toBeNull();
+});
+
+it.each([["api",1.21,true],["api",0.001,false],["codex",1.21,false]])("shows monthly savings for %s at %s",async (name,saved,shown) => {
+  const b = browser("settings/llm");
+  Object.assign(b.replies.settings,{writerStates:[{name,label:"LLM",state:"in use"}],usage:[{provider:"api:anthropic",calls:2,saved}]});
+  await b.load();
+  expect(b.main.textContent.includes("Saved $1.21 this month by batching and caching")).toBe(shown);
 });

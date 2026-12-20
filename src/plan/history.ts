@@ -92,7 +92,7 @@ export async function groupHistory(db: Client, repo: string, branch: string, run
       recent: h.outcomes.slice(0, 12).map((o) => ({ id: s(o.id), title: o.title, area: o.area })),
       decisions: decisions.map((d) => ({ id: s(d.id), text: redact(d.text) })), areas: repoAreas.slice(0, 20),
     });
-    const raw = runner.runAsync ? await runner.runAsync(prompt) : runner.run(prompt);
+    const raw = runner.runAsync ? await runner.runAsync(prompt, "\nAREAS: ") : runner.run(prompt, "\nAREAS: ");
     const reply = Reply.parse(JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)));
     const now = new Date().toISOString();
     const wanted = new Set(steps.map((x) => x.id));

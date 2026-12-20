@@ -43,8 +43,9 @@ const aboutText = (m: Moment) => [m.text, ...m.quotes.slice(0, 2).map((q) => q.q
 export const momentKey = (m: Moment) => createHash("sha1").update(m.signal + "\u0000" + m.quotes.map((q) => `${q.session}\u0000${q.quote}`).sort().join("\u0001")).digest("hex");
 
 /** Finds moments in a repo's sessions and stores new candidates as proposed, and notes as facts. Nothing goes live here. */
-export async function learnRepo(db: Client, repo: string, sessions: Session[], deps: { embed: Embed; writer: Writer | null; cutoff: number; minSessions: number; notesPerRun?: number; extra?: Moment[] }): Promise<LearnResult> {
-  const found = [...(await findMoments(sessions, deps.embed, { cutoff: deps.cutoff, minSessions: deps.minSessions })), ...(deps.extra ?? [])];
+export async function learnRepo(db: Client, repo: string, sessions: Session[], deps: { embed: Embed; writer: Writer | null; cutoff: number; minSessions: number; notesPerRun?: number; extra?: Moment[]; replay?: boolean; enqueue?: (repo: string, moments: Moment[], near: Near[][]) => void }): Promise<LearnResult> {
+  const found = deps.replay ? deps.extra ?? [] :
+    [...(await findMoments(sessions, deps.embed, { cutoff: deps.cutoff, minSessions: deps.minSessions })), ...(deps.extra ?? [])];
   const res: LearnResult = { moments: {}, written: 0, discarded: 0, newLessons: 0, newFacts: 0, addedEvidence: 0, updated: 0, edits: 0, dropped: 0, skippedNoWriter: 0, known: 0 };
   for (const m of found) res.moments[m.signal] = (res.moments[m.signal] ?? 0) + 1;
 
@@ -53,6 +54,10 @@ export async function learnRepo(db: Client, repo: string, sessions: Session[], d
   const idx = await evidenceIndex(db, repo);
   const judged = new Set((await db.execute({ sql: "SELECT key FROM judged WHERE repo_id=?", args: [repo] })).rows.map((r) => String(r.key)));
   const moments: Moment[] = [];
+  if (deps.enqueue) {
+    const reserved = await db.execute({ sql: "SELECT key FROM pending_moments WHERE repo=?", args: [repo] });
+    for (const row of reserved.rows) judged.add(String(row.key));
+  }
   let notes = 0;
   // Newest first, so the note limit keeps recent explanations. Older ones come in later runs.
   for (const m of [...found].sort((a, b) => b.last.localeCompare(a.last))) {
@@ -60,6 +65,7 @@ export async function learnRepo(db: Client, repo: string, sessions: Session[], d
     const owner = ownerOf(idx, m.quotes);
     if (!owner) {
       if (m.signal === "explained" && (!deps.writer || notes++ >= (deps.notesPerRun ?? 30))) continue;
+      if (deps.enqueue) judged.add(momentKey(m));
       moments.push(m); continue;
     }
     res.known++;
@@ -70,7 +76,11 @@ export async function learnRepo(db: Client, repo: string, sessions: Session[], d
   // Repeats keep the engineer's words without a writer. The other signals need one.
   let texts: Written[];
   // The writer sees the lessons nearest each moment, so it can add to one instead of writing a near copy.
-  const near = deps.writer && moments.length ? await nearest(db, repo, moments.map((m) => ({ text: aboutText(m), fact: FACT_SIGNALS.has(m.signal) })), deps.embed) : undefined;
+  const near = !deps.replay && deps.writer && moments.length ? await nearest(db, repo, moments.map((m) => ({ text: aboutText(m), fact: FACT_SIGNALS.has(m.signal) })), deps.embed) : undefined;
+  if (near && deps.enqueue) {
+    deps.enqueue(repo, moments, near);
+    return res;
+  }
   if (!moments.length) texts = [];
   else if (deps.writer && (texts = await deps.writer.write(moments, near).catch((e) => { if (e?.name === "AiUnavailable") return null as unknown as Written[]; throw e; }))) {
     res.written = texts.filter(Boolean).length;
@@ -78,6 +88,7 @@ export async function learnRepo(db: Client, repo: string, sessions: Session[], d
     const at = new Date().toISOString();
     for (const [i, t] of texts.entries()) if (!t) await db.execute({ sql: "INSERT OR REPLACE INTO judged (repo_id,key,verdict,at) VALUES (?,?,'noise',?)", args: [repo, momentKey(moments[i]!), at] });
   } else {
+    if (deps.replay) { res.skippedNoWriter = moments.length; return res; }
     // No writer, or it ran out of usage: repeats keep your words; the rest wait for a later scan (nothing is marked as noise).
     texts = moments.map((m) => (m.signal === "repeat" ? { text: m.text, scope: "repo" } : null));
     res.skippedNoWriter = moments.filter((m) => m.signal !== "repeat").length;

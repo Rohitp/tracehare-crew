@@ -110,13 +110,14 @@ function word(k, title = false) {
       .replace("5 shared", (data.settings?.sharedLessons ?? 5) + " shared");
   return `<details class="sn-word"><summary>${title ? cap(label) : label}</summary><span>${help}</span></details>`;
 }
+const crewHeaders = { "x-crew-token": "__TOKEN__", "content-type": "application/json" };
 async function api(route, args = {}, body) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20000);
   try {
     const r = await fetch("/api/" + route + "?" + new URLSearchParams({ repo, ...args }), {
       signal: controller.signal,
-      headers: { "x-crew-token": "__TOKEN__", "content-type": "application/json" },
+      headers: crewHeaders,
       ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
     });
     const result = await r.json();
@@ -852,6 +853,7 @@ function writerSettings(s) {
     (s.writerFromEnv || s.writer === "none") ? "" :
     (i ? btn("use-first","Use first","outline",i) + btn("move-up","Move up","quiet",i) : "") +
     (i + 1 < s.writerStates.length ? btn("move-down","Move down","quiet",i) : "")) + "</li>");
+  const saved = active?.name === "api" ? (s.usage || []).reduce((sum,u) => sum + (u.saved || 0),0) : 0;
   const usage = join(s.usage,u => {
     const label = providers[u.provider.replace(/^api:/,"")] || s.writerStates.find(w => w.name === u.provider)?.label || u.provider;
     const cost = u.priced ? "About $" + u.cost.toFixed(2) + " at API prices" +
@@ -876,7 +878,7 @@ function writerSettings(s) {
       `<input type="password" autocomplete="new-password" id="api-key" aria-label="API key" placeholder="Paste a key">
       <div class="sn-choices">${btn("key-test","Test and save","")}${key.saved ? btn("key-remove","Remove saved key","quiet") : ""}</div>
       <div role="status" id="key-result"></div>`)}
-    </details>` + sec("LLM calls and cost this month",usage || "No calls recorded this month.");
+    </details>` + sec("LLM calls and cost this month",(usage || "No calls recorded this month.") + (saved >= 0.005 ? `<p>Saved $${saved.toFixed(2)} this month by batching and caching</p>` : ""));
 }
 function lessonSettings(s) {
   const target = dialRepo ?? repo;
@@ -1366,6 +1368,7 @@ function ask() {
       "About your lessons, runs and branch plans. Answers say where each part came from.",
       thread ? link("ask", "Start a new question") : "",
     ) +
+    (data.settings?.key?.set === false ? '<p class="th-soft">With an API key, the LLM can look through your sessions, runs and plans itself before answering. ' + link(path("settings","llm"),"Settings → LLM") + '.</p>' : "") +
     `<form class="sn-askin"><input aria-label="Your question" required placeholder="Your question" autocomplete="off"><button class="th-btn">Ask</button></form>
  <div class="sn-meta">${["Why did the review agent send work back yesterday?", "Which lessons does a Codex agent get?"].map((q) => btn("example", q, "quiet", q)).join("")}</div><div id="answer">${id ? region("thread", () => join(thread.turns, answer)) : ""}</div><div id="answer-extra"></div>` +
     region("threads", () => sec(
@@ -1395,11 +1398,30 @@ function answer(t) {
     esc(t.q),
     `<div class="answer">${esc(t.a || "I couldn’t find an answer in your lessons, sessions or branch plans.")}</div>` +
       join(t.sources, s => {
-        const label = {branches:"Open branch",lesson:"Open lesson",session:"Open session"}[s.destination?.[0]];
+        const label = {run:"Open run",branches:"Open branch",lesson:"Open lesson",session:"Open session"}[s.destination?.[0]];
         return row("[" + s.n + "] " + esc(s.where), esc(s.text), label || esc(s.kind), label ? path(...s.destination) : "");
       }),
     t.a ? ai : "",
   );
+}
+async function streamAnswer(body, progress) {
+  const response = await fetch("/api/answer-stream", { method:"POST", headers:crewHeaders, body:JSON.stringify(body) });
+  if (!response.ok) throw Error("The LLM couldn’t start the answer.");
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  while (true) {
+    const {done,value} = await reader.read();
+    if (done) throw Error("The LLM stopped before it finished the answer.");
+    const lines = (buffer + value).split("\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+      if (!line) continue;
+      const step = JSON.parse(line);
+      if (step.stage === "error") throw Error(step.error);
+      if (step.stage === "done") return step;
+      progress(step.words || (step.stage === "write" ? "Writing the answer…" : "Looking for an answer…"));
+    }
+  }
 }
 async function askNow() {
   const input = $("form input"),
@@ -1407,19 +1429,30 @@ async function askNow() {
     here = epoch;
   if (!q) return;
   const out = $("#answer-extra");
+  const useKey = data.settings?.writerStates?.some(w => w.name === "api" && w.state === "in use");
   input.disabled = true;
   out.textContent = "";
   const slow = setTimeout(() => {
     if (here === epoch) update(out, `<p id="thinking" class="sn-loading sn-progress" role="status">${picture("run")} Still loading the answer…</p>`);
   },1000);
   try {
-    const a = await post("answer", { q, repo, thread: id || undefined });
+    const body = { q, repo, thread: id || undefined };
+    const a = useKey ? await streamAnswer(body, words => {
+      clearTimeout(slow);
+      if (here === epoch) update(out, `<p id="thinking" class="sn-loading sn-progress" role="status">${picture("run")} ${esc(words)}</p>`);
+    }) : await post("answer", body);
     if (epoch !== here) return;
     input.value = "";
     if (id === a.thread) await refresh(["thread","threads"]);
     else location.hash = path("ask", a.thread);
   } catch (e) {
-    if (epoch !== here || /took too long/.test(e.message)) throw e;
+    if (useKey && epoch === here) {
+      // The LLM's own reason (a refused key, usage running out) says what to fix; the page-wide error doesn't.
+      clearTimeout(slow);
+      update(out, `<div class="sn-line" role="alert">${esc(e.message)}</div>`);
+      return;
+    }
+    if (useKey || epoch !== here || /took too long/.test(e.message)) throw e;
     const hits = await api("ask", { q });
     if (epoch !== here) return;
     out.insertAdjacentHTML(

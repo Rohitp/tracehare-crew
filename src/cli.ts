@@ -203,7 +203,7 @@ async function main() {
       const { modelCached } = await import("./embed/model.js");
       // Quietly put back anything that dropped off (a hook removed, an MCP entry rewritten away). Files only, no prompts.
       try { await (await import("./commands/connect.js")).connectEverything({ quiet: true }); } catch { /* repair is best effort */ }
-      try { await learn({ allRepos: true, auto: true }); if (modelCached()) stamp(); } finally { releaseLock(); }
+      try { await learn({ allRepos: true, auto: true, manual: args.includes("--manual") }); if (modelCached()) stamp(); } finally { releaseLock(); }
       return;
     }
     case "review": {
@@ -271,7 +271,7 @@ async function main() {
     case "scan": {
       // Starts a lesson scan in the background and returns at once: the panel's "Check my sessions now".
       const { startAutoScan, scanRunning } = await import("./commands/auto.js");
-      console.log(startAutoScan({ force: true }) ? "Checking your sessions for lessons. New ones show here when it's done." : scanRunning() ? "Already checking your sessions." : "Couldn't start a check: Tracehare Crew may be paused.");
+      console.log(startAutoScan({ force: true, manual: true }) ? "Checking your sessions for lessons. New ones show here when it's done." : scanRunning() ? "Already checking your sessions." : "Couldn't start a check: Tracehare Crew may be paused.");
       return;
     }
     case "memory": {

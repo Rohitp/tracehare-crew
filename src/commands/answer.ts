@@ -1,3 +1,4 @@
+import { redactKeys } from "../learn/keys.js";
 import type { Client } from "@libsql/client";
 import type { Embed } from "../embed/model.js";
 import type { Runner } from "../learn/writer.js";
@@ -7,9 +8,9 @@ import { askData } from "./ask.js";
 import { recallData } from "./recall.js";
 
 /** One thing an answer can draw on: a kept lesson or note, a plan decision or finished step, a past exchange, a handoff. */
-export type Source = { n: number; id: string; kind: "lesson" | "note" | "decision" | "done" | "goal" | "session" | "handoff"; text: string; where: string; date: string | null; session?: string | null; repo?: string | null; branch?: string | null; tool?: string | null; related?: string[] };
+export type Source = { n: number; id: string; kind: "run" | "lesson" | "note" | "decision" | "done" | "goal" | "session" | "handoff"; text: string; where: string; date: string | null; session?: string | null; repo?: string | null; branch?: string | null; tool?: string | null; related?: string[] };
 /** What an answer is doing, for a page that shows progress: searching, what it found, then writing. */
-export type Stage = { stage: "search" } | { stage: "found"; kept: number; plan: number; sessions: number } | { stage: "write" };
+export type Stage = { stage: "lookup"; words: string } | { stage: "search" } | { stage: "found"; kept: number; plan: number; sessions: number } | { stage: "write" };
 export type Answer = { answer: string | null; sources: Source[] };
 export type Turn = { q: string; a: string };
 
@@ -98,6 +99,11 @@ export async function answerData(db: Client, q: string, repo: string | null, run
   const searchFor = history.length ? `${history.at(-1)!.q} ${q}` : q;
   onStage?.({ stage: "search" });
   repo = await repoForQuestion(db, searchFor, repo);
+  if (runner.name === "api") {
+    const { lookUpAnswer } = await import("./lookup-answer.js");
+    const result = await lookUpAnswer(db, q, repo, runner, embed, history, onStage);
+    if (result) return result;
+  }
   const sources = await gatherSources(db, searchFor, repo, embed);
   const count = (...k: Source["kind"][]) => sources.filter((s) => k.includes(s.kind)).length;
   onStage?.({ stage: "found", kept: count("lesson", "note"), plan: count("decision", "done", "goal", "handoff"), sessions: count("session") });
@@ -117,6 +123,7 @@ export type Thread = { id: string; repo: string | null; title: string; updated_a
  */
 export async function askInThread(db: Client, q: string, repo: string | null, runner: Runner, embed: Embed, threadId?: string | null, onStage?: (s: Stage) => void): Promise<{ thread: string; answer: Answer }> {
   const { randomUUID } = await import("node:crypto");
+  q = redactKeys(q);
   const now = new Date().toISOString();
   let id = threadId && (await db.execute({ sql: "SELECT 1 FROM ask_threads WHERE id=?", args: [threadId] })).rows.length ? threadId : null;
   if (!id) { id = randomUUID(); await db.execute({ sql: "INSERT INTO ask_threads (id,repo_id,title,created_at,updated_at) VALUES (?,?,?,?,?)", args: [id, repo, q.slice(0, 140), now, now] }); }

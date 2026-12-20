@@ -90,7 +90,7 @@ export async function proposeSkills(db: Client, repo: string, sessions: Session[
   if (!fresh.length) return 0;
   let drafts: z.infer<typeof Drafts> = [];
   if (runner) {
-    try { const r = runner.run(skillPrompt(fresh)); drafts = Drafts.parse(JSON.parse(r.slice(r.indexOf("["), r.lastIndexOf("]") + 1))); }
+    try { const r = runner.run(skillPrompt(fresh), "\nDATA:\n"); drafts = Drafts.parse(JSON.parse(r.slice(r.indexOf("["), r.lastIndexOf("]") + 1))); }
     catch { drafts = []; }
   }
   let n = 0;

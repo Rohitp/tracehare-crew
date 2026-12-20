@@ -256,7 +256,7 @@ function failure(provider: string, code: number | null, out: string, err: string
 
 /** Background jobs summarise, so they use a cheaper model. Judging what is worth a lesson uses the default. */
 export type Job = "judge" | "background";
-export type Usage = { job: Job; provider: string; model: string | null; input: number; output: number; cacheRead: number; cacheWrite: number; costUsd: number | null };
+export type Usage = { job: Job; provider: string; model: string | null; input: number; output: number; cacheRead: number; cacheWrite: number; costUsd: number | null; batched?: boolean; savedUsd?: number | null };
 
 // No tools, no hooks, no MCP servers, no saved session, and a short system prompt: the prompt holds
 // untrusted log text, and Claude Code's own setup would otherwise add about 60,000 tokens to every call.
@@ -292,7 +292,7 @@ const runAsync = (provider: string, [cmd, args]: [string, string[]], prompt: str
 });
 
 /** Each call's usage is kept on the runner until the caller saves it with saveUsage. */
-export type Runner = { name: string; order?: Name[]; job?: Job; calls?: Usage[]; run: (prompt: string) => string; runAsync?: (prompt: string) => Promise<string> };
+export type Runner = { name: string; order?: Name[]; job?: Job; calls?: Usage[]; run: (prompt: string, splitAt?: string, apiPrompt?: string) => string; runAsync?: (prompt: string, splitAt?: string, apiPrompt?: string) => Promise<string> };
 export function pickRunner(job: Job = "background"): Runner | null {
   const order = available();
   if (!order.length) return null;
@@ -326,18 +326,18 @@ export function pickRunner(job: Job = "background"): Runner | null {
   return {
     order, job, calls,
     get name() { const paused = pausedWriters(); return order.find(p => !paused[p]) ?? order[0]!; },
-    run(prompt) {
+    run(prompt, splitAt, apiPrompt) {
       const out: AiOut[] = [];
       for (const p of choices(out)) {
-        try { return done(p, p === "api" ? callApiSync(request(job, prompt)) : readReply(p, job, runSync(p, cmd(p), prompt))); }
+        try { return done(p, p === "api" ? callApiSync(request(job, apiPrompt ?? prompt, false, splitAt)) : readReply(p, job, runSync(p, cmd(p), prompt))); }
         catch (e) { retry(out, e); }
       }
       throw new AiUnavailable(out[0]!, out);
     },
-    async runAsync(prompt) {
+    async runAsync(prompt, splitAt, apiPrompt) {
       const out: AiOut[] = [];
       for (const p of choices(out)) {
-        try { return done(p, p === "api" ? await callApi(request(job, prompt)) : readReply(p, job, await runAsync(p, cmd(p), prompt))); }
+        try { return done(p, p === "api" ? await callApi(request(job, apiPrompt ?? prompt, false, splitAt)) : readReply(p, job, await runAsync(p, cmd(p), prompt))); }
         catch (e) { retry(out, e); }
       }
       throw new AiUnavailable(out[0]!, out);
@@ -346,8 +346,9 @@ export function pickRunner(job: Job = "background"): Runner | null {
 }
 /** Stores and clears the usage a runner has collected. */
 export async function saveUsage(db: { execute: (q: { sql: string; args: (string | number | null)[] }) => Promise<unknown> }, runner: Runner | null, what: string) {
-  for (const u of runner?.calls?.splice(0) ?? []) await db.execute({ sql: "INSERT INTO llm_calls (id,ts,what,job,provider,model,input_tokens,output_tokens,cache_read,cache_write,cost_usd) VALUES (lower(hex(randomblob(16))),?,?,?,?,?,?,?,?,?,?)", args: [new Date().toISOString(), what, u.job, u.provider, u.model, u.input, u.output, u.cacheRead, u.cacheWrite, u.costUsd] });
+  for (const u of runner?.calls?.splice(0) ?? []) await db.execute({ sql: "INSERT INTO llm_calls (id,ts,what,job,provider,model,input_tokens,output_tokens,cache_read,cache_write,cost_usd,batched,saved_usd) VALUES (lower(hex(randomblob(16))),?,?,?,?,?,?,?,?,?,?,?,?)", args: [new Date().toISOString(), what, u.job, u.provider, u.model, u.input, u.output, u.cacheRead, u.cacheWrite, u.costUsd, Number(!!u.batched), u.savedUsd ?? null] });
 }
+export const lessonsPerRequest = 15;
 export function pickWriter(runner = pickRunner("judge")): (Writer & { runner: Runner }) | null {
   // Out of usage: scans go on without a writer, so repeated instructions still become lessons and nothing else stops.
   if (!runner || aiOut()) return null;
@@ -355,9 +356,11 @@ export function pickWriter(runner = pickRunner("judge")): (Writer & { runner: Ru
     get name() { return runner.name; }, runner,
     write: async (moments, near, opts) => {
       const out: Written[] = [];
-      for (let i = 0; i < moments.length; i += 15) {
-        const batch = moments.slice(i, i + 15); const nearBatch = near?.slice(i, i + 15);
-        out.push(...parseReply(runner.run(buildPrompt(batch, nearBatch, opts)), batch.length, nearBatch));
+      for (let i = 0; i < moments.length; i += lessonsPerRequest) {
+        const batch = moments.slice(i, i + lessonsPerRequest); const nearBatch = near?.slice(i, i + lessonsPerRequest);
+        const prompt = buildPrompt(batch, nearBatch, opts);
+        const text = runner.name === "api" && runner.runAsync ? await runner.runAsync(prompt, "DATA:\n") : runner.run(prompt, "DATA:\n");
+        out.push(...parseReply(text, batch.length, nearBatch));
       }
       return out;
     },

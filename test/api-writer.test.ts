@@ -86,7 +86,7 @@ it("maps job models, uses beta only for Opus and Sonnet 5.5 and records usage", 
   expect(opts).toMatchObject({ model: response.model, max_tokens: 16000, output_config: { effort: "low" }, messages: [{ role: "user", content: "hi" }] });
   expect(opts).not.toHaveProperty("thinking");
   expect(runner.calls![0]).toMatchObject({ provider: "api:anthropic", model: response.model, input: 10, output: 4, cacheRead: 2, cacheWrite: 1 });
-  expect(runner.calls![0]!.costUsd).toBeCloseTo(3.12e-6, 10);
+  expect(runner.calls![0]!.costUsd).toBeCloseTo(3.145e-6, 10);
   mock.beta.mockResolvedValue(response);
   for (const judgeModel of ["", "opus", "sonnet"]) {
     saveSettings({ judgeModel });
