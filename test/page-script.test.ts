@@ -41,7 +41,7 @@ it("counts both Review queues on Home and puts waiting agents first", () => {
 
 it("escapes the agent card and only shows it while lessons need checking", () => {
   const card = render("review()");
-  expect(card).toContain("Added by agents · not checked yet");
+  expect(card).toContain("Added by agents · waiting for you to check");
   expect(card).toContain("Codex");
   for (const value of ["builder", "test", "prod", "push", "fake"])
     expect(card).toContain("&lt;" + value + "&gt;");

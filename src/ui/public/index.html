@@ -179,7 +179,9 @@ function error(e) {
   $("#error").innerHTML =
     `<div class="sn-line">${esc(/^(Your words were saved|Tracehare Crew took |This |That |Every session|Enter |The file|A lesson|Open Codex|Choose |Pick |Run |No agent holds |Give the role |Give the note )/.test(e.message) ? e.message : "Couldn't finish that. Check that Tracehare Crew is running and try again.")} ${btn("reload", "Reload the page", "quiet")}</div>`;
 }
-const reviewCount = () => queue.length + data.added.length;
+// Review shows a few suggestions at a time. reviewMore is how many more are waiting after those, so counts stay true.
+const reviewCount = () => queue.length + data.added.length + (data.reviewMore || 0);
+const suggestionsLeft = () => queue.length + (data.reviewMore || 0);
 const waiting = () => data.board?.waiting || data.working.filter((w) => w.state === "waiting" && w.from === "note");
 function shell() {
   const oldTasks = $('a[href="#tasks"] .sn-flag')?.textContent;
@@ -238,7 +240,7 @@ function summary() {
     n = c.worked + c.came_back + c.too_early;
   const pending = data.impact.unchecked;
   const result = n
-    ? `You kept ${count(n, "lesson")}. ${c.worked} stopped the problem they were kept for. ${c.came_back} came back.${c.too_early ? ` For ${c.too_early}, Tracehare Crew can't tell yet. There aren't enough sessions to check.` : ""}`
+    ? `You kept ${count(n, "lesson")}. For ${c.worked}, the problem hasn't been seen again since. For ${c.came_back}, it came back.${c.too_early ? ` For ${c.too_early}, Tracehare Crew can't tell yet: there haven't been enough sessions since.` : ""}`
     : "No lessons kept yet.";
   if (!pending) return result;
   return result + (pending === 1
@@ -308,14 +310,14 @@ function homeNext() {
   const w = waiting().find(a => !a.sent),
     n = reviewCount(),
     next = [
-      queue.length && count(queue.length, "suggestion") + " to review",
+      suggestionsLeft() && count(suggestionsLeft(), "suggestion") + " to review",
       data.added.length && count(data.added.length, "lesson") + " added by agents to check",
     ].filter(Boolean).join(" and ") + ".";
   if (!w && states.review && !data.review) return region("review", () => "");
   const sent = (data.board?.agents || []).filter(a => a.sent);
   return join(sent, a => receipt(a)) + (w ? answerCard(w,true) + (n ? link("review","After that, " + next) : "") :
     `<section class="sn-next"><div><div class="th-cap">Next</div><h1 class="sn-next__say">${n ? next : "Nothing needs you."}</h1>
-    <p>${n ? data.added.length ? "Agents already get the lessons they added." : "Best first. Agents are told nothing new until you keep it." : "New suggestions will show here."}</p></div>
+    <p>${n ? data.added.length ? "Agents already get the lessons they added. Check that each one is right." : "Agents aren't told any of these until you keep them." : "New suggestions will show here."}</p></div>
     <div class="sn-next__acts">${n ? link("review",data.added.length ? "Open Review" : "Review the suggestions","th-btn") : picture("settled")}</div></section>`);
 }
 function home() {
@@ -409,7 +411,7 @@ async function prepare(l) {
 function addedTags(l, explain = false) {
   if (l.added_by !== "agent") return "";
   return tag(explain ? word("added", true) : "Added by an agent", "soft") +
-    (l.checked_at ? "" : " " + tag("not checked yet", "outline"));
+    (l.checked_at ? "" : " " + tag("waiting for you to check", "outline"));
 }
 const actor = (name, tool) => esc(cap(agentName(name, tool)));
 const author = (name, tool) => /^(you|the engineer|person)$/i.test(name) ? "You"
@@ -420,7 +422,7 @@ function byline(name, source) {
 }
 function addedCards() {
   if (!data.added.length) return "";
-  return sec("Added by agents · not checked yet", join(data.added, (l) => {
+  return sec("Added by agents · waiting for you to check", join(data.added, (l) => {
     const action = (key, label, style = "outline") =>
       btn(key, label + ' <span class="th-kbd">' + key.toUpperCase() + "</span>", style, l.id);
     return `<article class="sn-card" tabindex="0" data-added="${esc(l.id)}">
@@ -467,10 +469,15 @@ function review() {
   const top =
     head(
       "Review",
-      data.added.length ? "Agents already get the lessons they added." : l ? "Best first. Agents are told nothing new until you keep it." : "",
-      l ? `<b>${n + 1} of ${queue.length + n}</b>` : "",
+      data.added.length ? "Agents already get the lessons they added. Check that each one is right." : l ? "Your own words and the most-repeated come first. Agents aren't told any of these until you keep them." : "",
+      l ? `<b>${n + 1} of ${suggestionsLeft() + n}</b>` : "",
     ) + (last ? `<div class="sn-toast" role="status">${last.label} ${btn("undo", "Undo", "quiet")}</div>` : "");
   if (!l && data.added.length) return top + addedCards();
+  if (!l && data.reviewMore)
+    return (
+      top +
+      `<div class="sn-next"><div><h2 class="sn-next__say">${count(data.reviewMore, "more suggestion")} waiting.</h2><p>That's this group done. Review shows a few at a time.</p></div><div class="sn-next__acts">${btn("review-more", "Show the next ones", "")}</div></div>`
+    );
   if (!l)
     return (
       top +
@@ -508,7 +515,7 @@ function review() {
         "Kept on " + kept(t),
       );
     else
-      body += `<p class="sn-row__sub">Can it be checked? ${["confused", "friction"].includes(l.signal) ? "Can’t tell yet. The messages cover different problems." : l.evidence.length ? "Tracehare Crew checks later sessions for the same problem." : "Can’t tell yet. No examples were saved."}</p>`;
+      body += `<p class="sn-row__sub">After you keep it: ${["confused", "friction"].includes(l.signal) ? "Tracehare Crew can't watch for this problem coming back, because the examples are about different problems." : l.evidence.length ? "Tracehare Crew watches later sessions and tells you if the problem comes back." : "Tracehare Crew can't watch for this problem coming back, because no examples were saved."}</p>`;
   }
   if (editing === true) body += editor(l.after, t ? null : how, true);
   else
@@ -698,13 +705,15 @@ function result(l) {
   if (l.off) return "Agents are no longer told this lesson.";
   if (l.added_by === "agent" && !l.checked_at) return "Waiting for you to check this lesson.";
   if (!p) return "Can’t tell yet. No report is available.";
+  const mixed = ["confused", "friction"].includes(l.signal);
+  if (mixed) return `<b>Can't tell</b><div class="sn-row__sub">The examples behind this lesson are about different problems, so Tracehare Crew can't spot the same one again.</div>`;
   const title =
     p.outcome === "worked"
-      ? "Stopped it"
+      ? "Not seen again"
       : p.outcome === "came_back"
         ? tag(p.after === 1 ? "Came back once" : "Came back " + p.after + " times")
         : "Can't tell yet";
-  return `<b>${title}</b><div class="sn-row__sub">${p.sent ? "Told your agents " + (p.sentSessions ? "in " + count(p.sentSessions, "session") : p.sent === 1 ? "once" : p.sent + " times") + ". " : "No record of an agent being told yet."}${p.outcome === "too_early" && p.sent ? "Too few sessions since you kept it." : p.outcome === "worked" ? "The problem hasn’t come back." : ""}</div>`;
+  return `<b>${title}</b><div class="sn-row__sub">${p.sent ? "Told your agents " + (p.sentSessions ? "in " + count(p.sentSessions, "session") : p.sent === 1 ? "once" : p.sent + " times") + ". " : "No record of an agent being told yet."}${p.outcome === "too_early" && p.sent ? "Too few sessions since you kept it." : p.outcome === "worked" ? `The problem hasn’t shown up in the ${count(p.sessionsSince, "session")} since you kept it. That doesn’t prove the lesson stopped it: some of those sessions may not have touched this.` : ""}</div>`;
 }
 const pending = (l) =>
   l.pendingEdit || data.suggestions.some((x) => (x.edit ? x.id === l.id : x.similar?.id === l.id));
@@ -712,10 +721,10 @@ function lessonChecks(l) {
   const c = l.checks;
   const parts = c ? [c.followed && "followed " + c.followed, c.ignored && "ignored " + c.ignored,
     c.irrelevant && "not relevant " + c.irrelevant].filter(Boolean) : [];
-  return `<div class="sn-meta">${parts.length ? cap(parts.join(" · ")) + ' <span class="th-ai">Judged by the LLM</span>' : "Not checked yet"}</div>`;
+  return `<div class="sn-meta">${parts.length ? cap(parts.join(" · ")) + ' <span class="th-ai">Judged by the LLM</span>' : "Did agents follow it? Not judged yet"}</div>`;
 }
 function reword(l) {
-  return l.checks?.often ? link(path("lesson",l.id,"edit"),tag("Often ignored — reword it?")) : "";
+  return l.checks?.often ? link(path("lesson",l.id,"edit"),tag("Often ignored. Reword it?")) : "";
 }
 function emptySearches() {
   const groups = data.emptySearches;
@@ -767,11 +776,12 @@ function lesson() {
     (s) =>
       `<i class="${s.returned ? "returned" : ""}" title="${esc(s.tool)} · ${date(s.at, true)} · ${s.returned ? "Came back" : "Told"}"></i>`,
   );
-  const table = `<div class="sn-scroll"><table class="sn-table"><thead><tr><th>Tool</th><th>Told in</th><th>Came back</th><th>How it’s told</th></tr></thead><tbody>${join(
-    Object.keys(tools),
+  const used = Object.keys(tools).filter((t) => told.some((s) => s.tool === t));
+  const table = !used.length ? `<p class="sn-row__sub">No agent has been told this lesson yet.</p>` : `<div class="sn-scroll"><table class="sn-table"><thead><tr><th>Tool</th><th>Told in</th><th>Came back</th><th>How it’s told</th></tr></thead><tbody>${join(
+    used,
     (t) => {
       const rows = told.filter((s) => s.tool === t);
-      return `<tr><td>${mark(t)}</td>${rows.length ? `<td>${count(rows.length, "session")}</td><td>${["confused", "friction"].includes(l.signal) ? "Can’t tell yet. The messages cover different problems." : rows.filter((s) => s.returned).length + " times"}</td>` : `<td colspan="2">Can't tell yet. No sessions recorded.</td>`}<td>${t === "cursor" ? "Rules file" : t === "antigravity" ? "Rules and hooks" : "Hooks"}</td></tr>`;
+      return `<tr><td>${mark(t)}</td>${rows.length ? `<td>${count(rows.length, "session")}</td><td>${["confused", "friction"].includes(l.signal) ? "Can’t tell yet. The messages cover different problems." : rows.filter((s) => s.returned).length + " times"}</td>` : `<td colspan="2">Can't tell yet. No sessions recorded.</td>`}<td>${t === "cursor" ? "Rules file" : t === "antigravity" ? "Rules file, and at session start" : "At session start and when a word comes up"}</td></tr>`;
     },
   )}</tbody></table></div>`;
   return (
@@ -1610,8 +1620,8 @@ function pageRequests() {
       return {repos,settings,scan,tools,working};
     },
     review: async () => {
-      const [added,suggestions,proposals] = await Promise.all([api("lessons/added"), api("lessons",{batch:1}), api("proposals")]);
-      return {added,suggestions,proposals};
+      const [added,suggestions,proposals,waitingTotal] = await Promise.all([api("lessons/added"), api("lessons",{batch:1}), api("proposals"), api("review-total")]);
+      return {added,suggestions,proposals,waitingTotal};
     },
   };
   if (["home","agents"].includes(page)) jobs.board = () => api("board",page === "agents" && timelineEnd ? {to:timelineEnd} : {});
@@ -1653,7 +1663,10 @@ function accept(key, value) {
     value.resolved = data.worktrees.clashes.filter(old => !value.clashes.some(c => c.pair === old.pair));
   data[key] = value;
   if (key === "base" || key === "review") Object.assign(data, value);
-  if (key === "review") queue = ranked(value);
+  if (key === "review") {
+    queue = ranked(value);
+    data.reviewMore = Math.max(0, (value.waitingTotal?.suggestions ?? 0) - queue.length);
+  }
   if (key === "thread") thread = value;
   if (data.board) data.working = data.board.agents.map(a => ({...a,from:a.doing ? "note" : "log",doing:a.delivered ? "Answer received." : a.doing}));
 }
@@ -1776,6 +1789,7 @@ async function act(k, v, el) {
   }
   if (["k", "d", "e", "s", "→"].includes(k)) return v ? chooseAdded(k, v) : choose(k);
   if (k === "undo") return undo();
+  if (k === "review-more") { choices = []; data.reviewMore = 0; return refresh(["review"]); }
   if (k === "copy") {
     await navigator.clipboard.writeText(v);
     el.textContent = "Copied";
