@@ -1818,7 +1818,7 @@ async function act(k, v, el) {
     render();
     const words = $("#words");
     words?.focus();
-    words?.setSelectionRange(words.value.length, words.value.length);
+    words?.setSelectionRange?.(words.value.length, words.value.length);
     return;
   }
   if (k === "dismiss-search" || (page === "lessons" && k === "save")) {

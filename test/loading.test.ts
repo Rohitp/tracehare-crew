@@ -468,7 +468,8 @@ it("opens an editable search draft without saving, then closes it only on save",
   await b.load();
   expect(b.main.textContent).toContain("the review agent");
   await b.act("write-search","g");
-  expect(b.main.querySelector("#words").value).toBe(group.query);
+  expect(b.main.querySelector("#words").value).toBe("About " + group.query + ": ");
+  expect(b.main.querySelector("#keywords").value).toBe(group.query.toLowerCase());
   await b.act("cancel");
   expect(b.main.querySelector("#words")).toBeNull();
   expect(b.fetch.mock.calls.filter(([,init]) => init.body)).toHaveLength(0);
@@ -502,7 +503,7 @@ it("explains paused lesson checks and shows the recent session count",async () =
   const b = browser("settings/llm");
   Object.assign(b.replies.settings,{checkedSessions:4,writerStates:[{name:"claude",label:"Claude",state:"paused: out of usage until about 14:00"}]});
   await b.load();
-  expect(b.main.textContent).toContain("4 sessions checked");
+  expect(b.main.textContent).toContain("followed your lessons in 4 sessions");
   expect(b.main.textContent).toContain("Lesson checks are waiting");
   expect(b.main.textContent).toContain("out of usage until about 14:00");
 });
