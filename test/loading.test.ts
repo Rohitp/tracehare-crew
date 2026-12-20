@@ -492,11 +492,11 @@ it("shows the LLM's counts on kept lessons and edits and links evidence to the e
   b.location.hash = "#lesson/a/edit";
   await b.load();
   expect(b.main.querySelector("#words").value).toBe(lesson.text);
-  expect(b.main.querySelector('[href="#session/abc/def"]').textContent).toContain("I skipped tests.");
+  expect(b.main.querySelector('[href="#session/abc/def"]').closest(".sn-judged").textContent).toContain("I skipped tests.");
   b.location.hash = "#review";
   await b.load();
   expect(b.main.textContent).toContain("Followed 1 · ignored 3");
-  expect(b.main.textContent).toContain("Judged by the LLM");
+  expect(b.main.textContent).toContain("judged by the LLM");
 });
 
 it("explains paused lesson checks and shows the recent session count",async () => {

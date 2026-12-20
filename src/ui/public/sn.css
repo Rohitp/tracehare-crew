@@ -494,3 +494,21 @@ button.sn-working::before{content:attr(data-working);font:600 15px var(--font-bo
 /* The LLM tags open an explanation: let it wrap, and on the Lessons list (tag at the right) open it leftward. */
 details.th-ai>span{white-space:normal;text-transform:none;letter-spacing:0;font-weight:400}
 .sn-lesson__work details.th-ai>span{left:auto;right:0}
+/* "Tracehare Crew has been updated": pinned to the bottom so it's seen but doesn't move the page. */
+.sn-newer{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;display:flex;gap:12px;align-items:center;padding:10px 14px;background:var(--paper);box-shadow:inset 0 0 0 2px var(--ink);font-size:15px}
+/* What the LLM judged: three counts, then each session it read. */
+.sn-verdicts{margin:12px 0 4px}
+.sn-verdicts>div .th-soft{font-size:13px;line-height:1.35}
+.sn-judged{display:grid;grid-template-columns:140px minmax(0,1fr);gap:4px 16px;padding:12px 0;border-bottom:1px solid var(--hairline)}
+.sn-judged q{display:block;margin:2px 0 6px}
+.sn-judged .th-tag{margin-bottom:4px}
+@media (max-width:640px){.sn-judged{grid-template-columns:1fr}}
+/* Long lessons as numbered points, one sentence each. */
+.sn-points{margin:4px 0;padding-left:1.6em;display:grid;gap:6px}
+.sn-points li{padding-left:2px}
+.sn-points li::marker{font-weight:600;color:var(--ink-soft)}
+.sn-card__tell .sn-points,.sn-lesson__words .sn-points{font-weight:inherit}
+.sn-lesson-head{font-size:22px;font-weight:600;line-height:1.4;max-width:70ch;margin:8px 0 12px}
+.sn-points code,.sn-lesson__words code,.sn-card__tell code{font-size:.88em;font-weight:500;padding:0 3px;background:var(--band)}
+.sn-diff p br+br{display:none}
+.sn-said{margin:4px 0 0;padding:8px 12px;border-left:3px solid var(--ink);background:var(--band);max-width:70ch}
