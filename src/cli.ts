@@ -362,6 +362,16 @@ async function recordNudge(client: string, input: Record<string, unknown>): Prom
   return text;
 }
 
+/** The repo and branch a hook's folder is in, for tasks Tracehare Crew makes itself. */
+async function taskPlace(db: import("@libsql/client").Client, cwd: unknown) {
+  if (typeof cwd !== "string" || !cwd) return null;
+  const [{ repoIdentity }, { currentBranch }, { ensureRepo }] = await Promise.all([import("./repo/identity.js"), import("./handoff/handoff.js"), import("./store/lessons.js")]);
+  const repo = repoIdentity(cwd);
+  if (!repo) return null;
+  await ensureRepo(db, repo, cwd);
+  return { repo, branch: currentBranch(cwd) || "main", cwd };
+}
+
 /** Hook failures must never interrupt the agent, so every path exits 0, and the client's own timeout is the hard stop. */
 async function runHook(client: string, agEvent?: string) {
   const errors = (e: unknown) => { try { appendFileSync(join(ensureHome(), "hook-errors.log"), `${new Date().toISOString()} ${client} ${e instanceof Error ? e.message : String(e)}\n`); } catch { /* nothing else to do */ } };
@@ -391,7 +401,22 @@ async function runHook(client: string, agEvent?: string) {
       const db = await openDb({ lockWaitMs: 100 });
       const str = (v: unknown) => (typeof v === "string" && v ? v : null);
       await db.execute({ sql: "INSERT INTO team_events (ts,session,event,team,teammate,agent_type,task_id,subject) VALUES (?,?,?,?,?,?,?,?)", args: [new Date().toISOString(), str(input.session_id), event, str(input.team_name), str(input.teammate_name), str(input.agent_type), str(input.task_id), str(input.task_subject)?.slice(0, 300) ?? null] });
+      // The team's own tasks also show on the Tasks page.
+      if (event !== "TeammateIdle") {
+        const where = await taskPlace(db, input.cwd);
+        if (where) await (await import("./store/auto-tasks.js")).teamTask(db, where, event, str(input.task_subject), str(input.teammate_name));
+      }
       return;
+    }
+    // A subagent is a task from when it starts until it stops, so the Tasks page fills without any agent calling claim_task.
+    if (client === "claude-code" && typeof input.agent_id === "string" && input.agent_id && ["SubagentStart", "SubagentStop", "PostToolUse", "PostToolUseFailure"].includes(event)) {
+      try {
+        const [{ openDb }, auto] = await Promise.all([import("./store/db.js"), import("./store/auto-tasks.js")]);
+        const db = await openDb({ lockWaitMs: 100 });
+        if (event === "SubagentStart") { const where = await taskPlace(db, input.cwd); if (where) await auto.subagentStarted(db, where, input); }
+        else if (event === "SubagentStop") await auto.subagentStopped(db, input.agent_id);
+        else await auto.subagentActive(db, input.agent_id);
+      } catch (e) { errors(e); }
     }
     // Claude finished a reply, or is about to compact: if the session has grown enough, update the plan in the background.
     // An agent finished its work: once, if it changed files and recorded nothing, ask whether it decided anything later agents need.

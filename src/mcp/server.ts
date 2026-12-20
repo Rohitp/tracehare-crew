@@ -146,7 +146,7 @@ export const TOOLS = [
   },
   ...([
     ["check_answers", "Check for an answer", "Call this after asking the engineer a question with a waiting note. Give your role if the note had no session. Each answer comes back once.", ["who"], []],
-    ["claim_task", "Claim a task", "Use this before starting work so another agent won't start the same task. Give your role and a title. Read the returned hand-off and recent notes before starting. A claim runs out after 30 min without a note.", ["title", "who"], ["title", "who"]],
+    ["claim_task", "Claim a task", "Call this when you take one piece of a job that other agents are also working on (the work was split, or several sessions share a branch), before you start it. Give a short title for your piece and your role. It shows on the engineer's Tasks page and stops another agent taking the same piece. Claude Code subagents get a task automatically: don't claim for them. Read the returned hand-off and notes first. A claim runs out after 30 min without a task_note.", ["title", "who"], ["title", "who"]],
     ["task_note", "Post progress on a task", "Use this as you make progress. Give the task id or title and a short note to keep your claim for another 30 min.", ["task", "text"], ["task", "text"]],
     ["finish_task", "Finish a task", "Call this when your task is done. Give its id or title and optionally a note on what changed.", ["task", "note"], ["task"]],
     ["release_task", "Release a task", "Call this when you stop before finishing so another agent can take over. Give the task id or title and optionally why you stopped.", ["task", "why"], ["task"]],
@@ -171,7 +171,7 @@ export const MCP_INSTRUCTIONS = [
   "- About to undo something decided on purpose: get_related.",
   ...RECORD_LINES.map((l) => `- ${l}`),
   "- Working from the plan: plan_note when you start a step, finish one or get stuck, one plain sentence each. Running other agents (sessions you started, subagents, workflows): also when each one starts, finishes, is blocked or needs the engineer. The engineer reads these in the plan, and done notes update its next steps.",
-  "- Splitting work across several agents: have each one claim_task for its piece before starting, so two agents don't do the same work and the engineer sees who has what on the Tasks page. A subagent you start can claim its own; finish_task when a piece is done.",
+  "- Splitting work across agents: Claude Code subagents get a task on the engineer's Tasks page automatically. Other sessions or agents you start (Codex, Antigravity, another Claude Code session): each claims its piece with claim_task before starting and calls finish_task when done.",
 ].join("\n");
 type Args = Record<string, unknown>;
 /** The installed package's version, for the server's own info. */
