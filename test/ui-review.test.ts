@@ -95,7 +95,7 @@ it("rolls back a separate lesson and leaves its edit waiting when the shared bud
     });
     await decide(db, id, { alwaysOn: true });
   }
-  await expect(review(db, { ...choice, action: "separate" })).rejects.toThrow("Every session is full");
+  await expect(review(db, { ...choice, action: "separate" })).rejects.toThrow("lessons told every session");
   expect((await getEdit(db, edit))!.status).toBe("waiting");
   expect(await listLessons(db, { status: "live" })).toHaveLength(4);
   db.close();
