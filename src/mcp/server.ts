@@ -226,7 +226,10 @@ async function lookUp(db: Client, id: string): Promise<string | null> {
 }
 /** Old tool names still accepted, from agents whose session started before a rename. They aren't listed. */
 export const ALIASES: Record<string, string> = { record: "record_decision" };
-export async function callTool(db: Client, name: string, a: Args, embed: () => Promise<Embed | null>, found: Found = [], tool = "agent"): Promise<string> {
+/** Ask numbers sources across lookups and keeps opened matches local to one question. */
+export type Cite = (s: Omit<Source, "n">) => string;
+export type AskContext = { cite: Cite; sources: Source[] };
+export async function callTool(db: Client, name: string, a: Args, embed: () => Promise<Embed | null>, found: Found = [], tool = "agent", ask?: AskContext): Promise<string> {
   name = ALIASES[name] ?? name;
   if (name === "list_repos") {
     const rows = (await db.execute("SELECT r.id, (SELECT count(*) FROM lessons l WHERE l.repo_id=r.id AND l.status='live') kept, (SELECT count(*) FROM lessons l WHERE l.repo_id=r.id AND l.status='proposed') waiting, (SELECT count(DISTINCT session) FROM chunks c WHERE c.repo_id=r.id AND c.tool!='plan') sessions FROM repos r ORDER BY r.id")).rows;
@@ -242,20 +245,20 @@ export async function callTool(db: Client, name: string, a: Args, embed: () => P
     const hits = await gatherSources(db, q, repo, e, { limit: 10 });
     for (const h of hits) found.push({ kind: KIND[h.kind] ?? "session", id: h.kind === "session" ? String(h.session ?? h.id) : h.id });
     if (!hits.length) return `Nothing Tracehare Crew keeps${repo ? ` for ${repo.split("/").pop()}` : ""} matches "${q}".${repo ? " Try all_repos." : ""}`;
-    remember(hits);
+    if (!ask) remember(hits);
     return [`${hits.length} match(es), best first. Each shows its start; open the ones you need with open_results.`,
-      ...hits.map((s) => `[${s.n}] ${s.kind.toUpperCase()} · ${s.where}${s.date ? ` · ${s.date}` : ""} · id ${s.id}\n${preview(s.text)}`)].join("\n");
+      ...hits.map((s) => `${ask ? ask.cite(s) : "[" + s.n + "]"} ${s.kind.toUpperCase()} · ${s.where}${s.date ? ` · ${s.date}` : ""} · id ${s.id}\n${preview(s.text)}`)].join("\n");
   }
   if (name === "open_results") {
     const ids = (Array.isArray(a.ids) ? a.ids : [a.ids]).map((x) => String(x ?? "").trim().replace(/^\[(\d+)\]$/, "$1")).filter(Boolean).slice(0, 5);
     if (!ids.length) throw new Error("Give the ids search_history showed.");
     const out: string[] = [];
     for (const id of ids) {
-      const s = /^\d+$/.test(id) ? lastSearch[Number(id) - 1] : opened.get(id);
-      const text = s?.text ?? await lookUp(db, id);
+      const s = ask ? ask.sources.find(x => x.id === id || String(x.n) === id) : /^\d+$/.test(id) ? lastSearch[Number(id) - 1] : opened.get(id);
+      const text = s?.text ?? (ask ? null : await lookUp(db, id));
       if (text === null) { out.push(`${id}: not found. Run search_history again and use the ids it shows.`); continue; }
       if (s) found.push({ kind: KIND[s.kind] ?? "session", id: s.kind === "session" ? String(s.session ?? s.id) : s.id });
-      out.push(`${s ? `${s.kind.toUpperCase()} · ${s.where}${s.date ? ` · ${s.date}` : ""} · ` : ""}id ${s?.id ?? id}\n${cutClean(text, FULL)}`);
+      out.push(`${s && ask ? ask.cite(s) + " " : ""}${s ? `${s.kind.toUpperCase()} · ${s.where}${s.date ? ` · ${s.date}` : ""} · ` : ""}id ${s?.id ?? id}\n${cutClean(text, FULL)}`);
     }
     return out.join("\n\n");
   }
@@ -284,7 +287,8 @@ export async function callTool(db: Client, name: string, a: Args, embed: () => P
     const working = await workingNow(db, repo, branch).then(workingLines).catch(() => []);
     const { getHistory } = await import("../plan/history.js");
     const outcomes = await getHistory(db, repo, branch).then((h) => h.outcomes.map((o) => ({ title: o.title, result: o.result, ref: o.ref, at: o.at, stepIds: o.steps.map((x) => x.id) }))).catch(() => null);
-    return [planMarkdown(plan, repo.split("/").pop() ?? repo, branch, working, Date.now(), outcomes), await decisions(db, repo, branch)].filter(Boolean).join("\n\n");
+    const markdown = [planMarkdown(plan, repo.split("/").pop() ?? repo, branch, working, Date.now(), outcomes), await decisions(db, repo, branch)].filter(Boolean).join("\n\n");
+    return ask ? ask.cite({ kind: "goal", id: repo + "#" + branch, repo, branch, text: markdown, date: null, where: short(repo) + " · " + branch }) + " " + markdown : markdown;
   }
   if (name === "plan_note") {
     if (!repo) throw new Error("Say which repo: the chat isn't running inside one.");
@@ -307,7 +311,13 @@ export async function callTool(db: Client, name: string, a: Args, embed: () => P
     const e = await embed();
     if (!e) throw new Error("Tracehare Crew's local model isn't downloaded yet. Run \"crew learn --all-repos\" once in a terminal.");
     const { relatedText } = await import("../links/links.js");
-    const text = await relatedText(db, String(a.about ?? ""), repo, e);
+    const text = await relatedText(db, String(a.about ?? ""), repo, e, ask && (item => {
+      if (item.kind === "file" || item.kind === "external" || item.kind === "commit") return "";
+      const kind = item.kind === "step" || item.kind === "outcome" ? "done" : item.kind;
+      return ask.cite({ kind, id: item.kind === "step" || kind === "decision" ? "plan:" + item.id : item.id,
+        text: item.title, date: item.date, repo, branch: item.where, where: item.where || (repo ? short(repo) : kind),
+        session: kind === "session" ? item.id : null }) + " ";
+    }));
     if (!text.startsWith("Found no")) found.push({ kind: "link", id: redactKeys(String(a.about ?? "")).slice(0, 80) });
     return text;
   }
@@ -359,14 +369,14 @@ export async function callTool(db: Client, name: string, a: Args, embed: () => P
     return `Kept: "${l.text.slice(0, 120)}". Agents are told it ${when}${l.role ? `, the ${l.role} only` : ""}${d.global ? ", in every repo" : ""}. Change it in crew ui.`;
   }
   if (name === "get_runs") {
-    const past = await runsText(db, repo, { limit: typeof a.limit === "number" ? a.limit : 5, all: a.include_single === true }, found);
+    const past = await runsText(db, repo, { limit: typeof a.limit === "number" ? a.limit : 5, all: a.include_single === true }, found, ask?.cite);
     if (!repo) return past;
     // Runs are put together when Tracehare Crew reads the logs after sessions end, so one still going isn't in them yet.
     const { workingNow, workingLines } = await import("../plan/live.js");
     const now = await workingNow(db, repo, null).then(workingLines).catch(() => []);
     return now.length ? `RUNNING NOW (not in the runs below until it ends):\n${now.join("\n")}\n\n${past}` : past;
   }
-  if (name === "list_lessons") return lessonsText(db, repo, a.waiting === true, found);
+  if (name === "list_lessons") return lessonsText(db, repo, a.waiting === true, found, ask?.cite);
   if (name === "where_left_off") {
     if (!repo) throw new Error("Say which repo: the chat isn't running inside one.");
     const branch = typeof a.branch === "string" && a.branch ? a.branch : (currentBranch(process.cwd()) && repoIdentity(process.cwd()) === repo ? currentBranch(process.cwd())! : "main");
@@ -394,7 +404,7 @@ const k = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${
 const short = (r: string) => r.split("/").pop() ?? r;
 
 /** Recent runs with their numbers per role, saved findings, and how role lessons are doing. */
-export async function runsText(db: Client, repo: string | null, o: { limit: number; all: boolean }, found: Found = []): Promise<string> {
+export async function runsText(db: Client, repo: string | null, o: { limit: number; all: boolean }, found: Found = [], cite?: Cite): Promise<string> {
   const { listRuns } = await import("../workflow/runs.js");
   const { runNumbers, savedFindings } = await import("../commands/run-findings.js");
   const { roleEffects } = await import("../workflow/effect.js");
@@ -404,7 +414,8 @@ export async function runsText(db: Client, repo: string | null, o: { limit: numb
   const out: string[] = [];
   for (const r of runs) {
     const n = runNumbers(r);
-    out.push(`RUN ${r.started_at.slice(0, 16).replace("T", " ")}${repo ? "" : ` · ${short(r.repo_id)}`} · ${n.minutes} min · ${k(n.tokens)} tokens · roles: ${r.roles.join(", ")}${n.typed ? ` · the engineer typed ${n.typed} message(s)` : " · ran on its own"}`);
+    const heading = `RUN ${r.started_at.slice(0, 16).replace("T", " ")}${repo ? "" : ` · ${short(r.repo_id)}`} · ${n.minutes} min · ${k(n.tokens)} tokens · roles: ${r.roles.join(", ")}${n.typed ? ` · the engineer typed ${n.typed} message(s)` : " · ran on its own"}`;
+    out.push(cite ? cite({ kind: "run", id: r.id, repo: r.repo_id, where: short(r.repo_id) + " · " + r.started_at.slice(0, 10), date: r.started_at, text: heading }) + " " + heading : heading);
     const { dollars } = await import("../workflow/runs.js");
     const costOfRole = (role: string) => dollars(r.sessions.filter((x) => x.role === role).map((x) => ({ ...x, cost_usd: x.cost_usd ?? null })));
     for (const x of n.roles) out.push(`- ${x.role}: ${x.sessions} session(s), ${Math.round(x.minutes)} min, ${k(x.tokens)} tokens (${Math.round(x.share * 100)}%)${costOfRole(x.role) ? `, ${costOfRole(x.role)}` : ""}, ${x.commands} command(s)${x.failed ? `, ${x.failed} failed` : ""}${x.approvals ? `, ${x.approvals} approval(s)` : ""}${x.sentBack ? `, work sent back to it ${x.sentBack} time(s)` : ""}`);
@@ -421,13 +432,13 @@ export async function runsText(db: Client, repo: string | null, o: { limit: numb
   }
   const effects = await roleEffects(db, repo, "agent");
   for (const e of effects) found.push({ kind: "lesson", id: e.id });
-  if (effects.length) { out.push("LESSONS FOR ONE ROLE, AND WHETHER THEY WORKED:"); for (const e of effects) out.push(`- for ${agentName(e.role)}${repo ? "" : ` (${short(e.repo)})`}: ${e.text.slice(0, 160)}\n  ${e.summary}`); }
+  if (effects.length) { out.push("LESSONS FOR ONE ROLE, AND WHETHER THEY WORKED:"); for (const e of effects) out.push(`- ${cite ? cite({ kind: "lesson", id: e.id, text: e.text, repo: e.repo, where: short(e.repo), date: null }) + " " : ""}for ${agentName(e.role)}${repo ? "" : ` (${short(e.repo)})`}: ${e.text.slice(0, 160)}\n  ${e.summary}`); }
   if (!runs.length && !effects.length) return `No workflow runs${repo ? ` in ${short(repo)}` : ""} yet${o.all ? "" : " with more than one role (subagents, or agents in different worktrees). Set include_single for plain sessions"}. Tracehare Crew builds runs when it scans.`;
   return out.join("\n").trim();
 }
 
 /** Kept lessons and waiting suggestions, with how each is told, why it was kept, its role, and how it's doing. */
-export async function lessonsText(db: Client, repo: string | null, waitingOnly: boolean, found: Found = []): Promise<string> {
+export async function lessonsText(db: Client, repo: string | null, waitingOnly: boolean, found: Found = [], cite?: Cite): Promise<string> {
   const { reportData } = await import("../commands/report.js");
   const { roleEffects } = await import("../workflow/effect.js");
   const where = repo ? "AND (l.repo_id=? OR l.scope='global')" : "";
@@ -447,14 +458,15 @@ export async function lessonsText(db: Client, repo: string | null, waitingOnly: 
   const line = (r: Record<string, unknown>) => {
     const when = r.status === "proposed" ? "waiting for review" : r.always_on ? "told every session" : r.kw ? `told when "${r.kw}" comes up` : "only when searched";
     const where = r.scope === "global" ? "every repo" : repo ? null : short(String(r.repo_id));
-    return `- [${String(r.id).slice(0, 8)}] ${String(r.text).slice(0, 400)}\n  (${[when, r.added_by === "agent" && !r.checked_at && r.status === "live" ? "added by an agent, not checked yet" : null, r.role ? `for ${agentName(String(r.role))} only` : null, where].filter(Boolean).join(", ")})${r.why ? `\n  Why: ${r.why}` : ""}${verdict.get(String(r.id)) ? `\n  How it's doing: ${verdict.get(String(r.id))}` : ""}${close.get(String(r.id)) ? `\n  ${close.get(String(r.id))}` : ""}`;
+    const ref = cite ? cite({ id: String(r.id), kind: r.kind === "note" ? "note" : "lesson", text: String(r.text), where: where || short(String(r.repo_id)), date: null, repo: String(r.repo_id) }) : "[" + String(r.id).slice(0, 8) + "]";
+    return `- ${ref} ${String(r.text).slice(0, 400)}\n  (${[when, r.added_by === "agent" && !r.checked_at && r.status === "live" ? "added by an agent, not checked yet" : null, r.role ? `for ${agentName(String(r.role))} only` : null, where].filter(Boolean).join(", ")})${r.why ? `\n  Why: ${r.why}` : ""}${verdict.get(String(r.id)) ? `\n  How it's doing: ${verdict.get(String(r.id))}` : ""}${close.get(String(r.id)) ? `\n  ${close.get(String(r.id))}` : ""}`;
   };
   const kept = rows.filter((r) => r.status === "live"), waiting = rows.filter((r) => r.status === "proposed");
   // New wording suggested for kept lessons, from later sessions: reviewed by the edit's id.
   const { waitingEdits } = await import("../store/lessons.js");
   const edits = await waitingEdits(db, repo);
   for (const e of edits) found.push({ kind: "lesson", id: e.lesson_id });
-  const editLine = (e: Awaited<ReturnType<typeof waitingEdits>>[number]) => `- [${e.id.slice(0, 8)}] edit to kept lesson [${e.lesson_id.slice(0, 8)}]\n  Now: ${e.before.slice(0, 400)}\n  After: ${e.text.slice(0, 400)}${e.why ? `\n  Why: ${e.why}` : ""}`;
+  const editLine = (e: Awaited<ReturnType<typeof waitingEdits>>[number]) => `- ${cite ? cite({ kind: "lesson", id: e.lesson_id, where: "Suggested edit", text: e.text, date: null, repo }) : "[" + e.id.slice(0, 8) + "]"} edit to kept lesson [${e.lesson_id.slice(0, 8)}]\n  Now: ${e.before.slice(0, 400)}\n  After: ${e.text.slice(0, 400)}${e.why ? `\n  Why: ${e.why}` : ""}`;
   return [kept.length ? `KEPT (${kept.length}):\n${kept.map(line).join("\n")}` : "", edits.length ? `EDITS TO KEPT LESSONS WAITING FOR REVIEW (${edits.length}):\n${edits.map(editLine).join("\n")}` : "", waiting.length ? `WAITING FOR REVIEW (${waiting.length}):\n${waiting.map(line).join("\n")}` : ""].filter(Boolean).join("\n\n");
 }
 

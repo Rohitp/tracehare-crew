@@ -68,11 +68,11 @@ export const stamp = (now = Date.now()) => writeFileSync(stampFile(), JSON.strin
  * Starts a scan in a separate process and returns at once. Called from the SessionEnd hook (only when one is due),
  * and from the page's "Check now" (force: right away).
  */
-export function startAutoScan(opts: { force?: boolean } = {}): boolean {
+export function startAutoScan(opts: { force?: boolean; manual?: boolean } = {}): boolean {
   if (!opts.force && !scanDue()) return false;
   if (scanRunning()) return false;
   const cli = join(dirname(fileURLToPath(import.meta.url)), "..", "cli.js");
-  const child = spawn(process.execPath, [cli, "learn", "--auto", "--all-repos", ...(opts.force ? ["--force"] : [])], { detached: true, stdio: "ignore", env: { ...process.env, TRACEHARE_CREW_INTERNAL: "" } });
+  const child = spawn(process.execPath, [cli, "learn", "--auto", "--all-repos", ...(opts.force ? ["--force"] : []), ...(opts.manual ? ["--manual"] : [])], { detached: true, stdio: "ignore", env: { ...process.env, TRACEHARE_CREW_INTERNAL: "" } });
   child.unref();
   return true;
 }

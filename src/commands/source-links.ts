@@ -62,7 +62,8 @@ export async function withLinks(db: Client, sources: Source[], question = "") {
       const f = (await db.execute({ sql: "SELECT file FROM session_files WHERE session=? LIMIT 1", args: [s.session] })).rows[0]?.file;
       if (f && existsSync(String(f))) links.push({ label: "Show the log", log: s.session });
     }
-    const destination = s.kind === "lesson" || s.kind === "note" ? ["lesson",s.id]
+    const destination = s.kind === "run" ? ["run", s.id, s.repo ?? ""]
+      : s.kind === "lesson" || s.kind === "note" ? ["lesson",s.id]
       : session ? ["session",session,s.id]
       : s.repo && s.branch ? ["branches",s.repo,s.branch] : ["branches"];
     const excerpt = s.kind === "session" ? s.text

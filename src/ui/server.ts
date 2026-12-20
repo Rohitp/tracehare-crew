@@ -496,7 +496,7 @@ export const routes: Record<string, Handler> = {
         await connectEverything();
         if (!modelCached()) { firstRun.stage = "model"; embedder = null; await loadEmbedder(); }
         firstRun.stage = "reading";
-        startAutoScan({ force: true });
+        startAutoScan({ force: true, manual: true });
         // The scan runs in its own process: wait for its lock to clear (it can take a few minutes).
         await new Promise((r) => setTimeout(r, 3000));
         while (scanRunning()) await new Promise((r) => setTimeout(r, 3000));
@@ -563,7 +563,7 @@ export const routes: Record<string, Handler> = {
     const shared = repo ? (await (await import("../deliver/team.js")).sharedIn(db, repo)).targets.size > 0 : false;
     return {
       checkedSessions: await recentChecks(db), scansPaused: isPaused(),
-      usage:(await db.execute({sql:"SELECT provider,count(*) calls,sum(cost_usd) cost,count(cost_usd) priced FROM llm_calls WHERE ts>=? GROUP BY provider",args:[new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString()]})).rows,
+      usage:(await db.execute({sql:"SELECT provider,count(*) calls,sum(cost_usd) cost,sum(saved_usd) saved,count(cost_usd) priced FROM llm_calls WHERE ts>=? GROUP BY provider",args:[new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString()]})).rows,
       lastTold: (await db.execute({sql: "SELECT tool,max(ts) at FROM deliveries WHERE outcome='sent' AND lesson_id IS NOT NULL AND (? IS NULL OR repo=?) GROUP BY tool", args:[repo,repo]})).rows,
       dials:Object.fromEntries((await db.execute("SELECT substr(key,6) repo,value FROM meta WHERE key GLOB 'dial:*'")).rows.map(r => [r.repo,r.value])),
       dial:await getDial(db,repo), repoLessons:cfg.repoLessons,sharedLessons:cfg.sharedLessons,
@@ -642,7 +642,7 @@ export const routes: Record<string, Handler> = {
   },
   "POST /api/key-test": async (_db, _q, b) => testDraft(b),
   "POST /api/ai-retry": async () => { clearAiOut(); return { ok: true }; },
-  "POST /api/scan": async () => ({ started: startAutoScan({ force: true }), running: true }),
+  "POST /api/scan": async () => ({ started: startAutoScan({ force: true, manual: true }), running: true }),
   // What a run of autonomous work shows: kept findings for runs the page lists, or one call to your Claude for a run.
   "POST /api/run-findings": async (db, _q, b) => {
     const m = await import("../commands/run-findings.js");
@@ -789,7 +789,7 @@ async function serveNow(args: string[], want: number) {
       const timer = setTimeout(() => {
         line({ stage: "error", error: "That took too long. The answer may still arrive. Check your past questions." });
         res.end();
-      }, 15_000);
+      }, 180_000);
       const runner = pickRunner("background");
       try {
         if (!runner) throw new Error("Choose an LLM in Settings in crew ui.");

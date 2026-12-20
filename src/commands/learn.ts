@@ -1,3 +1,4 @@
+import { lessonBatches } from "../learn/batches.js";
 import { createInterface } from "node:readline/promises";
 import { isPaused, settings } from "../config.js";
 import { loadEmbedder, modelCached, MODEL_SIZE, MODEL_SOURCE } from "../embed/model.js";
@@ -18,7 +19,7 @@ import { repoBlock, repoLabel, scanSummary, type RepoReport } from "./learn-summ
  * Run by hand, learn says what it read, what it found, and where to review it; --verbose gives the old per-repo
  * detail, --review keeps or skips the new ones right here. Automatic scans (auto) print nothing.
  */
-export async function learn(opts: { allRepos?: boolean; auto?: boolean; noReview?: boolean; verbose?: boolean; review?: boolean }): Promise<number> {
+export async function learn(opts: { allRepos?: boolean; auto?: boolean; manual?: boolean; noReview?: boolean; verbose?: boolean; review?: boolean }): Promise<number> {
   if (opts.auto && isPaused()) return 0;
   const here = opts.allRepos ? null : repoIdentity(process.cwd());
   if (!opts.allRepos && !here) { const t = await import("../term.js"); console.error(`${t.mark.fail()} This folder isn't in a git repo, and Tracehare Crew learns per repo.\n  ${t.next("crew learn --all-repos", "reads every repo instead")}`); process.exitCode = 1; return 0; }
@@ -84,17 +85,18 @@ export async function mergeWaitingCommand(opts: { allRepos?: boolean; dryRun?: b
   console.log(`\n${opts.dryRun ? "Would merge" : "Merged"} ${merged} of ${checked} waiting suggestion(s).${opts.dryRun || !merged ? "" : " Edits to kept lessons wait for you in crew ui, as a before and after."}`);
 }
 
-async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?: boolean; verbose?: boolean; review?: boolean }, here: string | null, summaryNotes?: string[]): Promise<number> {
+async function learnInner(opts: { allRepos?: boolean; auto?: boolean; manual?: boolean; noReview?: boolean; verbose?: boolean; review?: boolean }, here: string | null, summaryNotes?: string[]): Promise<number> {
   const cfg = settings();
 
-  const ignored = await ignoredRepos(await openDb());
+  const db = await openDb();
+  const ignored = await ignoredRepos(db);
   const scan = scanLogs(ignored);
   const repos = (here ? (scan.byRepo.has(here) ? [here] : []) : [...scan.byRepo.keys()]).filter((r) => !ignored.has(r));
   const count = repos.reduce((n, r) => n + scan.byRepo.get(r)!.length, 0);
   if (!opts.auto) {
     for (const line of scanSummary(scan, here, ignored)) console.log(line);
   }
-  if (!count) { if (!opts.auto) console.log("Nothing to learn from yet. Work with Claude Code, Codex, Cursor or Antigravity as usual: Tracehare Crew reads each session on its own soon after it ends, and suggestions appear in crew ui."); return 0; }
+  if (!count && (!modelCached() || !(await db.execute("SELECT 1 FROM lesson_batches LIMIT 1")).rows.length)) { if (!opts.auto) console.log("Nothing to learn from yet. Work with Claude Code, Codex, Cursor or Antigravity as usual: Tracehare Crew reads each session on its own soon after it ends, and suggestions appear in crew ui."); return 0; }
 
   const writer = pickWriter();
   if (!opts.auto) console.log(writersWords() ?? (writer ? `Redacted excerpts will go to the LLM via ${writerName(writer.name)} to write lessons.` : "No LLM is available, so only repeated instructions can become lessons."));
@@ -109,7 +111,9 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
     }
   }
   const embed = await loadEmbedder();
-  const db = await openDb();
+  const retries = new Map<string, number>();
+  const batches = await lessonBatches(db, writer, !!opts.auto && !opts.manual, embed, cfg.similarityCutoff, repo => (!here || here === repo) && !ignored.has(repo), retries);
+  if (!count) return 0;
   for (const repo of repos) {
     const sessions = scan.byRepo.get(repo)!;
     await adoptRepo(db, repo, sessions[0]!.cwd);
@@ -140,7 +144,7 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
     } catch { /* runs are a view, not needed to learn */ }
     // Subagents learn too: their failed commands, loops and wrong paths. They never typed anything, so your-words signals skip them.
     const withSubs = [...sessions, ...sessions.flatMap((s) => s.subagents ?? [])];
-    const r = await learnRepo(db, repo, withSubs, { embed, writer, cutoff: cfg.similarityCutoff, minSessions: cfg.minSessions, notesPerRun: cfg.notesPerRun, extra: [...extra, ...(await (await import("../learn/unanswered.js")).unansweredMoments(db, repo, embed).catch(() => []))] });
+    const r = await learnRepo(db, repo, withSubs, { embed, writer, enqueue: batches?.enqueue, cutoff: cfg.similarityCutoff, minSessions: cfg.minSessions, notesPerRun: Math.max(0, cfg.notesPerRun - (retries.get(repo) ?? 0)), extra: [...extra, ...(await (await import("../learn/unanswered.js")).unansweredMoments(db, repo, embed).catch(() => []))] });
     await saveUsage(db, writer?.runner ?? null, "lesson writing");
     // Merged on arrival instead of new cards: edits to kept lessons wait for the engineer; waiting ones just take the detail.
     if (r.edits) notes.push(`${r.edits} kept lesson(s) have new wording suggested from later sessions. See the before and after in crew ui.`);
@@ -181,6 +185,7 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
     }
     for (const s of sessions) if (s.unknown) { await db.execute({ sql: "INSERT OR REPLACE INTO scan_counts (repo_id,tool,client_version,scanned_at,unknown_records) VALUES (?,?,?,?,?)", args: [repo, s.tool, s.clientVersion, new Date().toISOString(), s.unknown] }); }
   }
+  await batches?.submit();
   // Cursor and Antigravity only hear lessons through rules files: turned on where you've used them, unless you turned them off.
   try {
     const { autoTurnOn, TOOL_NAME } = await import("../deliver/auto-rules.js");

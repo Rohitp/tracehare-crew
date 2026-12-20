@@ -166,7 +166,10 @@ async function writtenAnswer(q: string, more: boolean): Promise<boolean> {
   const thread = more ? String((await db.execute({ sql: "SELECT value FROM meta WHERE key=?", args: [key] })).rows[0]?.value ?? "") || null : null;
   const WORDS = { search: "Searching your lessons, plans and past sessions…", write: "Writing the answer…" } as Record<string, string>;
   const live = process.stdout.isTTY;
-  const stage = (s: { stage: string }) => { if (live && WORDS[s.stage]) process.stdout.write(`\r\x1b[2K${t.c.dim(WORDS[s.stage]!)}`); };
+  const stage = (s: { stage: string; words?: string }) => {
+    const words = s.words ?? WORDS[s.stage];
+    if (live && words) process.stdout.write(`\r\x1b[2K${t.c.dim(words)}`);
+  };
   let r;
   try { r = await askInThread(db, q, repo, runner, await loadEmbedder(), thread, stage); }
   finally { if (live) process.stdout.write("\r\x1b[2K"); await saveUsage(db, runner, "answer").catch(() => {}); }

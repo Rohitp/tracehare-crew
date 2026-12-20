@@ -151,7 +151,7 @@ export async function findRunFindings(db: Client, run: Run, runner: Runner): Pro
   const ids = run.sessions.map((s) => s.id);
   const noticed = ids.length ? (await db.execute({ sql: `SELECT DISTINCT l.text FROM lessons l JOIN evidence e ON e.lesson_id=l.id WHERE l.status IN ('proposed','live') AND e.session IN (${ids.map(() => "?").join(",")})`, args: ids })).rows.map((r) => String(r.text)) : [];
   const prompt = findingsPrompt(run, n, noticed);
-  const reply = runner.runAsync ? await runner.runAsync(prompt) : runner.run(prompt);
+  const reply = runner.runAsync ? await runner.runAsync(prompt, "\nDATA:\n") : runner.run(prompt, "\nDATA:\n");
   const f: RunFindings = { run: run.id, runEnded: run.ended_at, at: new Date().toISOString(), items: parseFindings(reply, run.roles) };
   await db.execute({ sql: "INSERT OR REPLACE INTO meta (key,value) VALUES (?,?)", args: [key(run.id), JSON.stringify(f)] });
   return f;

@@ -38,6 +38,9 @@ export async function deleteRepoData(db: Client, id: string) {
     { sql: `SELECT archive FROM session_files WHERE archive IS NOT NULL AND ${sessionFiles}`, args: [id] },
     remove("session_files",sessionFiles),
     remove("resolved_searches","repo=?"),
+    remove("pending_moments","repo=?"),
+    remove("lesson_requests"),
+    "DELETE FROM lesson_batches WHERE NOT EXISTS (SELECT 1 FROM lesson_requests WHERE batch_id=lesson_batches.id)",
     remove("lesson_checks","chunk_id IN (SELECT id FROM chunks WHERE repo_id=?)"),
     remove("lesson_check_tries","session IN (SELECT session FROM chunks WHERE repo_id=?)"),
     ...["lesson_checks","triggers","evidence","lesson_versions","deliveries","feedback","lesson_questions","lesson_edits","baselines","lessons_fts"]
