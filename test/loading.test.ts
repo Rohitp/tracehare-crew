@@ -41,7 +41,7 @@ function browser(hash: string, override: Record<string, unknown> = {}) {
   });
   return { ...ui, document, location, fetch, scrollTo, replies, main:document.querySelector("main")! };
 }
-it.each(["home","agents","run/a","review","lessons","lesson/a","branches","branches/shop/main","connections","settings","ask","ask/a"])("finishes %s",async hash => {
+it.each(["home","agents","run/a","review","lessons","lesson/a","branches","branches/shop/main","worktrees","connections","settings","ask","ask/a"])("finishes %s",async hash => {
   const b = browser(hash);
   await b.load();
   expect(b.main.textContent!.trim()).not.toBe("");
@@ -539,4 +539,18 @@ it.each([["api",1.21,true],["api",0.001,false],["codex",1.21,false]])("shows mon
   Object.assign(b.replies.settings,{writerStates:[{name,label:"LLM",state:"in use"}],usage:[{provider:"api:anthropic",calls:2,saved}]});
   await b.load();
   expect(b.main.textContent.includes("Saved $1.21 this month by batching and caching")).toBe(shown);
+});
+
+it("opens Worktrees from the menu with every worktree, not only clashes, and the plans to link to",async () => {
+  const tree = {path:"/u/shop/.worktrees/fix",main:false,branch:"fix",head:"abc12345",checkout:"/u/shop",base:"main",ahead:1,behind:0,
+    repo:"shop",off:"main",split:{ahead:1,behind:0},loose:false,committed:1,uncommitted:0,agent:null,command:"git worktree remove fix"};
+  const b = browser("worktrees",{worktrees:{trees:[tree],clashes:[]},branches:[{repo_id:"shop",branch:"fix",goal:"Fix it"}]});
+  await b.load();
+  const urls = b.fetch.mock.calls.map(([url]) => String(url));
+  expect(urls.some(u => u.startsWith("/api/worktrees?") && !u.includes("clashes"))).toBe(true);
+  expect(urls.some(u => u.startsWith("/api/branches?"))).toBe(true);
+  expect(b.document.querySelector('nav a[href="#worktrees"]')?.getAttribute("aria-current")).toBe("page");
+  expect(b.main.querySelector('tr[data-tree="/u/shop/.worktrees/fix"] td:last-child')?.textContent).toContain("Safe to remove");
+  // On narrow screens each cell carries its column's name.
+  expect(b.main.querySelector('tr[data-tree] td:nth-child(3)')?.getAttribute("data-label")).toBe("Changes");
 });

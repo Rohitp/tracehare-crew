@@ -81,8 +81,10 @@ export function listWorktrees(root: string, fresh = false) {
   return entry.result;
 }
 
-export function removeCommand(path: string) {
-  return "git worktree remove " + (/^[\w./-]+$/.test(path) ? path : "'" + path.replaceAll("'", "'\\''") + "'");
+const quote = (path: string) => /^[\w./-]+$/.test(path) ? path : "'" + path.replaceAll("'", "'\\''") + "'";
+/** With the main folder, the command works from any folder, so several can be pasted at once. */
+export function removeCommand(path: string, from?: string) {
+  return "git " + (from ? "-C " + quote(from) + " " : "") + "worktree remove " + quote(path);
 }
 
 // Pairs often split at the same commit. Share both the split point and each
@@ -101,4 +103,34 @@ export async function changedSince(path: string, sha: string, other: string): Pr
   const result = await files.get(key)!;
   if (!result) files.delete(key);
   return result;
+}
+
+// Counts against the branch a worktree split from, and whether a commit is on any branch.
+// Kept for 30 s like the worktree list, so a page polling every few seconds doesn't rerun them.
+const checks = new Map<string, { until: number; result: Promise<unknown> }>();
+function remembered<T>(key: string, read: () => Promise<T>): Promise<T> {
+  const hit = checks.get(key);
+  if (hit && hit.until > Date.now()) return hit.result as Promise<T>;
+  if (checks.size > 500) checks.clear();
+  const entry = { until: Infinity, result: read() };
+  checks.set(key, entry);
+  void entry.result.finally(() => { entry.until = Date.now() + 30_000; });
+  return entry.result;
+}
+
+/** Commits only in this worktree (ahead) and only on the branch (behind), or null when Git can't compare them. */
+export function compare(path: string, sha: string, branch: string) {
+  return remembered("compare " + path + " " + sha + " " + branch, async () => {
+    const counts = await git(path, "rev-list", "--left-right", "--count", "HEAD...refs/heads/" + branch, "--");
+    const [ahead, behind] = counts?.trim().split(/\s+/).map(Number) ?? [];
+    return ahead == null || behind == null || Number.isNaN(ahead) || Number.isNaN(behind) ? null : { ahead, behind };
+  });
+}
+
+/** Whether a branch (local or on origin) holds this commit, so removing a worktree with no branch loses nothing. */
+export function onBranch(path: string, sha: string) {
+  return remembered("contains " + path + " " + sha, async () => {
+    const found = await git(path, "for-each-ref", "--contains", sha, "--count=1", "--format=%(refname)", "refs/heads", "refs/remotes");
+    return found == null ? null : found.trim() !== "";
+  });
 }

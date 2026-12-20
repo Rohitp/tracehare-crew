@@ -6,13 +6,14 @@ import { lstat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { liveAgents, ACTIVE_MS, NOTE_MS, rootsOf } from "../plan/live.js";
 import { spanOf } from "../logs/types.js";
-import { changedSince, listWorktrees, removeCommand, type Worktree } from "../repo/worktrees.js";
+import { changedSince, compare, listWorktrees, onBranch, removeCommand, type Worktree } from "../repo/worktrees.js";
 import { insertRecord } from "../store/records.js";
 import { roleOf, type Run } from "../workflow/runs.js";
 import { plain, roleName } from "./board.js";
 
 type Activity = { at: string; role: string; tool: string; active?: boolean };
-type Tree = Worktree & { repo: string; off: string | null; agent: Activity | null; command: string | null };
+type Split = { ahead: number; behind: number };
+type Tree = Worktree & { repo: string; off: string | null; split: Split | null; loose: boolean; agent: Activity | null; command: string | null };
 type Change = { tree: Tree; dirty: boolean };
 
 function warning(a: Change, b: Change, file: string) {
@@ -107,15 +108,24 @@ async function forRepo(db: Client, repo: string, fresh: boolean): Promise<Tree[]
       (n.state === "working" && now - Date.parse(at) <= ACTIVE_MS && at > (ended.get(String(n.session)) ?? ""));
     assign(tree, at, String(n.who), String(n.tool || ""), active);
   }
-  return trees.map(t => {
+  return Promise.all(trees.map(async t => {
     const agent = agents.get(t.path) ?? null;
-    // Git lists checkouts, not branch ancestry. Prefer the shared branch named in an agent note.
+    if (t.main) return { ...t, repo, agent, off: null, split: null, loose: false, command: null };
+    // Git lists checkouts, not branch ancestry. Prefer the shared branch named in an agent note,
+    // else the main folder's branch when the worktree is closer to it than to the default branch.
     const shared = notes.find(n => n.branch !== t.branch && (locations.get(String(n.session)) === t || n.worktree === basename(t.path)));
-    const parent = shared ? String(shared.branch) : trees.find(x => x.path === t.checkout)?.branch;
-    const off = !t.main && parent && parent !== t.branch ? parent : null;
-    const leftover = !t.main && !agent && (t.uncommitted?.length || t.ahead);
-    return { ...t, repo, agent, off, command: leftover ? removeCommand(t.path) : null };
-  });
+    const guess = shared ? String(shared.branch) : trees.find(x => x.path === t.checkout)?.branch;
+    const fromBase = t.base && t.base !== t.branch && t.ahead != null && t.behind != null ? { ahead: t.ahead, behind: t.behind } : null;
+    let off = t.base && t.base !== t.branch ? t.base : null, split = fromBase;
+    if (guess && guess !== t.branch && guess !== t.base) {
+      const counts = await compare(t.path, t.sha, guess);
+      if (shared || (counts && (t.ahead == null || counts.ahead < t.ahead))) { off = guess; split = counts; }
+    }
+    // A worktree with no branch keeps its commits only if some branch holds them.
+    const loose = !t.branch && !!t.ahead && (await onBranch(t.path, t.sha)) === false;
+    // No agent in the last day: offer the command. The page says whether removing it loses anything.
+    return { ...t, repo, agent, off, split, loose, command: agent ? null : removeCommand(t.path, t.checkout) };
+  }));
 }
 
 export async function worktrees(db: Client, repo: string | null, fresh = false, onlyPair?: string) {
