@@ -73,7 +73,9 @@ export async function checkBudget(db: Client, global: boolean, repo: string | nu
     })
   ).rows[0]!;
   if (Number(row.n) >= limit)
-    throw new Error("Every session is full. Change when a lesson is told or raise the budget in Settings.");
+    throw new Error(global
+      ? `This would be more than ${limit} lessons told every session in every repo, the limit. Tell this one only when one of its words comes up, or raise the limit in Settings → Lessons.`
+      : `This repo already has ${limit} lessons told every session, the limit. Tell this one only when one of its words comes up, or raise the limit in Settings → Lessons.`);
 }
 type Choice = {
   id: string;

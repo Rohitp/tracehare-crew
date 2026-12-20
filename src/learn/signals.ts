@@ -451,7 +451,7 @@ function skimMoments(sessions: Session[]): Moment[] {
     signal: "skimmed",
     text: `Of ${long} long answers, the engineer replied to ${fast} faster than they could have read them and stopped ${stoppedCount} while they were being written (typical length of those: ${median} words)`,
     context: redact(skips.slice(-8).map((k) => `${k.words} words, ${k.secs === null ? "stopped" : `replied after ${k.secs}s`}. Answer began: "${k.opening}" → engineer: "${k.next}"`).join("\n")),
-    quotes: skips.slice(-3).map((k) => ({ tool: k.tool, session: k.session, ts: k.ts, quote: redact(`${k.words}-word answer, ${k.secs === null ? "stopped while being written" : `replied after ${k.secs}s`}: "${k.opening.slice(0, 120)}"`).slice(0, 240) })),
+    quotes: skips.slice(-3).map((k) => ({ tool: k.tool, session: k.session, ts: k.ts, quote: redact(`${k.words}-word answer, ${k.secs === null ? "stopped while being written" : k.secs < 2 ? "replied straight away" : `replied after ${k.secs}s`}: "${cutAtWord(k.opening.replace(/\*\*|__|`/g, ""), 120)}"`).slice(0, 240) })),
     sessions: new Set(skips.map((k) => k.session)).size, days: new Set(skips.map((k) => k.ts.slice(0, 10))).size, wordings: 1,
     tools: [...new Set(skips.map((k) => k.tool))], last: skips.at(-1)!.ts,
   }];
@@ -607,4 +607,9 @@ function promisedMoments(sessions: Session[]): Moment[] {
     }
   }
   return out;
+}
+
+/** Text cut to at most n characters, at a word, with "…" when anything was left out. */
+function cutAtWord(text: string, n: number) {
+  return text.length <= n ? text : text.slice(0, n).replace(/\s+\S*$/, "") + "…";
 }

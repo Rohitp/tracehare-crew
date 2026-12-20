@@ -252,10 +252,10 @@ it("saves the lesson timing for the repo shown in the row even when the side pic
   await change("repo","shop");
   b.location.hash = "#settings/lessons";
   await b.load();
-  expect(b.main.textContent).toContain("For shop.");
+  expect(b.main.textContent).toContain("In shop.");
   await change("dial-repo","docs");
   await change("repo","");
-  expect(b.main.textContent).toContain("For docs.");
+  expect(b.main.textContent).toContain("In docs.");
   const dial = b.main.querySelector('[data-control="dial"]');
   dial.querySelector('[value="quiet"]').selected = true;
   await b.document.onchange({target:dial});
@@ -382,7 +382,7 @@ it.each(["release","hand","done"])("shows a receipt for the task and agent after
   const tasks = {counts:{total:1},groups:[{status:"claimed",tasks:[task]}],roles:{shop:["review"]}};
   const b = browser("tasks",{tasks});
   await b.load();
-  expect(b.main.textContent).toContain("Claim runs out in 12 min");
+  expect(b.main.textContent).toContain("Its agent has 12 min left to check in");
   expect(b.main.querySelector(".sn-tool b").textContent).toBe("CX");
   expect(b.main.querySelector("datalist option").value).toBe("review");
   const button = b.main.querySelector(`[data-action="task-${action}"]`);

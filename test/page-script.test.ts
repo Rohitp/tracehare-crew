@@ -35,7 +35,7 @@ function render(expression: string) {
 it("counts both Review queues on Home and puts waiting agents first", () => {
   expect(render("queue = [{}]; home()")).toContain("1 suggestion to review and 1 lesson added by agents to check.");
   expect(render('data.working = [{ state: "waiting", from: "note", doing: "Which repo?" }]; home()'))
-    .toContain('class="sn-next__say">Which repo?</h1>');
+    .toContain('is asking you</h1><p class="sn-next__note">Which repo?</p>');
   expect(render("data.added = []; home()")).toContain("Nothing needs you.");
 });
 
@@ -47,7 +47,7 @@ it("escapes the agent card and only shows it while lessons need checking", () =>
     expect(card).toContain("&lt;" + value + "&gt;");
   expect(render("data.added = []; review()")).not.toContain("Added by agents");
   expect(render('working([{ name: "builder", from: "log", doing: "Private chat" }])'))
-    .toContain("The builder agent: working, no note yet");
+    .toContain("The builder agent: working, hasn't reported yet");
 });
 
 it("keeps the question on Home and Agents, escapes picks and shows the delivery receipt", () => {

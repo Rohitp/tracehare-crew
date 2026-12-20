@@ -38,6 +38,12 @@ export function agentName(role?: string | null, tool?: string | null): string {
     case "reviewer": case "review": return "the review agent";
     case "coordinator": return "the coordinator agent";
     // A role is one to three lower-case words; anything else is a session's title, so name the app and keep the title.
-    default: return !/[A-Z]/.test(name) && name.split(" ").length <= 3 ? "the " + name + " agent" : (app(tool || "") || "an agent") + " (" + name + ")";
+    default: {
+      if (!/[A-Z]/.test(name) && name.split(" ").length <= 3) return "the " + name + " agent";
+      // A session title: drop the old product name some titles start with, and keep it short.
+      const title = name.replace(/^(muninn|tracehare[- ]crew)( on|:)\s*/i, "").replace(/\s*\((from|see) [^)]*\)$/i, "");
+      const cut = title.length > 40 ? title.slice(0, 40).replace(/\s+\S*$/, "") + "…" : title;
+      return (app(tool || "") || "an agent") + " (" + cut + ")";
+    }
   }
 }

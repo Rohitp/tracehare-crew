@@ -177,7 +177,7 @@ async function post(route, body = {}) {
 }
 function error(e) {
   $("#error").innerHTML =
-    `<div class="sn-line">${esc(/^(Your words were saved|Tracehare Crew took |This |That |Every session|Enter |The file|A lesson|Open Codex|Choose |Pick |Run |No agent holds |Give the role |Give the note )/.test(e.message) ? e.message : "Couldn't finish that. Check that Tracehare Crew is running and try again.")} ${btn("reload", "Reload the page", "quiet")}</div>`;
+    `<div class="sn-line">${esc(/^(Your words were saved|Tracehare Crew took |This |That |Every session|Enter |The file|A lesson|Open Codex|Choose |Pick |Run |No agent holds |Give the role |Give the note )/.test(e.message) ? e.message : "Couldn't finish that. Nothing was changed. Try again.")} ${btn("reload", "Reload the page", "quiet")}</div>`;
 }
 // Review shows a few suggestions at a time. reviewMore is how many more are waiting after those, so counts stay true.
 const reviewCount = () => queue.length + data.added.length + (data.reviewMore || 0);
@@ -258,7 +258,7 @@ const working = (ws) =>
       w.state === "done" ? "Done" : w.state === "blocked" ? "Waiting" : '<i class="sn-busy"></i> Working';
     const note = ["note","record"].includes(w.from) && w.doing
       ? " · " + esc(w.doing) + " · " + age(w.at)
-      : w.state === "quiet" ? "" : ": working, no note yet";
+      : w.state === "quiet" ? "" : ": working, hasn't reported yet";
     return row((w.from === "record" ? author(w.name,w.tool) : actor(w.name,w.tool)) + note,
       short(w.repo || id) + (w.branch ? " · " + esc(w.branch) : ""),status,page === "home" ? "agents" : "");
   }) || "No agents working right now.";
@@ -267,7 +267,7 @@ function mountCorrections() {
     if (!el.firstChild) gotWrongForm(el, { session: el.dataset.wrong, step: el.dataset.step });
 }
 function gotWrongForm(container, { session, step }) {
-  container.innerHTML = '<button type="button" class="th-btn th-btn--quiet">The agent got this wrong</button>';
+  container.innerHTML = '<button type="button" class="th-btn th-btn--quiet">Report a mistake</button>';
   const open = container.querySelector("button");
   open.onclick = () => {
     container.innerHTML = `<form class="sn-answer">
@@ -330,9 +330,9 @@ function home() {
       "Recent sessions",
       join(data.recent, (s) =>
         row(
-          link(path("run", s.run), actor(s.role, s.tool) + ": " + esc(s.summary)),
-          `<span class="sn-meta"><span>${date(s.ended_at, true)}</span>${mark(s.tool)}<span>${short(s.repo)}</span><span>told ${count(s.told, "lesson")}</span></span>`,
-          `<div data-wrong="${esc(s.id)}"></div>`,
+          link(path("run", s.run), actor(s.role, s.tool) + ": " + esc(s.summary.length > 110 ? s.summary.slice(0, 110).replace(/\s+\S*$/, "") + "…" : s.summary)),
+          `<span class="sn-meta"><span>${date(s.ended_at, true)}</span>${mark(s.tool)}<span>${short(s.repo)}</span><span>${s.told ? "told " + count(s.told, "lesson") : "no lessons told"}</span></span>`,
+          s.summary === "no summary yet" ? "" : `<div data-wrong="${esc(s.id)}"></div>`,
         ),
       ) || "No sessions read yet. Run <code>crew learn</code> to read your sessions.",
     )) +
@@ -340,10 +340,15 @@ function home() {
   );
 }
 const route = (l) => (l.always_on ? "always" : (l.hasKeywords || l.triggers?.length) ? "keyword" : "none");
-const scope = (l) => (l.scope === "global" ? "every repo" : short(l.repo_id));
+const scope = (l) => (l.scope === "global" ? "every repo" : short(l.repo_id)) + (l.role ? " · the " + esc(l.role) + " agent only" : "");
 const kept = (l) => date(l.keptAt || l.reviewed_at || l.updated_at);
 const why = (l) =>
   `${esc(uiReason(l.edit?.why || l.why || l.origin))} ${l.sessions ? "Seen in " + count(l.sessions, "session") + "." : (l.examples || l.evidence?.length) ? count(l.examples || l.evidence.length, "example") + "." : "No session count recorded."}`;
+// Quotes are saved raw: drop markdown marks, say "straight away" for replies under 2 seconds, and end a cut quote at a word.
+const tidyQuote = (q) => String(q ?? "").replace(/\*\*|__|`/g, "")
+  .replace(/replied after [01]s/g, "replied straight away")
+  .replace(/(\w)("?)$/, (m, c, mark) => mark && !/[.!?]"$/.test(m) ? c + "…\"" : m)
+  .replace(/\s+\S*…"$/, "…\"");
 function evidence(old, fresh = []) {
   const key = (q) => q.session + "|" + q.quote,
     keys = new Set(fresh.map(key));
@@ -355,7 +360,7 @@ function evidence(old, fresh = []) {
     join(
       all,
       (q) =>
-        `<div class="sn-ev"><div><b>${date(q.ts || q.seen_at)}</b><br>${mark(q.tool)} ${keys.has(key(q)) ? tag("New", "soft") : ""}</div><q>${esc(q.quote)}</q></div>`,
+        `<div class="sn-ev"><div><b>${date(q.ts || q.seen_at)}</b><br>${mark(q.tool)} ${keys.has(key(q)) ? tag("New", "soft") : ""}</div><q>${esc(tidyQuote(q.quote))}</q></div>`,
     ) || "No quotes were saved.",
   );
 }
@@ -416,7 +421,9 @@ function addedTags(l, explain = false) {
 const actor = (name, tool) => esc(cap(agentName(name, tool)));
 const author = (name, tool) => /^(you|the engineer|person)$/i.test(name) ? "You"
   : name === "Agent notes" ? name : name || tool ? actor(name, tool) : "";
-const uiReason = text => text === "The engineer said the agent got this wrong." ? "You said the agent got this wrong." : text;
+// Reasons are stored in the third person for agents; the page talks to the engineer.
+const uiReason = text => String(text ?? "").replace(/\bThe engineer's\b/g, "Your").replace(/\bthe engineer's\b/g, "your")
+  .replace(/\bThe engineer\b/g, "You").replace(/\bthe engineer\b/g, "you");
 function byline(name, source) {
   return [actor(name, source.tool), mark(source.tool), date(source.created_at, true)].filter(Boolean).join(" · ");
 }
@@ -496,7 +503,7 @@ function review() {
   const attribution = l.edit?.by?.startsWith("agent:") ? actor(l.edit.by, l.fresh[0]?.tool)
     : !l.edit && l.added_by === "agent" ? actor(l.agent_name, l.evidence?.[0]?.tool)
     : !l.edit && (l.youSaidThis || l.source === "own_words") ? tag("You said this", "soft")
-    : (sessions ? "Seen in " + count(sessions, "session") + "." + (sessions > 1 ? " Shown as one suggestion." : "") : "") + ai;
+    : (sessions ? "Seen in " + count(sessions, "session") + "." : "") + ai;
   let body = `<div class="sn-card__kind">${tag(kind(l), "outline")}${attribution}</div>`;
   if (l.payload) {
     body += `<h2 class="sn-card__tell">${esc(l.title)}</h2>${esc(uiReason(l.why))} This can be undone.${l.files ? join(l.files, (f) => `<h3 class="th-mono">${esc(f.file)}</h3>${compare("<pre>" + esc(f.before ?? "File does not exist") + "</pre>", "<pre>" + esc(f.after ?? "File removed") + "</pre>")}`) : "<p>The file could not be read. Check the repo and reload Review.</p>"}`;
@@ -841,7 +848,7 @@ function connections() {
           ? t === "cursor"
             ? "Told by rules files."
             : "Told by rules and hooks."
-          : "Told by hooks at session start and when a word comes up.";
+          : "Claude Code calls Tracehare Crew when a session starts and when one of a lesson's words comes up.";
         const status =
           rules && !repo ? state?.state || "Not set up" : state?.on ? "Working" : state?.state || "Not set up";
         let fix = "";
@@ -858,7 +865,7 @@ function connections() {
               : btn("pick", "Choose a repo", "quiet");
           else fix = btn("copy", "Copy the setup command", "outline", "crew setup");
         }
-        return `<div class="sn-conn"><div>${mark(t)}</div><div><b>${esc(status)}</b><div class="sn-row__sub">${how}<br>${last ? "Last told " + date(last.at, true) + "." : "Can't tell when. No record of a lesson yet."}</div></div><div>${fix}</div></div>`;
+        return `<div class="sn-conn"><div>${mark(t)}</div><div><b>${esc(status)}</b><div class="sn-row__sub">${how}<br>${last ? "Last told " + date(last.at, true) + "." : "No lesson told here yet."}</div></div><div>${fix}</div></div>`;
       }),
     )
   );
@@ -876,20 +883,21 @@ function segment(action, label, choices, value) {
 }
 function writerSettings(s) {
   const active = s.writerStates.find(w => w.state === "in use");
-  const stateOf = state => ({"in use":"Ready",working:"Ready","no key":"Not set up · no key saved","not installed":"Not installed",
+  const stateOf = state => ({"in use":"Ready",working:"Ready","no key":"Optional · add a key below to use it","not installed":"Not installed",
     "choose a model":"Choose a model",off:"Off"})[state] || cap(state);
-  const headline = active ? "Notes are written by: " + esc(active.label) + " ✓" :
-    s.writerStates.every(w => w.state === "off") ? "Notes aren’t being written because the LLM is off." :
+  const headline = active ? "Lessons and summaries are written by: " + esc(active.label) + " ✓" :
+    s.writerStates.every(w => w.state === "off") ? "Lessons and summaries aren’t being written because the LLM is off." :
       "No LLM is ready. " + join(s.writerStates, w => esc(w.label) + " · " + esc(stateOf(w.state)) + ". ");
   const order = join(s.writerStates, ({label,state},i) => "<li>" + setting(esc(label),esc(stateOf(state)),
     (s.writerFromEnv || s.writer === "none") ? "" :
-    (i ? btn("use-first","Use first","outline",i) + btn("move-up","Move up","quiet",i) : "") +
+    (i ? btn("move-up","Move up","quiet",i) : "") +
     (i + 1 < s.writerStates.length ? btn("move-down","Move down","quiet",i) : "")) + "</li>");
   const saved = active?.name === "api" ? (s.usage || []).reduce((sum,u) => sum + (u.saved || 0),0) : 0;
   const usage = join(s.usage,u => {
     const label = providers[u.provider.replace(/^api:/,"")] || s.writerStates.find(w => w.name === u.provider)?.label || u.provider;
-    const cost = u.priced ? "About $" + u.cost.toFixed(2) + " at API prices" +
-      (u.priced < u.calls ? " for " + count(u.priced,"priced call") : "") : "Cost unknown. No price was reported.";
+    const viaApi = u.provider.startsWith("api:");
+    const cost = u.priced ? (viaApi ? "About $" + u.cost.toFixed(2) + ", billed by the provider" : "No extra charge: it uses your " + esc(label) + " login. Through the API it would cost about $" + u.cost.toFixed(2)) +
+      (u.priced < u.calls ? " (" + count(u.priced,"call") + " priced)" : "") + "." : viaApi ? "Cost unknown. The provider didn't report a price." : "No extra charge: it uses your " + esc(label) + " login.";
     return row(esc(label),count(u.calls,"call"),cost);
   });
   const p = draftProvider || s.apiProvider || "anthropic", key = s.keys?.[p] || {};
@@ -899,7 +907,7 @@ function writerSettings(s) {
     s.writerStates.every(w => w.state === "off") ? "the LLM is off" : "no LLM is ready";
   return `<h2 class="th-h2">${headline}</h2>
     <p>In the last 14 days the LLM checked whether agents followed your lessons in ${count(s.checkedSessions ?? 0,"session")}.${waiting ? " Lesson checks are waiting because " + esc(waiting) + "." : ""}</p>
-    <p>${s.writerFromEnv ? "The terminal sets which LLM goes first." : "Tracehare Crew tries each LLM in order until one can write your notes."}</p>
+    <p>${s.writerFromEnv ? "The terminal sets which LLM goes first." : "Tracehare Crew tries each LLM in order until one can write your lessons and summaries."}</p>
     <ol class="sn-order">${order}</ol>
     <details class="sn-api"><summary>Use your own API key</summary>
     <p>With a key, Tracehare Crew sends excerpts of your session logs to that provider. The provider bills you per use.</p>
@@ -913,15 +921,16 @@ function writerSettings(s) {
     </details>` + sec("LLM calls and cost this month",(usage || "No calls recorded this month.") + (saved >= 0.005 ? `<p>Saved $${saved.toFixed(2)} this month by batching and caching</p>` : ""));
 }
 function lessonSettings(s) {
-  const target = dialRepo ?? repo;
+  // The repo picked at the top of the page wins; this setting's own picker shows only when that says "All repos".
+  const target = repo || dialRepo;
   const repos = Object.fromEntries(data.repos.map(r => [r.id,r.id]));
   if (target) repos[target] = target;
   const budget = (key,label,values) => segment(key,label,Object.fromEntries(values.map(v => [v,v])),s[key]);
-  return setting("Per repo","Places for lessons told " + word("always") + ".",budget("repoLessons","Per repo",[5,10,15])) +
-    setting("Every repo","Places shared by all repos. Changing the budget leaves existing lessons in place.",budget("sharedLessons","Every repo",[3,5,8])) +
-    setting("When agents hear lessons","For " + esc(target || "all repos without their own setting") + ".",
-      `<select data-control="dial-repo" aria-label="Repo for lessons">${options({"":"All repos",...repos},target)}</select>
-       <select data-control="dial" data-repo="${esc(target)}" aria-label="When agents hear lessons">${options({quiet:"Only when asked",start:"At session start",anytime:"At the start and during a session"},s.dials?.[target || "*"] ?? s.dials?.["*"] ?? "anytime")}</select>`);
+  return setting("Lessons told every session, per repo","At most this many lessons are told " + word("always") + " in one repo. This keeps the start of a session short. When it's full, a new lesson is told only when one of its words comes up.",budget("repoLessons","Lessons told every session, per repo",[5,10,15])) +
+    setting("Lessons told every session, in every repo","At most this many lessons are told at the start in all repos. Lowering it doesn't remove lessons already told every session.",budget("sharedLessons","Lessons told every session, in every repo",[3,5,8])) +
+    setting("When agents are told lessons",target ? "In " + esc(short(target)) + "." : "Default for repos without their own setting.",
+      `${repo ? "" : `<select data-control="dial-repo" aria-label="Repo for this setting">${options({"":"All repos",...repos},target)}</select>`}
+       <select data-control="dial" data-repo="${esc(target)}" aria-label="When agents are told lessons">${options({quiet:"Only when asked",start:"At session start",anytime:"At the start and during a session"},s.dials?.[target || "*"] ?? s.dials?.["*"] ?? "anytime")}</select>`);
 }
 function repoSettings(s, privacy) {
   const ids = [...new Set([...data.repos.map(r => r.id),...s.ignored])];
@@ -1038,7 +1047,7 @@ function answerForm(a,i,home = false) {
 function answerCard(a, home = false) {
   const i = waiting().findIndex(w => w.repo === a.repo && w.noteBranch === a.noteBranch && w.who === a.who);
   const heading = home
-    ? `<div class="th-cap">Next · waiting for you</div><h1 class="sn-next__say">${a.name ? actor(a.name, a.tool) + " asks: " : ""}${esc(a.doing)}</h1>`
+    ? `<div class="th-cap">Next · waiting for you</div><h1 class="sn-next__say">${a.name ? actor(a.name, a.tool) : "An agent"} ${/\?\s*$/.test(a.doing || "") ? "is asking you" : "is waiting on you"}</h1><p class="sn-next__note">${esc(a.doing)}</p>`
     : `<div class="sn-agent__role">${actor(a.name, a.tool)} ${agentTool(a.tool)} ${tag("Waiting for you")}</div>`;
   return `<div class="${home ? "sn-next" : "sn-agent sn-agent--you"}" id="question-${i}" data-note="${esc(JSON.stringify([a.repo,a.who,a.at]))}"><div>${heading}
     <div class="sn-agent__task">${home ? agentTool(a.tool) + " " : ""}${esc(a.task || "No task recorded.")}</div>${meta(a)}
@@ -1066,7 +1075,10 @@ function agentTree(b) {
     const children = a.session && join(b.agents.filter(x => x.repo === a.repo && x.parent === a.session),tree);
     return "<li>" + agentCard(a) + (children ? "<ul>" + children + "</ul>" : "") + "</li>";
   }
-  const roots = b.agents.filter(a => !a.parent || !b.agents.some(x => x.repo === a.repo && x.session === a.parent));
+  // Agents silent for more than 3 hours aren't "now": they're counted under the list instead.
+  const stale = a => a.state === "quiet" && a.at && Date.now() - Date.parse(a.at) > 3 * 3600000;
+  const gone = b.agents.filter(stale).length;
+  const roots = b.agents.filter(a => !stale(a) && (!a.parent || !b.agents.some(x => x.repo === a.repo && x.session === a.parent)));
   // One group per run (or per repo and branch when no run is known), with its own tree.
   const groups = new Map();
   for (const a of roots) {
@@ -1075,13 +1087,14 @@ function agentTree(b) {
     groups.get(key).push(a);
   }
   const active = b.agents.filter(a => a.state === "working").length;
-  return sec("Working now · " + count(active,"agent"), (active ? "" : "<p>No agent has reported working or written to a live log in the last 15 minutes.</p>") + (b.agents.length ?
+  const goneLine = gone ? `<p class="th-soft">${count(gone, "agent")} quiet for more than 3 hours ${gone === 1 ? "isn't" : "aren't"} shown.</p>` : "";
+  return sec(active ? "Working now · " + count(active,"agent") : "Recent agents", (active ? "" : "<p>No agent has reported working or written to a live log in the last 15 minutes.</p>") + (b.agents.length ?
     join([...groups.values()], list => {
       const a = list[0], live = list.find(x => x.run && x.state !== "done");
       return `<div class="sn-team__head"><b>${short(a.repo)}${a.branch ? " · " + esc(a.branch) : ""}</b>${live ? link(path("run",live.run),"Read this run so far") : ""}</div>` +
         '<ul class="sn-tree">' + join(list,tree) + "</ul>";
-    }) + (b.agents.some(a => !seen.has(a)) ? '<ul class="sn-tree">' + join(b.agents,tree) + "</ul>" : "") : ""), "Recent and waiting agents are shown for context.") +
-    sec("How agents used Tracehare Crew in the last hour · " + count(b.asks.length,"call"),b.asks.length ? askRows(b.asks) : "No agent called Tracehare Crew in the last hour.");
+    }) + (b.agents.some(a => !seen.has(a) && !stale(a)) ? '<ul class="sn-tree">' + join(b.agents.filter(a => !stale(a)),tree) + "</ul>" : "") + goneLine : ""), "Agents that just finished, or that asked you something, are shown too.") +
+    sec("How agents used Tracehare Crew in the last hour · " + (b.asks.length === 1 ? "once" : b.asks.length + " times"),b.asks.length ? askRows(b.asks) : "No agent called Tracehare Crew in the last hour.");
 }
 let taskFilters = {};
 function filterTasks(key, value) {
@@ -1115,7 +1128,7 @@ function taskCard(t) {
   const done = t.status === "done", held = t.status !== "open" && !done;
   const remaining = Math.ceil((Date.parse(t.expires)-Date.now())/60000);
   const time = done ? "Done " + when(t.done) : !held ? "" : remaining > 0 ?
-    "Claim runs out in " + remaining + " min" : "Claim ran out " + age(t.expires);
+    "Its agent has " + remaining + " min left to check in" : "Its agent stopped checking in " + age(t.expires) + ". Check it's still working before you hand this on.";
   const by = t.name ? actor(t.name,t.tool) + " " + agentTool(t.tool) :
     t.wanted ? "For " + esc(agentName(t.wanted)) : "No agent holds this task.";
   const a = t.question;
@@ -1125,21 +1138,21 @@ function taskCard(t) {
     ${t.run ? link(path("run",t.run,t.repo),"See run") : ""}</div></div><span class="th-soft">${time}</span></div>
     ${t.notes.length ? '<ol class="sn-thread">' + join(t.notes,n => `<li><b>${n.engineer ? "You" : actor(n.who)}</b> <span class="th-soft">${when(n.at)}</span> ${esc(n.text)}</li>`) + '</ol>' : ""}
     ${a ? `<div class="sn-agent__note" data-note="${esc(JSON.stringify([t.id,a.who,a.at]))}">${tag("Waiting for you")} ${esc(a.doing)}${answerForm(a,t.id)}</div>` : ""}
-    ${done ? "" : `<div class="sn-choices sn-task-actions">${held ? btn("task-release","Release claim","outline",t.id) : ""}
+    ${done ? "" : `<div class="sn-choices sn-task-actions">${held ? btn("task-release","Free it for other agents","outline",t.id) : ""}
       ${btn("task-done","Mark done","outline",t.id)}</div>
-      <details><summary>Hand to another role</summary><div class="sn-answer">
+      <details><summary>Give it to another agent</summary><div class="sn-answer">
       <label>Role <input required list="roles-${esc(t.id)}"></label>
       <datalist id="roles-${esc(t.id)}">${join(data.tasks.roles[t.repo] || [],role => `<option value="${esc(role)}"></option>`)}</datalist>
       <textarea aria-label="Note for the next agent" placeholder="Note for the next agent (optional)"></textarea>
-      <div>${btn("task-hand","Hand to this role","",t.id)}</div></div></details>`}
+      <div>${btn("task-hand","Give it to this agent","",t.id)}</div></div></details>`}
     </article>`;
 }
 function tasks() {
-  const labels = {waiting:"Waiting for you",expired:"Claim ran out",claimed:"In progress",open:"Not claimed",done:"Done today"};
-  return head("Tasks") + taskBar() + (data.taskReceipt || "") + region("tasks", () => {
+  const labels = {waiting:"Waiting for you",expired:"Assignment expired",claimed:"In progress",open:"Not taken yet",done:"Done today"};
+  return head("Tasks","Work that agents split up and each take one piece of, so two agents don't do the same thing. Empty unless several agents work together.") + taskBar() + (data.taskReceipt || "") + region("tasks", () => {
     if (data.tasks.groups.length) return join(data.tasks.groups,g => sec(labels[g.status] + " · " + count(g.tasks.length,"task"),join(g.tasks,taskCard)));
     if (taskFilters.branch || taskFilters.agent) return "<p>No tasks match these filters.</p>";
-    return '<section class="th-empty sn-task-empty"><div class="th-empty__text"><h2>No tasks yet</h2><p>Agents claim tasks with <code>claim_task</code>. Tell an agent to split its work into tasks.</p></div>' + picture("sit") + '</section>';
+    return '<section class="th-empty sn-task-empty"><div class="th-empty__text"><h2>No tasks yet</h2><p>When several agents work on one branch, they can split the work into tasks and take one each, so you can see who has what. To start, tell an agent: “split this into tasks in Tracehare Crew”.</p></div>' + picture("sit") + '</section>';
   });
 }
 const findTask = id => data.tasks.groups.flatMap(g => g.tasks).find(t => t.id === id);
@@ -1149,10 +1162,10 @@ function forgetTasks() {
 function agents() {
   const b = data.board;
   const unanswered = b?.waiting.filter(a => !a.sent) || [];
-  return head("Agents","",link("tasks","See all tasks")) +
+  return head("Agents","Who is working now, what they did in the last 3 hours, and questions agents have asked you.",link("tasks","See all tasks")) +
     region("board", () => (unanswered.length ? sec("Waiting for you · " + count(unanswered.length,"question"),join(unanswered,a => answerCard(a))) : "") +
       agentChart(b.timeline,true)) + region("worktrees", warnings, !states.worktrees?.failed) + region("board", () => (!b.hasRuns && !b.agents.length && !b.done?.count ?
-      '<section class="th-empty"><div class="th-empty__text"><h2>No runs yet.</h2><p>A run shows here when an agent starts in a repo Tracehare Crew reads. Teams of agents that start each other show as one run, with lines between them.</p><p>See which repos Tracehare Crew reads</p><code>crew ui --repos</code></div>' + picture("sit") + '</section>' : "") +
+      '<section class="th-empty"><div class="th-empty__text"><h2>No runs yet.</h2><p>A run shows here when an agent starts in a repo Tracehare Crew reads. Teams of agents that start each other show as one run, with lines between them.</p><p>Check ' + link(path("settings","repos"),"which repos Tracehare Crew reads") + ' and ' + link("connections","which tools are connected") + '.</p></div>' + picture("sit") + '</section>' : "") +
     agentTree(b), true);
 }
 let timelineEnd = 0, pendingQuestion;
@@ -1263,7 +1276,7 @@ function run() {
     return ` ${actor(role)} sent work back ${n === 1 ? "once" : n + " times"}.`;
   });
   const tokens = r.tokensIn + r.tokensOut;
-  const facts = [["Started",when(r.start)],["Took",took],["Cost",cost],["Tokens",tokens ? tokens.toLocaleString() : "Usage not recorded"],["Agents",count(r.agents-r.subs,"agent") + (r.subs ? " and " + count(r.subs,"subagent") : "")]];
+  const facts = [["Started",when(r.start)],[r.going ? "So far" : "Took",took],["Cost",cost],["Tokens",tokens ? tokens.toLocaleString() : "Usage not recorded"],["Agents",count(r.agents-r.subs,"agent") + (r.subs ? " and " + count(r.subs,"subagent") : "")]];
   const corrections = r.records.filter(x => x.kind === "correction"), decisions = r.records.filter(x => x.kind === "decision");
   const records = xs => join(xs,x => row(esc(x.text),author(x.who, x.tool),when(x.at)));
   return "<p>" + link("agents","‹ Agents") + "</p>" + '<div class="th-cap">Run · ' + short(r.repo) + "</div>" +
@@ -1409,7 +1422,7 @@ function ask() {
         row(
           link(path("ask", t.id), esc(t.title)),
           date(t.updated_at, true),
-          btn("delete", "Delete thread", "quiet", t.id),
+          btn("delete", "Delete", "quiet", t.id),
         ),
       ) || "No past questions.",
     ))
