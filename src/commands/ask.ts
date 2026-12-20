@@ -8,6 +8,23 @@ export type AskHit = {
   updated_at: string; where: string; origin: string; matched: string | null;
 };
 const STOP = new Set(["the", "and", "for", "with", "how", "what", "where", "when", "why", "who", "which", "does", "this", "that", "are", "was", "can", "should", "would", "could", "there", "here", "from", "into", "about", "run", "use", "did", "our", "you", "your"]);
+/** Leave room for both cut marks. Prefer an exact phrase, then the longest matching search word. */
+export function sourceSnippet(text: string, question: string) {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= 240) return clean;
+  const lower = clean.toLowerCase();
+  const phrase = question.toLowerCase().replace(/\s+/g, " ").trim().replace(/[?.!]+$/, "");
+  const words = (phrase.match(/[\p{L}\p{N}_]+/gu) ?? []).filter(w => !STOP.has(w)).sort((a,b) => b.length-a.length);
+  const match = [phrase,...words].find(w => w && lower.includes(w));
+  const centre = match ? lower.indexOf(match) + Math.floor(match.length/2) : 0;
+  let start = Math.max(0, Math.min(clean.length-238, centre-119));
+  let end = start + 238;
+  // Avoid cutting a surrogate pair in half.
+  if (/[\uDC00-\uDFFF]/.test(clean.charAt(start))) start++;
+  if (/[\uD800-\uDBFF]/.test(clean.charAt(end-1))) end--;
+  return (start ? "…" : "") + clean.slice(start,end).trim() + (end < clean.length ? "…" : "");
+}
+
 export const shortRepo = (r: string | null) => (r ? r.split("/").filter(Boolean).at(-1) ?? r : "global");
 const TOOL: Record<string, string> = { "claude-code": "Claude Code", codex: "Codex", cursor: "Cursor", antigravity: "Antigravity" };
 const SIGNAL: Record<string, string> = {

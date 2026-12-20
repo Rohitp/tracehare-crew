@@ -1,6 +1,8 @@
 import type { Client } from "@libsql/client";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { agentName } from "../actor.js";
+import { sourceSnippet } from "./ask.js";
 import type { Source } from "./answer.js";
 
 /** Somewhere a source can be opened: a page on GitHub, or the session's log on this machine. */
@@ -27,7 +29,7 @@ const isCommit = (root: string, sha: string) => {
  * Links for each source: the commits and pull requests it names on GitHub (commits only when this machine's
  * checkout has them, so a stray hex word isn't linked), the branch it was on, and a session's log file.
  */
-export async function withLinks(db: Client, sources: Source[]): Promise<(Source & { links: SourceLink[] })[]> {
+export async function withLinks(db: Client, sources: Source[], question = "") {
   const roots = new Map<string, string | null>();
   const rootOf = async (repo: string) => {
     if (!roots.has(repo)) {
@@ -40,11 +42,14 @@ export async function withLinks(db: Client, sources: Source[]): Promise<(Source 
   for (const s of sources) {
     const links: SourceLink[] = [];
     const gh = githubUrl(s.repo);
-    let text = s.text;
+    let text = s.text, session = s.session;
+    if (s.kind === "handoff")
+      session = (await db.execute({sql:"SELECT session FROM handoffs WHERE id=?",args:[s.id]})).rows[0]?.session as string | null;
     // Finished work carries the commit or PR Tracehare Crew grouped it under.
     if (s.id.startsWith("plan:")) {
-      const ref = (await db.execute({ sql: "SELECT o.ref FROM plan_items i JOIN plan_outcomes o ON o.id=i.outcome_id WHERE i.id=?", args: [s.id.slice(5)] }).catch(() => ({ rows: [] }))).rows[0]?.ref;
-      if (ref) text += ` ${String(ref)}`;
+      const item = (await db.execute({ sql: "SELECT o.ref,coalesce(i.session,h.session) session FROM plan_items i LEFT JOIN handoffs h ON h.id=i.handoff_id LEFT JOIN plan_outcomes o ON o.id=i.outcome_id WHERE i.id=?", args: [s.id.slice(5)] }).catch(() => ({ rows: [] }))).rows[0];
+      if (item?.ref) text += ` ${String(item.ref)}`;
+      if (item?.session) session = String(item.session);
     }
     if (gh && s.repo) {
       const { shas, prs } = refsIn(text);
@@ -57,7 +62,16 @@ export async function withLinks(db: Client, sources: Source[]): Promise<(Source 
       const f = (await db.execute({ sql: "SELECT file FROM session_files WHERE session=? LIMIT 1", args: [s.session] })).rows[0]?.file;
       if (f && existsSync(String(f))) links.push({ label: "Show the log", log: s.session });
     }
-    out.push({ ...s, links });
+    const destination = s.kind === "lesson" || s.kind === "note" ? ["lesson",s.id]
+      : session ? ["session",session,s.id]
+      : s.repo && s.branch ? ["branches",s.repo,s.branch] : ["branches"];
+    const excerpt = s.kind === "session" ? s.text
+      .replace(/^ENGINEER: /gm,"You: ")
+      .replace(/^AGENT: /gm,() => { const n = agentName(null,s.tool); return n.charAt(0).toUpperCase() + n.slice(1) + ": "; })
+      .replace(/^RAN: /gm,"Command: ").replace(/^FILES: /gm,"Files: ")
+      // Each speaker starts a line in the log; keep them apart once the snippet joins the lines.
+      .replace(/\n+(?=(?:You|Command|Files|[A-Z][^:\n]{0,40}agent): )/g," · ") : s.text;
+    out.push({ ...s, text:sourceSnippet(excerpt,question), destination, links });
   }
   return out;
 }

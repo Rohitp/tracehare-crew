@@ -1,3 +1,4 @@
+import { wordDiff } from "../src/ui/word-diff.js";
 import { agentName } from "../src/actor.js";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
@@ -9,7 +10,7 @@ import { createLesson } from "../src/store/lessons.js";
 import { useHome } from "./helpers.js";
 
 const html = readFileSync("src/ui/public/index.html","utf8");
-const source = html.replace("/* agentName */", () => agentName.toString()).split("<script>")[1]!.split("onhashchange =")[0]!;
+const source = html.replace("/* agentName */", () => agentName.toString()+"\n"+wordDiff.toString()).split("<script>")[1]!.split("onhashchange =")[0]!;
 const artwork = readFileSync("src/ui/public/hare.js","utf8");
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
@@ -29,7 +30,7 @@ function browser(hash: string, override: Record<string, unknown> = {}) {
     const url = new URL(path,"http://localhost");
     const key = url.pathname.slice(5);
     if (key === "decide") lesson.text = JSON.parse(String(init.body)).text;
-    const result = url.searchParams.has("batch") || key === "proposals" && url.searchParams.has("all") ? [] : replies[key] ?? [];
+    const result = url.searchParams.has("batch") ? replies.batch ?? [] : key === "proposals" && url.searchParams.has("all") ? [] : replies[key] ?? [];
     return {ok:true,json:async () => typeof result === "function" ? result(init) : result};
   });
   const scrollTo = vi.fn();
@@ -396,4 +397,67 @@ it.each(["release","hand","done"])("shows a receipt for the task and agent after
   const receipt = b.main.querySelector(".sn-toast").textContent;
   expect(receipt).toContain("Check <totals>");
   expect(receipt).toContain(action === "hand" ? "the review agent" : "the fixer agent");
+});
+
+it("shows removed words and lets you find another kept lesson and save in one click",async () => {
+  const base = {status:"live",id:"a",text:"Test first. For example, try zero.",triggers:[],evidence:[],scope:"global"};
+  const other = {...base,id:"b",text:"Keep the build green."};
+  const edit = {id:"e",after:"Test first. Check the totals.",quotes:[],at:"old"};
+  const b = browser("review",{batch:[{...base,edit}],"kept-options":[base,other],lesson:other,
+    "review-words":{at:"saved"}, review:{undo:"u"}});
+  await b.load();
+  expect(b.main.querySelector("del")?.textContent).toContain("For");
+  expect(b.main.querySelector("ins")?.textContent).toContain("Check");
+  const input = b.main.querySelector("#target");
+  expect(input.value).toBe(base.text);
+  input.value = "green build";
+  input.oninput();
+  expect(b.main.querySelectorAll('[role="option"]')).toHaveLength(1);
+  input.onkeydown({key:"Enter",preventDefault(){}});
+  await vi.waitFor(() => expect(input.value).toBe(other.text));
+  await b.act("e");
+  expect(b.main.querySelector('[data-action="save"]').textContent).toBe("Save and keep");
+  b.main.querySelector("#words").value = "Check the build twice.";
+  await b.act("save");
+  const posts = b.fetch.mock.calls.filter(([,init]) => init.body).map(([url,init]) => [url.split("?")[0],JSON.parse(String(init.body))]);
+  expect(posts).toMatchObject([
+    ["/api/review-words",{id:"a",edit:"e",text:"Check the build twice."}],
+    ["/api/review",{id:"a",into:"b",action:"keep",at:"saved",text:"Check the build twice."}],
+  ]);
+  expect(b.main.textContent).toContain("Updated the kept lesson.");
+});
+
+it("says the words were saved when keeping fails and keeps them available to retry", async () => {
+  const l = {id:"p",text:"Test first.",triggers:[],evidence:[],defaults:{route:"none",keywords:[]}};
+  const b = browser("review",{batch:[l],"review-words":{at:"saved"}, review:() => {throw Error("Every session is full.")}});
+  await b.load();
+  await b.act("e");
+  b.main.querySelector("#words").value = "Test twice.";
+  await b.perform(() => b.act("save"));
+  expect(b.document.querySelector("#error").textContent).toContain("Your words were saved.");
+  expect(b.main.querySelector("#words").value).toBe("Test twice.");
+});
+
+it("links the short source to its session and the session to the run",async () => {
+  const source = {n:1,where:"shop",text:"…refunds…",destination:["session","s","chunk"]};
+  const b = browser("ask/t",{thread:{turns:[{q:"Refunds?",a:"Yes",sources:[source]}]},
+    session:{exchange:{ts:"2026-12-18",tool:"codex",text:"ENGINEER: Refunds?\nAGENT: Yes"},run:{id:"r",repo_id:"shop"}}});
+  await b.load();
+  const link = b.main.querySelector('a[href="#session/s/chunk"]');
+  expect(link.textContent).toContain("…refunds…");
+  b.location.hash = link.getAttribute("href");
+  await b.load();
+  expect(b.main.textContent).toContain("A Codex agent");
+  expect(b.main.querySelector('a[href="#run/r/shop"]')).toBeTruthy();
+});
+
+it.each(["home","agents"])("rechecks and resolves a warning on %s",async page => {
+  const clash = {repo:"shop",id:"id",pair:"pair",branch:"main",first:"the review agent",second:"a Codex agent",file:"a.ts"};
+  const b = browser(page,{worktrees:{clashes:[clash]},clash:{resolved:true}});
+  await b.load();
+  expect(b.main.textContent).toContain("Not a problem");
+  expect(b.main.textContent).toContain("Ask the coordinator agent to merge");
+  await b.act("check-clash","id");
+  expect(b.main.textContent).toContain("1 resolved");
+  expect(b.main.querySelector(".sn-warning")).toBeNull();
 });

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { useHome } from "./helpers.js";
 import { openDb } from "../src/store/db.js";
 import { createLesson, decide, getEdit, getLesson, proposeEdit, listLessons } from "../src/store/lessons.js";
-import { review } from "../src/ui/review.js";
+import { wordDiff } from "../src/ui/word-diff.js";
+import { review, saveSuggestion } from "../src/ui/review.js";
 
 async function fixture() {
   useHome();
@@ -131,4 +132,42 @@ it("only writes a proposal if the file still matches the preview", async () => {
   await undo(db, id);
   expect(readFileSync(file, "utf8")).toBe("{}");
   db.close();
+});
+
+it("keeps saved words, and leaves them on the suggestion if keeping fails", async () => {
+  const { db } = await fixture();
+  const id = await createLesson(db,{repo_id:null,source:"inferred",text:"Old words",status:"proposed",by:"test"});
+  const choice = {id,action:"keep" as const,at:(await getLesson(db,id))!.updated_at,text:"Use these words."};
+  const saved = await saveSuggestion(db,choice);
+  await expect(review(db,{...choice,...saved,into:"missing"})).rejects.toThrow("changed");
+  expect(await getLesson(db,id)).toMatchObject({text:choice.text,status:"proposed"});
+  await review(db,{...choice,...saved});
+  expect(await getLesson(db,id)).toMatchObject({text:choice.text,status:"live"});
+  db.close();
+});
+
+it("redirects a waiting edit only to a kept lesson and undoes both sides", async () => {
+  const {db,id,edit,choice} = await fixture();
+  const into = await createLesson(db,{repo_id:null,source:"manual",by:"test",text:"Other lesson.",status:"proposed"});
+  const change = {...choice,action:"keep" as const,into,before:"Other lesson.",text:"Revised other lesson."};
+  await expect(review(db,change)).rejects.toThrow("changed");
+  await decide(db,into,{status:"live"});
+  await expect(review(db,{...change,into:into.slice(0,8)})).rejects.toThrow("changed");
+  const saved = await saveSuggestion(db,change);
+  const result = await review(db,{...change,...saved});
+  expect((await getLesson(db,id))?.text).toBe(choice.before);
+  expect((await getLesson(db,into))?.text).toBe(change.text);
+  await review(db,{action:"undo",id:result.undo!});
+  expect(await getEdit(db,edit)).toMatchObject({lesson_id:id,status:"waiting",text:change.text});
+  expect((await getLesson(db,into))?.text).toBe(change.before);
+  db.close();
+});
+
+it("marks a dropped example and retains punctuation on both sides", () => {
+  const before = "Explain the change. For example, show a screenshot.";
+  const after = "Explain the change.";
+  const delta = wordDiff(before,after);
+  expect(delta.before.filter(p => p.changed).map(p => p.text).join("")).toContain("For example, show a screenshot.");
+  expect(delta.after).toEqual([{text:after,changed:false}]);
+  expect(wordDiff("Use red.","Use blue.").after).toContainEqual({text:"blue",changed:true});
 });

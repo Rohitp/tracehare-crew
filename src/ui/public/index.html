@@ -153,7 +153,7 @@ async function post(route, body = {}) {
 }
 function error(e) {
   $("#error").innerHTML =
-    `<div class="sn-line">${esc(/^(Tracehare Crew took |This |That |Every session|Enter |The file|A lesson|Open Codex|Choose |Pick |Run |No agent holds |Give the role |Give the note )/.test(e.message) ? e.message : "Couldn't finish that. Check that Tracehare Crew is running and try again.")} ${btn("reload", "Reload the page", "quiet")}</div>`;
+    `<div class="sn-line">${esc(/^(Your words were saved|Tracehare Crew took |This |That |Every session|Enter |The file|A lesson|Open Codex|Choose |Pick |Run |No agent holds |Give the role |Give the note )/.test(e.message) ? e.message : "Couldn't finish that. Check that Tracehare Crew is running and try again.")} ${btn("reload", "Reload the page", "quiet")}</div>`;
 }
 const reviewCount = () => queue.length + data.added.length;
 const waiting = () => data.board?.waiting || data.working.filter((w) => w.state === "waiting" && w.from === "note");
@@ -299,6 +299,7 @@ function home() {
   return (
     region("board", () => '<div id="home-next">' + homeNext() + "</div>" +
     sec("Agents right now", working(data.working), w ? "" : link("agents", "See all agents"))) +
+    region("worktrees", warnings, !states.worktrees?.failed) +
     region("recent", () => sec(
       "Recent sessions",
       join(data.recent, (s) =>
@@ -332,35 +333,15 @@ function evidence(old, fresh = []) {
     ) || "No quotes were saved.",
   );
 }
-// Keep punctuation and spaces intact. Align words so a second insertion doesn't highlight the intervening sentence.
 function diff(before, after) {
-  const tokens = (s) => s.match(/[\p{L}\p{N}_]+|\s+|[^\s]/gu) || [];
-  const a = tokens(before),
-    b = tokens(after),
-    same = new Set();
-  if (a.length * b.length < 1000000) {
-    const lengths = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
-    for (let i = a.length - 1; i >= 0; i--)
-      for (let j = b.length - 1; j >= 0; j--)
-        lengths[i][j] = a[i] === b[j] ? 1 + lengths[i + 1][j + 1] : Math.max(lengths[i + 1][j], lengths[i][j + 1]);
-    for (let i = 0, j = 0; i < a.length && j < b.length;)
-      if (a[i] === b[j]) {
-        same.add(j++);
-        i++;
-      } else if (lengths[i + 1][j] > lengths[i][j + 1]) i++;
-      else j++;
-  }
-  const parts = [];
-  let html = "";
-  for (let j = 0; j < b.length;)
-    if (same.has(j)) html += esc(b[j++]);
-    else {
-      let add = "";
-      while (j < b.length && !same.has(j)) add += b[j++];
-      if (add.trim()) parts.push(add.trim().replace(/^[,;:]\s*/, ""));
-      html += '<span class="sn-add">' + esc(add) + "</span>";
-    }
-  return { added: parts.filter(Boolean).join(" … "), html };
+  const changes = wordDiff(before, after);
+  const mark = (parts, tag, cls) => join(parts, p => p.changed
+    ? `<${tag} class="${cls}">${esc(p.text)}</${tag}>` : esc(p.text));
+  return {
+    before: mark(changes.before, "del", "sn-failed"),
+    html: mark(changes.after, "ins", "sn-add"),
+    added: changes.after.filter(p => p.changed).map(p => p.text.trim().replace(/^[,;:]\s*/, "")).filter(Boolean).join(" … "),
+  };
 }
 function separateWords(l, delta) {
   if (!l.edit) return l.text;
@@ -395,6 +376,10 @@ async function prepare(l) {
     }
     l.after = draft?.drafted ? draft.text : l.target ? l.target.text + " " + l.text : l.text;
   } else l.after = l.text;
+  if (l.target) {
+    l.original = {target:l.target, after:l.after};
+    l.options = await api("kept-options");
+  }
   l.ready = true;
 }
 function addedTags(l, explain = false) {
@@ -486,18 +471,21 @@ function review() {
     body += `<h2 class="sn-card__tell">${esc(l.title)}</h2>${esc(uiReason(l.why))} This can be undone.${l.files ? join(l.files, (f) => `<h3 class="th-mono">${esc(f.file)}</h3>${compare("<pre>" + esc(f.before ?? "File does not exist") + "</pre>", "<pre>" + esc(f.after ?? "File removed") + "</pre>")}`) : "<p>The file could not be read. Check the repo and reload Review.</p>"}`;
   } else {
     body += `<h2 class="sn-card__tell">${t ? `${delta.added ? "This adds “" + esc(delta.added.length > 70 ? delta.added.slice(0, 68).replace(/ [^ ]*$/, "") + "…" : delta.added) + "” to" : "This shortens"} your lesson “${esc(t.text.length > 45 ? t.text.slice(0, 43).replace(/ [^ ]*$/, "") + "…" : t.text.replace(/\.$/, ""))}”, kept on ${kept(t)}.` : esc(l.after)}</h2>
- <div class="sn-card__say">${t ? "<b>What agents will be told:</b> the lesson below, with the new part.<br>" : ""}<b>When:</b> ${word(how.route)}${how.keywords.length ? " (“" + esc(how.keywords.join("”, “")) + "”)" : ""}, in ${how.global ? "every repo" : short((t || l).repo_id)}.<br>
+ <div class="sn-card__say">${t ? "<b>What agents will be told:</b> the words under “After this edit”.<br>" : ""}<b>When:</b> ${word(how.route)}${how.keywords.length ? " (“" + esc(how.keywords.join("”, “")) + "”)" : ""}, in ${how.global ? "every repo" : short((t || l).repo_id)}.<br>
  <b>Why:</b> ${l.edit ? esc(uiReason(l.edit.why || l.origin)) + (sessions ? " Seen in " + count(sessions, "session") + "." : "") : why(l)}</div>`;
+    if (t && !editing) body += `<label>Kept lesson to update
+      <input id="target" role="combobox" aria-expanded="false" aria-controls="kept-list" aria-autocomplete="list"
+        autocomplete="off" value="${esc(t.text)}"></label><div id="kept-list" role="listbox" hidden></div>`;
     if (t)
       body += compare(
-        esc(t.text),
+        delta.before,
         delta.html + (delta.added ? ' <span class="sn-add-mark">Added</span>' : ""),
         "Kept on " + kept(t),
       );
     else
       body += `<p class="sn-row__sub">Can it be checked? ${["confused", "friction"].includes(l.signal) ? "Can’t tell yet. The messages cover different problems." : l.evidence.length ? "Tracehare Crew checks later sessions for the same problem." : "Can’t tell yet. No examples were saved."}</p>`;
   }
-  if (editing === true) body += editor(l.after, t ? null : how);
+  if (editing === true) body += editor(l.after, t ? null : how, true);
   else
     body += `<div class="sn-card__acts">${l.payload && !l.files ? "" : action("k", t ? "Update the kept lesson" : l.payload ? (l.kind === "guard" ? "Add the rule" : "Apply the change") : "Keep the lesson", "")}${t ? action("s", "Keep it as a separate lesson") : ""}${action("d", "Don't keep")}${l.payload ? "" : action("e", "Edit the words", "quiet")}${action("→", "Skip for now", "quiet")}</div>`;
   if (t)
@@ -510,16 +498,77 @@ function review() {
       : "") + addedCards()
   );
 }
-function editor(text, how) {
+function mountPicker() {
+  const input = $("#target"), list = $("#kept-list"), l = queue[0];
+  if (!input || !list || !l?.target) return;
+  let active = -1, matches = [];
+  const close = () => {
+    input.value = l.target.text;
+    input.setAttribute("aria-expanded","false");
+    input.removeAttribute("aria-activedescendant");
+    list.hidden = true;
+    active = -1;
+  };
+  function show(query) {
+    const words = query.toLowerCase().split(/\s+/);
+    matches = l.options.filter(x => words.every(w => (x.text + " " + x.repo_id).toLowerCase().includes(w)));
+    list.innerHTML = join(matches,(x,i) => `<div class="sn-row" role="option" id="kept-${i}" data-index="${i}" aria-selected="${x.id === l.target.id}">
+      <div>${esc(x.text)}</div><div class="sn-row__side">${x.scope === "global" ? "Every repo" : short(x.repo_id)}</div></div>`) || "No kept lessons match.";
+    list.hidden = false;
+    input.setAttribute("aria-expanded","true");
+    active = -1;
+    input.removeAttribute("aria-activedescendant");
+  }
+  function pick(i) {
+    const choice = matches[i];
+    close();
+    if (!choice || choice.id === l.target.id) return;
+    perform(async () => {
+      const target = choice.id === l.original.target.id ? l.original.target : await api("lesson",{id:choice.id});
+      if (queue[0] !== l || !target || target.status !== "live") throw Error("Choose a kept lesson.");
+      const addition = separateWords({...l,after:l.original.after}, diff(l.original.target.text,l.original.after));
+      l.after = target === l.original.target ? l.original.after : target.text + " " + addition;
+      l.target = target;
+      render();
+    },input);
+  }
+  if (document.activeElement === input && !list.hidden) return;
+  close();
+  input.onfocus = () => { input.select?.(); show(""); };
+  input.onclick = () => { if (list.hidden) { input.select?.(); show(""); } };
+  input.oninput = () => show(input.value);
+  input.onblur = close;
+  list.onmousedown = e => e.preventDefault();
+  list.onclick = e => {
+    const option = e.target.closest("[data-index]");
+    if (option) pick(Number(option.dataset.index));
+  };
+  input.onkeydown = e => {
+    const move = {ArrowDown:1, ArrowUp:-1, PageDown:6, PageUp:-6}[e.key];
+    if (e.key === "Escape" || e.key === "Tab") return close();
+    if (e.key === "Enter" && !list.hidden) { e.preventDefault(); return pick(Math.max(0,active)); }
+    if (!move) return;
+    e.preventDefault();
+    if (list.hidden) show("");
+    if (!matches.length) return;
+    list.children[active]?.classList.remove("is-active");
+    active = Math.max(0,Math.min(matches.length-1,active+move));
+    const option = list.children[active];
+    option.classList.add("is-active");
+    input.setAttribute("aria-activedescendant",option.id);
+    option.scrollIntoView?.({block:"nearest"});
+  };
+}
+function editor(text, how, suggestion = false) {
   const timing = how
     ? `<div class="sn-card__acts"><label>When agents are told <select id="route">${options({ always: "Every session", keyword: "When a word comes up", none: "Only when searched" }, how.route)}</select></label><input id="keywords" aria-label="Words" placeholder="Words, separated by commas" value="${esc(how.keywords.join(", "))}"></div>`
     : "";
-  return `<label>Lesson words<textarea id="words" rows="4">${esc(text)}</textarea></label>${timing}${btn("save", "Save the words", "")} ${btn("cancel", "Cancel edit")}`;
+  return `<label>Lesson words<textarea id="words" rows="4">${esc(text)}</textarea></label>${timing}${btn("save", suggestion ? "Save and keep" : "Save the words", "")} ${btn("cancel", "Cancel edit")}`;
 }
-async function choose(k) {
+async function choose(k, save = false) {
   const l = queue[0];
   const token = epoch;
-  if (!l || editing || !l.ready || (k === "s" && !l.target) || (k === "k" && l.payload && !l.files)) return;
+  if (!l || (editing && !save) || !l.ready || (k === "s" && !l.target) || (k === "k" && l.payload && !l.files)) return;
   if (k === "e") {
     if (!l.payload) {
       editing = true;
@@ -536,19 +585,30 @@ async function choose(k) {
         action: k === "k" ? "apply" : "dismiss",
         expected: k === "k" ? l.files : undefined,
       });
-    else
+    else {
+      if (save) {
+        const saved = await post("review-words", {id:l.id, edit:l.edit?.id, at:l.edit?.at || l.updated_at, text:l.after});
+        if (l.edit) Object.assign(l.edit, {at:saved.at, after:l.after});
+        else Object.assign(l, {updated_at:saved.at, text:l.after});
+      }
       result = await post("review", {
         id: l.id,
         action: k === "d" ? "drop" : k === "s" ? "separate" : "keep",
         edit: l.edit?.id,
-        into: l.edit ? undefined : l.target?.id,
+        into: l.target === l ? undefined : l.target?.id,
         before: l.target?.text,
         at: l.edit?.at || l.updated_at,
         text: k === "s" ? separateWords(l, diff(l.target.text, l.after)) : l.after,
         ...(l.edit ? { route: route(l), keywords: l.triggers, global: l.scope === "global" } : l.defaults),
+      }).catch(e => {
+        if (!save) throw e;
+        throw Error("Your words were saved. Couldn’t keep the lesson. " +
+          (/^(Every session|This suggestion)/.test(e.message) ? e.message : "Reload Review and try again."));
       });
+    }
   }
   if (token !== epoch) return;
+  editing = false;
   choices.push({
     l,
     k,
@@ -1036,6 +1096,31 @@ let timelineEnd = 0, pendingQuestion;
 const pastWindows = [];
 const timeRange = 3 * 3600000;
 const tookTime = ms => ms < 1000 ? Math.max(0,Math.round(ms)) + " ms" : ms < 60000 ? Math.round(ms/1000) + " s" : duration(0,ms);
+function byRole(items, draw, fold = true) {
+  if (!fold) return join(items,draw);
+  const groups = new Map();
+  for (const item of items) {
+    const name = agentName(item.role || item.name,item.tool);
+    if (!groups.has(name)) groups.set(name,[]);
+    groups.get(name).push(item);
+  }
+  return join([...groups], ([name,group]) => {
+    if (group.length === 1) return draw(group[0]);
+    const plural = name.replace(/^(a|an) /,"the ").replace(/\bagent\b/,"agents");
+    return `<details class="sn-fold"><summary>${esc(plural)} · ${group.length}</summary>${join(group,draw)}</details>`;
+  });
+}
+function stepGroups(steps) {
+  const groups = [];
+  for (const s of steps) {
+    const verb = /^(Read|Edited|Searched) /.exec(s.text)?.[1];
+    const key = verb || s.text;
+    const prev = groups.at(-1);
+    if (prev && prev.key === key && !s.until && !s.times) prev.items.push(s);
+    else groups.push({key,verb,items:[s]});
+  }
+  return groups;
+}
 function agentChart(t, board = false) {
   if (!t) return "";
   const {from,to,rows} = t, span = Math.max(1,to-from);
@@ -1048,7 +1133,7 @@ function agentChart(t, board = false) {
     '<div class="sn-time__range">'+when(from)+" – "+when(to)+'</div>' +
     (rows.length ? `<div class="sn-readout" aria-live="polite" data-hint="${hint}">${hint}</div>
     <div class="sn-axis"><b>Agent</b><div class="sn-axis__ticks">${join(ticks,f => `<span>${f===1 && now ? "now" : clock(from+span*f)}</span>`)}</div><b>Took</b></div>
-    <div class="sn-lanes${now ? " is-now" : ""}">${join(rows,l => {
+    <div class="sn-lanes${now ? " is-now" : ""}">${byRole(rows,l => {
       const live = l.live && now, cut = l.startsBefore || l.endsAfter, width = pct(l.end)-pct(l.start);
       const shape = (l.startsBefore ? " cut-left" : "")+(l.endsAfter ? " cut-right" : "")+(live ? " is-live" : "")+
         (!cut && !live && width<0.8 ? " is-tick" : "");
@@ -1062,7 +1147,7 @@ function agentChart(t, board = false) {
           const action = wait ? board ? 'data-action="above" data-value="'+m.question+'"' : 'data-action="question" data-value="'+m.at+'"' : "";
           return `<button type="button" class="sn-event sn-event--${m.kind}" data-at="${m.at}" style="left:${pct(m.at)}%" aria-label="${esc(label)}" ${action}>${wait ? picture("alert") : symbols[m.kind]}</button>`;
         })}</div><span class="sn-elapsed">${l.end-l.start < 1000 && !live ? "" : tookTime(l.end-l.start)}</span></div>`;
-    })}</div><div class="sn-key">• Note　◆ Decision　→ Hand-off　× Sent back　✓ Approved　↩ Follow-up</div>`
+    }, !board)}</div><div class="sn-key">• Note　◆ Decision　→ Hand-off　× Sent back　✓ Approved　↩ Follow-up</div>`
     : "No sessions or notes were recorded in these hours.") + "</div>",controls);
 }
 function readMark(e) {
@@ -1104,11 +1189,13 @@ function run() {
   const r = data.run;
   if (!r) return head("Run unavailable", link("agents", "See recent runs"));
   const names = r.lanes.filter(l => !l.sub).map(l => agentName(l.role, l.tool));
-  const who = cap(new Intl.ListFormat("en-GB").format(names) || "agents");
+  const lead = names.find(n => n === "the coordinator agent") || names[0] || "an agent";
+  const who = r.agents > 3 ? cap(lead) + " and " + (r.agents-1) + " others"
+    : cap(new Intl.ListFormat("en-GB").format(names) || "agents");
   const took = duration(r.start,r.end) + (r.going ? " so far" : "");
   const cost = !r.tokensIn && !r.tokensOut && !r.cost ? "Cost unavailable because usage was not recorded" : r.unpriced || r.cost == null ? "Price not recorded for every model" : "About $" + r.cost.toFixed(2);
   const back = r.problems.filter(h => h.back);
-  const why = join([...new Set(back.map(h => h.from))], role => {
+  const why = r.agents > 3 ? (back.length ? " Work went back " + (back.length === 1 ? "once" : back.length + " times") + "." : "") : join([...new Set(back.map(h => h.from))], role => {
     const n = back.filter(h => h.from === role).length;
     return ` ${actor(role)} sent work back ${n === 1 ? "once" : n + " times"}.`;
   });
@@ -1117,24 +1204,34 @@ function run() {
   const corrections = r.records.filter(x => x.kind === "correction"), decisions = r.records.filter(x => x.kind === "decision");
   const records = xs => join(xs,x => row(esc(x.text),author(x.who, x.tool),when(x.at)));
   return "<p>" + link("agents","‹ Agents") + "</p>" + '<div class="th-cap">Run · ' + short(r.repo) + "</div>" +
-    head(esc(who) + (r.going ? names.length === 1 ? " has worked " : " have worked " : " worked ") + took + (r.branch ? " on " + esc(r.branch) : "") + "." + why + " " + cost + ".") +
+    head(esc(who) + (r.going ? names.length === 1 && r.agents <= 3 ? " has worked " : " have worked " : " worked ") + took + (r.branch ? " on " + esc(r.branch) : "") + "." + why + " " + cost + ".") +
     '<div class="th-facts">' + join(facts,([label,v]) => `<div><span class="th-cap">${label}</span><b>${esc(v)}</b></div>`) + "</div>" +
     '<p class="th-soft">Tokens: what agents read and wrote.' + (tokens ? " They read " + r.tokensIn.toLocaleString() + (r.tokensIn === 1 ? " token" : " tokens") + " and wrote " + r.tokensOut.toLocaleString() + (r.tokensOut === 1 ? " token" : " tokens") + "." : "") + "</p>" +
     sec("What went wrong",join(r.problems,h => row(actor(h.from) + (h.back ? " sent the work back to " + esc(agentName(h.to)) : " made a fix after approval") + ".",esc(h.reason),clock(h.at))) +
       records(corrections) + '<p class="th-soft">' + (!r.problems.some(h => !h.back) ? "No fixes after approval. " : "") + (!corrections.length ? "No corrections from you." : "") + "</p>") +
     agentChart(r.timeline) +
     sec("What Tracehare Crew told each agent",r.told.length ? `<div class="sn-scroll"><table class="sn-table"><thead><tr><th>Agent</th><th>Told</th><th>When</th><th>Did it help?</th></tr></thead><tbody>${join(r.told,t => `<tr><td>${actor(t.role, t.tool)}</td><td>${esc(t.text)}</td><td>${t.start ? "At the start" : (t.keyword && t.keyword !== "(asked)" ? "When “" + esc(t.keyword) + "” came up, " : "") + clock(t.at)}</td><td>${esc(t.help)}</td></tr>`)}</tbody></table></div>` : "No lessons recorded for this run.") +
-    join(r.lanes,l => {
+    byRole(r.lanes,l => {
       const step = s => {
         const wrong = `<div data-wrong="${esc(s.session)}" data-step="${esc(s.at + " · " + s.text)}"></div>`;
         return s.until ? `<details class="sn-fold"><summary>${esc(s.text)} Show</summary>${clock(s.at)} – ${clock(s.until)}${wrong}</details>` :
           `<div class="sn-step"><span class="th-soft">${clock(s.at)}</span><div><span class="sn-step__text">${esc(s.text)}</span>${wrong}</div></div>`;
       };
-      // Long lanes show their first steps and fold the rest.
-      const shown = l.steps.slice(0, 15), rest = l.steps.slice(15);
-      return sec(actor(l.role, l.tool) + ", step by step",(join(shown,step) +
-        (rest.length ? `<details class="sn-fold"><summary>Show ${count(rest.length,"more step")}</summary>${join(rest,step)}</details>` : "")) ||
-        "No individual steps recorded.","Steps grouped, long waits folded");
+      const groups = stepGroups(l.steps);
+      const draw = ({verb,items}) => {
+        const first = items[0];
+        if (first.repeats?.length > 1)
+          return `<details class="sn-fold"><summary>${esc(first.text)}</summary>${join(first.repeats,step)}</details>`;
+        if (items.length === 1) return step(first);
+        const failed = items.filter(s => s.text.endsWith(" and it failed.")).length;
+        const label = verb ? verb + " " + count(items.length,"file") + (failed ? ", " + failed + " failed" : "")
+          : first.text + " · " + items.length + " times";
+        return `<details class="sn-fold"><summary>${esc(label)}</summary>${join(items,step)}</details>`;
+      };
+      const rest = groups.slice(15);
+      return sec(actor(l.role, l.tool) + ", step by step", (join(groups.slice(0,15),draw) +
+        (rest.length ? `<details class="sn-fold"><summary>Show ${count(rest.reduce((n,g) => n+g.items.length,0),"more step")}</summary>${join(rest,draw)}</details>` : "")) ||
+        "No individual steps recorded.",l.start ? "Started " + when(l.start) : "");
     }) +
     sec("What agents asked Tracehare Crew",askRows(r.asks)) +
     sec("Decisions on this branch",records(decisions) || "No decisions recorded during this run.");
@@ -1149,12 +1246,17 @@ function warnings() {
       ? `${cap(first)}'s change is committed, ${second}'s isn't.` : "Both changes are committed.";
     return `<section class="sn-warning"><div class="th-soft">${short(c.repo)} · ${esc(c.branch)}</div>
       <b>${cap(first)} and ${second} both changed <span class="sn-code">${esc(c.file)}</span>${c.count > 1 ? " and " + count(c.count - 1,"other file") : ""}.</b>
-      <p>${status} Merging both may clash.</p><div role="status">${sentOrders.has(c.id) || c.sent
+      <p>${status} Merging both may clash.</p>
+      ${c.checked ? `<p class="th-soft" role="status">${c.checked === "changed" ? "The files changed since this warning, so it wasn't dismissed. Look again and choose." : "Checked again. The changes still overlap."}</p>` : ""}<div role="status">${sentOrders.has(c.id) || c.sent
         ? `Sent. The coordinator agent will merge ${first}'s change, then ${second}'s.`
         : c.branch ? btn("merge-order",`Ask the coordinator agent to merge ${first}'s change first`,"outline",c.id)
-        : "Can't record a decision because neither worktree has a branch."}</div></section>`;
+        : "Can't record a decision because neither worktree has a branch."}</div>
+      ${btn("check-clash","Check again","outline",c.id)} ${btn("dismiss-clash","Not a problem","quiet",c.id)}</section>`;
   };
-  return join(all.slice(0, 2), one) + (all.length > 2 ? `<details class="sn-fold"><summary>Show ${all.length - 2} more ${all.length === 3 ? "clash" : "clashes"}</summary>${join(all.slice(2), one)}</details>` : "");
+  const resolved = data.worktrees?.resolved || [];
+  return (resolved.length ? `<details class="sn-fold"><summary>${resolved.length} resolved</summary>${join(resolved,c =>
+    `<p class="th-soft">${esc(c.file)} is no longer clashing. The run ended or the files no longer overlap.</p>`)}</details>` : "") +
+    join(all.slice(0, 2), one) + (all.length > 2 ? `<details class="sn-fold"><summary>Show ${all.length - 2} more ${all.length === 3 ? "clash" : "clashes"}</summary>${join(all.slice(2), one)}</details>` : "");
 }
 // Column widths from the design (screens/Branches.dc.html), so long paths wrap instead of squeezing a column.
 const table = (columns, body, widths = []) => `<div class="sn-scroll"><table class="sn-table sn-table--fixed"><thead><tr>${join(columns,(c,i) => `<th scope="col"${widths[i] ? ` style="width:${widths[i]}%"` : ""}>${c}</th>`)}</tr></thead><tbody>${body}</tbody></table></div>`;
@@ -1249,10 +1351,24 @@ function ask() {
     ))
   );
 }
+function session() {
+  const {exchange,run} = data.session;
+  const more = run ? link(path("run",run.id,run.repo_id),"Open the run") : "";
+  if (!exchange) return head("Session",more || "This session is no longer available.");
+  const labels = {ENGINEER:"You",AGENT:actor("",exchange.tool),RAN:"Command",FILES:"Files"};
+  return head("Session",when(exchange.ts),more) + join(exchange.text.split(/\n(?=(?:ENGINEER|AGENT|RAN|FILES): )/), line => {
+    const label = /^(ENGINEER|AGENT|RAN|FILES): /.exec(line);
+    return sec(label ? labels[label[1]] : "Session notes",esc(line.slice(label?.[0].length || 0)));
+  });
+}
 function answer(t) {
   return sec(
     esc(t.q),
-    `<div class="answer">${esc(t.a || "I couldn’t find an answer in your lessons, sessions or branch plans.")}</div>${join(t.sources, (s) => row("[" + s.n + "] " + esc(s.where), esc(s.text), esc(s.kind)))}`,
+    `<div class="answer">${esc(t.a || "I couldn’t find an answer in your lessons, sessions or branch plans.")}</div>` +
+      join(t.sources, s => {
+        const label = {branches:"Open branch",lesson:"Open lesson",session:"Open session"}[s.destination?.[0]];
+        return row("[" + s.n + "] " + esc(s.where), esc(s.text), label || esc(s.kind), label ? path(...s.destination) : "");
+      }),
     t.a ? ai : "",
   );
 }
@@ -1283,7 +1399,7 @@ async function askNow() {
         "Search results",
         "No LLM available to write an answer. " +
           link("connections", "Check connections") +
-          (join(hits, (h) => row(esc(h.text), esc(h.where))) || "<p>No matches in your lessons or notes.</p>"),
+          (join(hits, (h) => row(esc(h.text), esc(h.where), "Open lesson ›", path("lesson",h.id))) || "<p>No matches in your lessons or notes.</p>"),
       ),
     );
   } finally {
@@ -1293,7 +1409,7 @@ async function askNow() {
     out.querySelector("#thinking")?.remove();
   }
 }
-const views = { home, agents, tasks, run, review, lessons, lesson, branches, connections, settings, ask };
+const views = { home, agents, tasks, session, run, review, lessons, lesson, branches, connections, settings, ask };
 // Match stable siblings before changing text. An edit can insert a form without
 // replacing the sections below it, their open details, or a draft in another row.
 function update(root, html) {
@@ -1347,7 +1463,7 @@ let states = {}, requests = {}, current, previousParts;
 const names = {
   base:"the page", tasks:"tasks", board:"agent activity", recent:"recent sessions", impact:"lesson results",
   lessons:"lessons", applied:"file changes", worktrees:"worktrees", branches:"branch plans",
-  plan:"the plan", records:"decisions", run:"the run", lesson:"the lesson", thread:"the answer",
+  plan:"the plan", records:"decisions", session:"the session", run:"the run", lesson:"the lesson", thread:"the answer",
   threads:"past questions", review:"suggestions",
 };
 function region(key, draw, extra = false) {
@@ -1370,7 +1486,7 @@ function region(key, draw, extra = false) {
   return `<div data-part="${key}" class="sn-part${busyLine ? " sn-progress" : ""}${state.arrived && !content.includes("sn-hare") && !content.includes("th-empty") ? " sn-arrive" : ""}" aria-busy="${loading}">${message}${content}</div>`;
 }
 function primaryPart() {
-  return { run:"run", lesson:"lesson", settings:"base", connections:"base", review:"review", branches:id && "plan" }[page];
+  return { session:"session", run:"run", lesson:"lesson", settings:"base", connections:"base", review:"review", branches:id && "plan" }[page];
 }
 function render() {
   shell();
@@ -1382,6 +1498,7 @@ function render() {
     (states[k].failed || states[k].slow) && !(reviewing && k === "review"));
   update(main, join(status,k => region(k, () => "")) + body);
   $("header").classList.toggle("sn-progress", Object.values(states).some(s => s.slow && !s.silent));
+  mountPicker();
   mountCorrections();
 }
 const drafting = () => $("details[open], form.sn-answer, [data-question] textarea:focus") ||
@@ -1416,6 +1533,7 @@ function pageRequests() {
   if (["home","lessons","lesson"].includes(page)) jobs.impact = () => api("impact");
   if (page === "home") jobs.recent = () => api("recent");
   if (page === "tasks") jobs.tasks = () => api("tasks",taskFilters);
+  if (page === "session") jobs.session = () => api("session",{id,source:part});
   if (page === "run") jobs.run = () => api("run",{id,repo:part || repo});
   if (page === "lesson") jobs.lesson = () => api("lesson",{id});
   if (page === "lessons") {
@@ -1428,8 +1546,8 @@ function pageRequests() {
       jobs.records = () => api("records",{repo:id,branch:part || data.plan.branch});
     } else jobs.branches = () => api("branches");
   }
-  if (page === "agents" || page === "branches" && !id)
-    jobs.worktrees = () => api("worktrees",{clashes:page === "agents" ? 1 : 0});
+  if (["home","agents"].includes(page) || page === "branches" && !id)
+    jobs.worktrees = () => api("worktrees",{clashes:page === "branches" ? 0 : 1});
   if (page === "ask") {
     jobs.threads = () => api("threads");
     if (id) jobs.thread = () => api("thread",{id});
@@ -1445,6 +1563,8 @@ function ranked({suggestions,proposals}) {
     (b.wasted_tokens || 0) - (a.wasted_tokens || 0)).slice(0,5);
 }
 function accept(key, value) {
+  if (key === "worktrees" && data.worktrees)
+    value.resolved = data.worktrees.clashes.filter(old => !value.clashes.some(c => c.pair === old.pair));
   data[key] = value;
   if (key === "base" || key === "review") Object.assign(data, value);
   if (key === "review") queue = ranked(value);
@@ -1551,6 +1671,16 @@ async function act(k, v, el) {
     return refresh([v]);
   }
   if (k === "reload") return refresh(page === "connections" ? ["base"] : Object.keys(requests));
+  if (k === "check-clash" || k === "dismiss-clash") {
+    const w = data.worktrees, c = w.clashes.find(c => c.id === v);
+    const result = await post("clash",{repo:c.repo,pair:c.pair,id:v,dismiss:k === "dismiss-clash"});
+    if (token !== epoch) return;
+    if (result.clash) result.clash.checked = k === "dismiss-clash" ? "changed" : true;
+    w.clashes = w.clashes.flatMap(x => x !== c ? [x] : result.clash ? [result.clash] : []);
+    w.resolved = result.resolved ? [c] : [];
+    render();
+    return;
+  }
   if (k === "merge-order") {
     const c = data.worktrees.clashes.find(c => c.id === v);
     await post("merge-order",{repo:c.repo,id:v});
@@ -1680,9 +1810,7 @@ async function act(k, v, el) {
         Object.assign(queue[0].defaults, { route, keywords: route === "keyword" ? keywords : [] });
       }
       queue[0].after = text;
-      editing = false;
-      render();
-      return;
+      return choose("k", true);
     }
     const how = $("#route")?.value || route(data.lesson),
       keywords = $("#keywords")?.value ?? data.lesson.triggers.join(",");
@@ -1770,7 +1898,7 @@ async function act(k, v, el) {
 }
 const verbs = {
   k:"Keeping…", d:"Removing…", s:"Keeping…", "→":"Skipping…", undo:"Undoing…", unapply:"Undoing…",
-  "key-test":"Testing…", "key-remove":"Removing…", "merge-order":"Sending…", "send-answer":"Sending…",
+  "check-clash":"Checking…", "dismiss-clash":"Hiding…", "key-test":"Testing…", "key-remove":"Removing…", "merge-order":"Sending…", "send-answer":"Sending…",
   delete:"Deleting…", scan:"Reading…", retry:"Retrying…", reload:"Checking…", "retry-part":"Retrying…",
   "move-up":"Moving…", "move-down":"Moving…", copy:"Copying…", codex:"Connecting…",
 };
@@ -1842,7 +1970,7 @@ document.onchange = (e) => {
       location.hash = next;
       return;
     }
-    const next = { run: "agents", lesson: "lessons" }[page] || page;
+    const next = { session: "ask", run: "agents", lesson: "lessons" }[page] || page;
     if (location.hash === "#" + next) load().catch(error);
     else location.hash = next;
   }
