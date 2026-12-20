@@ -51,5 +51,11 @@ export async function friendlyError(e: unknown): Promise<string> {
 
   ${c.dim("Still stuck after 10 minutes?")} ${c.cmd("crew status")} ${c.dim("shows what's running.")}`;
   }
-  return `${mark.fail()} ${c.bold(msg.split("\n")[0] ?? msg)}\n  ${c.dim("If it keeps happening,")} ${c.cmd("crew status")} ${c.dim("checks every part.")}`;
+  // Permission errors on Crew's own folder: say which folder, and don't send them to a command that will hit the same error.
+  const perm = /^(EPERM|EACCES)\b/.test(msg) && /\.tracehare-crew/.test(msg);
+  if (perm) return `${mark.fail()} ${c.bold("Tracehare Crew couldn't change the permissions on its data folder, ~/.tracehare-crew.")}
+  Check that your account owns that folder and that nothing (a sandbox, for example) blocks changes there.
+  ${c.dim(msg.split("\n")[0] ?? msg)}`;
+  const self = (process.argv[2] ?? "") === "status";
+  return `${mark.fail()} ${c.bold(msg.split("\n")[0] ?? msg)}${self ? "" : `\n  ${c.dim("If it keeps happening,")} ${c.cmd("crew status")} ${c.dim("checks every part.")}`}`;
 }

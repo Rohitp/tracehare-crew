@@ -11,7 +11,7 @@ function flags(args: string[]) {
   const f: Record<string, string | boolean> = {}; const rest: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
-    if (a === "--added" || a === "--all" || a === "--always-on" || a === "--global" || a === "--repo-scope" || a === "--not-always-on" || a === "--yes") f[a.slice(2)] = true;
+    if (a === "--added" || a === "--all" || a === "--always-on" || a === "--global" || a === "--repo-scope" || a === "--not-always-on" || a === "--yes" || a === "--json") f[a.slice(2)] = true;
     else if (a.startsWith("--")) f[a.slice(2)] = args[++i] ?? "";
     else rest.push(a);
   }
@@ -37,23 +37,61 @@ export async function add(args: string[]) {
   console.log(`Added ${id.slice(0, 8)}.`);
   if (!(await routeOf(db, l))) console.log("It's searchable, but it won't be delivered automatically. Add --always-on or --trigger.");
 }
+/** Plain words for a lesson's state, and the reverse for --status. */
+const STATUS: Record<string, string> = { proposed: "suggested", live: "kept", fact: "fact", rejected: "rejected", retired: "retired" };
+const STATUS_IN: Record<string, string> = { suggested: "proposed", kept: "live", ...Object.fromEntries(Object.keys(STATUS).map(k => [k, k])) };
+/** Why Tracehare Crew suggested a lesson, from the kind of thing it noticed. */
+const WHY: Record<string, string> = {
+  skimmed: "you skimmed long answers", confused: "you asked again", friction: "you corrected the agent", correction: "you corrected the agent",
+  engineer_correction: "you corrected the agent", stated: "you said it", explained: "you explained it", repeat: "you repeated it",
+  wait_loop: "agent kept re-checking", loop: "a command kept failing", refetch: "agent re-read output", reread: "agent re-read files",
+  stopped: "you stopped a command", big_output: "huge command output", big_file: "agent read huge files", big_session_ask: "long sessions",
+  wrong_path: "agent used a wrong path", unanswered: "a question went unanswered", promised: "agent didn't do what it said",
+  one_by_one: "agent did things one by one", mistake_returned: "a mistake came back", missed: "agent missed something",
+  sent_back: "work was sent back", failure_then_fix: "a failure, then a fix", manual: "you added it", own_words: "your own words",
+};
 export async function list(args: string[]) {
   const { f } = flags(args);
   const db = await openDb();
   const repo = f.all ? null : repoIdentity(process.cwd());
   if (f.added) {
     const { uncheckedLessons } = await import("../store/agent-lessons.js");
-    for (const l of await uncheckedLessons(db, repo)) console.log(`${l.id.slice(0, 8)}  ${agentName(l.agent_name)}  ${l.text}`);
+    const rows = await uncheckedLessons(db, repo);
+    if (!rows.length) { console.log("No lessons added by agents are waiting for you."); return; }
+    console.log("Added by agents, waiting for you (crew approve <id> or crew remove <id>):");
+    for (const l of rows) console.log(`${l.id.slice(0, 8)}  ${agentName(l.agent_name)}  ${l.text}`);
     return;
   }
-  for (const l of await listLessons(db, { repo, ...(typeof f.status === "string" ? { status: f.status } : {}) })) console.log(`${l.id.slice(0, 8)}  ${l.status.padEnd(8)} ${String(l.signal ?? l.source).padEnd(17)} ${l.text.length > 100 ? l.text.slice(0, 99) + "…" : l.text}`);
+  const want = typeof f.status === "string" ? STATUS_IN[f.status] : undefined;
+  if (typeof f.status === "string" && !want) { console.error("Usage: crew list --status suggested|kept|fact|rejected|retired"); process.exitCode = 1; return; }
+  const rows = await listLessons(db, { repo, ...(want ? { status: want } : {}) });
+  if (!rows.length) { console.log("No lessons match."); return; }
+  const cut = (t: string, n: number) => t.length > n ? t.slice(0, n - 1) + "…" : t;
+  console.log(`${"ID".padEnd(10)}${"STATE".padEnd(11)}${"WHY".padEnd(28)}LESSON`);
+  for (const l of rows) {
+    const why = WHY[String(l.signal ?? "")] ?? WHY[String(l.source ?? "")] ?? "";
+    console.log(`${l.id.slice(0, 8)}  ${(STATUS[l.status] ?? l.status).padEnd(11)}${cut(why, 26).padEnd(28)}${cut(l.text, 90)}`);
+  }
 }
 export async function show(args: string[]) {
-  const { db, l } = await need(args[0]);
+  const { f, rest } = flags(args);
+  const { db, l } = await need(rest[0]);
   const t = await db.execute({ sql: "SELECT pattern FROM triggers WHERE lesson_id=?", args: [l.id] });
   const e = await db.execute({ sql: "SELECT tool,seen_at,quote FROM evidence WHERE lesson_id=?", args: [l.id] });
-  console.log(JSON.stringify({ ...l, triggers: t.rows.map((r) => r.pattern), evidence: e.rows }, null, 2));
+  if (f.json) { console.log(JSON.stringify({ ...l, triggers: t.rows.map((r) => r.pattern), evidence: e.rows }, null, 2)); return; }
+  const triggers = t.rows.map((r) => `"${r.pattern}"`);
+  const when = l.always_on ? "every session" : triggers.length ? `when ${triggers.join(", ")} comes up` : "only when an agent searches";
+  console.log(`${l.text}\n`);
+  console.log(`State:  ${STATUS[l.status] ?? l.status}${l.scope === "global" ? ", every repo" : ""}`);
+  console.log(`Told:   ${when}`);
+  if (l.why) console.log(`Why:    ${l.why}`);
+  if (e.rows.length) {
+    console.log("From:");
+    for (const r of e.rows.slice(0, 5)) console.log(`  ${String(r.seen_at ?? "").slice(0, 10)}  ${String(r.tool ?? "")}  ${cut100(String(r.quote ?? ""))}`);
+  }
+  console.log(`\nId ${l.id}. Add --json for every field.`);
 }
+const cut100 = (t: string) => { const one = t.replace(/\s+/g, " "); return one.length > 100 ? one.slice(0, 99) + "…" : one; };
 export async function checkAdded(args: string[], action: "check" | "remove") {
   const { db, l } = await need(args[0]);
   const { reviewAdded } = await import("../store/agent-lessons.js");

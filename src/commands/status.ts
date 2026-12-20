@@ -85,12 +85,13 @@ export async function status() {
   const { writerState, writerNotice } = await import("../learn/writer.js");
   const writers = writerState(), notice = writerNotice();
   const active = writers.find(w => w.state === "in use");
-  const order = writers.map(w => w.label + " (" + w.state + ")").join(", ");
+  const plainState: Record<string, string> = { "in use": "in use", working: "ready", "no key": "no key, optional", "not installed": "not installed" };
+  const order = writers.map(w => w.label + " (" + (plainState[w.state] ?? w.state) + ")").join(", ");
   const off = (crewEnv("WRITER") || settings().writer) === "none";
   rows.push({ m: off ? "skip" : active ? "ok" : "need", name: "LLM",
     text: off ? "turned off" : [notice?.words, order + "."].filter(Boolean).join(" "),
     ...(!active && !off ? { fix: notice ? "crew learn once an LLM is available" : "Choose an LLM in crew ui under Settings." } : {}) });
-  rows.push(modelCached() ? { m: "ok", name: "Model", text: "downloaded" } : { m: "need", name: "Model", text: "not downloaded yet, so sessions aren't read", fix: "crew learn --all-repos" });
+  rows.push(modelCached() ? { m: "ok", name: "Text model", text: "downloaded (about 33 MB, runs on this machine to compare text)" } : { m: "need", name: "Text model", text: "not downloaded yet, so sessions aren't read. It's about 33 MB and runs on this machine.", fix: "crew learn --all-repos" });
   const lastLearn = await meta("last_learn");
   const stalled = scanStalled();
   if (stalled) {

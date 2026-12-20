@@ -12,8 +12,8 @@ import { openDb } from "../store/db.js";
 export async function planCmd(args: string[]) {
   if (args[0] === "history") return historyCmd(args);
   if (args[0] === "notes") return notesCmd(args);
-  if (!args[0]) return showPlan();
-  if (args[0] !== "tidy") { console.log('Usage: crew plan [tidy|history] [--all-repos]'); return; }
+  if (!args[0] || args[0] === "--all") return showPlan(args.includes("--all"));
+  if (args[0] !== "tidy") { console.log('Usage: crew plan [--all] | crew plan tidy|history [--all-repos]'); return; }
   const runner = pickRunner();
   if (!runner) { console.error("Choose an LLM in Settings in crew ui."); process.exitCode = 1; return; }
   const db = await openDb();
@@ -66,7 +66,7 @@ async function historyCmd(args: string[]) {
 }
 
 /** `crew plan`: this branch's plan, short, then where to change it. */
-async function showPlan() {
+async function showPlan(showAll = false) {
   const { c, mark, next } = await import("../term.js");
   const { getPlan } = await import("../plan/plan.js");
   const { currentBranch } = await import("../handoff/handoff.js");
@@ -82,8 +82,11 @@ async function showPlan() {
   const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   if (p.goal) out.push(`${c.bold("Goal:")} ${p.goal.text}`);
   if (p.status) out.push(`${p.status.text} ${c.dim(`(${date(p.status.at)})`)}`);
-  if (p.open.length) out.push("", c.bold(`Next · ${p.open.length}`), ...p.open.slice(0, 6).map((o, i) => `  ${i + 1}  ${o.text}`));
-  if (p.decisions.length) out.push("", c.bold("Decided"), ...p.decisions.slice(0, 3).map((d) => `  ${c.dim(date(d.created_at))}  ${d.text}`));
+  const all = showAll;
+  const nOpen = all ? p.open.length : 6, nDec = all ? p.decisions.length : 3;
+  if (p.open.length) out.push("", c.bold(p.open.length > nOpen ? `Next · showing ${nOpen} of ${p.open.length}` : `Next · ${p.open.length}`), ...p.open.slice(0, nOpen).map((o, i) => `  ${i + 1}  ${o.text}`));
+  if (p.decisions.length) out.push("", c.bold(p.decisions.length > nDec ? `Decided · showing ${nDec} of ${p.decisions.length}` : "Decided"), ...p.decisions.slice(0, nDec).map((d) => `  ${c.dim(date(d.created_at))}  ${d.text}`));
+  if (p.open.length > nOpen || p.decisions.length > nDec) out.push("", c.dim("The rest: crew plan --all, or Branches in crew ui."));
   out.push("", c.dim("Agents get this when a session starts on this branch."), c.dim("To change it, tell an agent."));
   console.log(out.join("\n"));
 }
