@@ -7,66 +7,85 @@ import { fileURLToPath } from "node:url";
 import { crewEnv, ensureHome, home, isPaused } from "./config.js";
 
 const [cmd, ...args] = process.argv.slice(2);
-const USAGE = `Tracehare Crew: lessons that carry across coding sessions
+const USAGE = `Tracehare Crew keeps your coding agents' history: past sessions, lessons you keep for them,
+and a plan for each branch. Run crew on its own to see what needs you.
 
-  crew learn [--all-repos] [--verbose] [--review]
-                                Find lessons in your logs (--review: keep or skip them here)
-  crew learn --merge-waiting [--all-repos] [--dry-run]
-                                Fold waiting suggestions that repeat or add to another lesson
-  crew review                 Review lessons that are waiting
-  crew add "text" [--always-on] [--trigger word] [--global]
-  crew list [--all] [--added] [--status proposed|live|fact|rejected|retired]
-  crew check <id>             Keep an agent-added lesson as written
-  crew remove <id>            Remove an unchecked agent-added lesson
-  crew show <id>
-  crew edit <id> [--text "..."] [--always-on|--not-always-on] [--trigger word] [--global|--repo-scope]
-  crew retire <id>
-  crew ask "question"         An answer from your lessons, plans and past sessions (--more: a follow-up,
-                                --matches: just the matches, as agents get them)
-  crew links check            Rebuild links and check the ones Tracehare Crew guessed
-  crew link|unlink "decision" "work"  Say a decision did (or didn't) lead to some finished work
-  crew related "what" [--all-repos]  What a decision or piece of work led to, and where it was done
+Every day
+  crew ui                     Open Tracehare Crew in your browser
+  crew review                 Go through suggested lessons here in the terminal
+  crew handoff [--list]       Where the last session on this branch left off (--list: earlier ones)
+  crew plan [--all]           Where this branch stands: goal, next steps, decisions (--all: every step)
+  crew ask "question"         An answer from your lessons, plans and past sessions
+                                (--more: a follow-up, --matches: just the matches, as agents get them)
   crew recall "what" [--all-repos] [--days N] [--full]
                                 Search your past sessions: what was asked, said and run
+
+Lessons
+  crew list [--all] [--added] [--status suggested|kept|fact|rejected|retired]
+                                Lessons in this repo (--added: ones agents added)
+  crew add "text" [--always-on] [--trigger word] [--global]
+                                Add a lesson yourself: told every session, when a word comes up, or in every repo
+  crew show <id>              One lesson: its words, where it came from and whether it worked
+  crew edit <id> [--text "..."] [--always-on|--not-always-on] [--trigger word] [--global|--repo-scope]
+                                Change a lesson's words or when it's told
+  crew keep <id>              Keep a suggested lesson, told the way Tracehare Crew suggests
+  crew reject <id>            Turn a suggested lesson down
+  crew approve <id>           Keep a lesson an agent added, as written
+  crew remove <id>            Remove a lesson an agent added that you haven't approved
+  crew retire <id>            Stop telling agents a kept lesson
+  crew keywords               Words that trigger lessons, and how many lessons each has
+  crew learn [--all-repos] [--verbose] [--review]
+                                Read new sessions now and suggest lessons (--review: decide on them here)
+  crew learn --merge-waiting [--all-repos] [--dry-run]
+                                Combine suggestions that repeat each other or an existing lesson
+
+Check on it
+  crew status                 What's connected, what was learned and told, and any problems
+  crew report [--all]         Did kept lessons work: told to agents, and whether the problem came back
+  crew report --page [file]   The same as one HTML page to send someone
+  crew insights [--days 7] [--all-repos]  Your week with coding agents: what went well, what didn't
+  crew runs [--all] [--all-repos]  Teams of agents that worked together, and what each one did
   crew memory [--all-repos]   Lines in CLAUDE.md that may be out of date
+  crew related "what" [--all-repos]  What a decision or piece of work led to, and where it was done
+  crew pr [--apply]           Write the "why" for this branch's pull request from your sessions
+
+Share with your team
+  crew share                  Write this repo's lessons into files your team gets with the repo:
+                                CLAUDE.md, AGENTS.md, Copilot, Cursor and Antigravity rules, .tracehare-crew/lessons.md
+  crew share pull             Add the lessons a teammate shared in .tracehare-crew/lessons.md
+  crew share off              Take Tracehare Crew's part out of those files
+  crew cursor on|off|sync     Kept lessons as Cursor rules in this repo (on by itself once you use Cursor here)
+  crew antigravity on|off     Kept lessons as Antigravity rules in this repo (on by itself once you use it here)
+  crew local-file on|off      Keep every-session lessons in this repo's CLAUDE.local.md (this machine only)
+
+Changes it suggests
+  crew changes                Changes waiting: ask-first rules for commands, skills, edits to CLAUDE.md
+  crew changes check          Ask your LLM to review this repo's CLAUDE.md, AGENTS.md and skills
+  crew changes apply|dismiss|undo <id>
+  crew link|unlink "decision" "work"  Say a decision did (or didn't) lead to some finished work
+  crew links check            Rebuild those links and check the ones Tracehare Crew guessed
   crew plan tidy [--all-repos]  Rewrite branch plans, checked against git
   crew plan history [--all-repos]  Group finished steps into outcomes, and give decisions their reasons
-  crew plan                   Where this branch stands: goal, next steps, decisions
-  crew handoff [--list]       Where the last session on this branch left off
-  crew setup [--yes]          Set up your tools (--yes reconnects with saved choices, without a scan)
-  crew connect                Connect (or re-check) hooks, plugin, MCP and the background job for every tool here
-  crew report [--all]         Did kept lessons work: delivered, and seen again since
-  crew report --page [file]   The same as one HTML page to send someone (worked, came back, stale, savings)
-  crew keep <id> | reject <id>  Keep a waiting lesson with Tracehare Crew's suggested delivery, or reject it
-  crew dial [quiet|start|anytime]  When Tracehare Crew speaks up to agents here: only when asked,
-                                at session start, or whenever relevant
-  crew ui                     Open Tracehare Crew in your browser
-  crew cursor on|off|sync     Kept lessons as Cursor rules in this repo (on by itself once you use Cursor here)
-  crew share [pull|off]       Put this repo's lessons in the repo for your team: CLAUDE.md, AGENTS.md, Copilot,
-                                Cursor and Antigravity rules, and .tracehare-crew/lessons.md. pull keeps a teammate's
-  crew local-file on|off      Keep always-on lessons in this repo's CLAUDE.local.md (this machine only)
-  crew antigravity on|off     Kept lessons as Antigravity rules in this repo (on by itself once you use it here)
-  crew keywords               Keywords in use, and how many lessons each has
-  crew mcp install            Ask about your work from any chat with Claude (adds Tracehare Crew's MCP server)
-  crew ignore-repo [name] [--undo]  Leave a repo alone: no scans or lessons, saved data stays
-  crew changes [check|apply <id>|dismiss <id>|undo <id>]
-                                Changes Tracehare Crew proposes: ask-first rules, skills, edits to CLAUDE.md
-  crew pr [--apply]           Write the "why" for this branch's pull request from your sessions
-  crew insights [--days 7] [--all-repos]  Your week with coding agents: what went well, what didn't
-  crew key set|remove|provider <anthropic|openai|openrouter>
-                                Save a key, remove it or choose a provider
+
+Setup
+  crew setup [--yes]          Connect your coding tools (--yes: reconnect with your saved choices, no scan)
+  crew connect                Re-check every tool's connection and fix what's missing
+  crew install [--learn]      Add the Claude Code and Codex connections only (--learn: only automatic scans)
+  crew uninstall              Remove those connections
+  crew dial asked|start|always  When agents are told lessons in this repo: only when they ask,
+                                at session start, or at the start and whenever a lesson's word comes up
+  crew mcp install            Let any Claude chat ask about your work (adds Tracehare Crew's MCP server)
+  crew schedule [on|off]      On a Mac, read sessions every few hours even on days without Claude Code
+  crew key set|remove         Save or remove an API key for the LLM that writes lessons
+  crew key provider anthropic|openai|openrouter   Choose who that key is for
   crew key model <name>       Choose the model for API calls
   crew key test               Check the key with one short request
-  crew status                 What Tracehare Crew has learned and sent, and any problems
-  crew runs [--all] [--all-repos]  Workflow runs: sessions, subagents and worktree roles that worked together
-  crew schedule [on|off]      A macOS background job that scans every few hours, for days without Claude Code
-  crew install [--learn]      Add Claude Code and Codex hooks (--learn: only automatic scans)
-  crew uninstall              Remove Tracehare Crew's hooks
-  crew pause | resume         Stop or restart delivery and automatic scans
-  crew export [file]
-  crew purge --yes`;
+  crew ignore-repo [name] [--undo]  Stop reading a repo: no scans or lessons, saved data stays
+  crew pause | resume         Stop or restart telling agents and reading sessions
+  crew export [file]          Save everything Tracehare Crew keeps to one file
+  crew purge --yes            Delete everything Tracehare Crew keeps`;
 
-const CHANGES = new Set(["learn", "review", "add", "edit", "check", "remove", "retire", "keep", "reject", "share"]);
+const CHANGES = new Set(["learn", "review", "add", "edit", "check", "approve", "remove", "retire", "keep", "reject", "share"]);
 
 /**
  * crew share [--only claude,agents,copilot,cursor,antigravity]   Write this repo's lessons into the repo, for the team
@@ -213,7 +232,7 @@ async function main() {
     case "add": return (await import("./commands/lessons.js")).add(args);
     case "list": return (await import("./commands/lessons.js")).list(args);
     case "show": return (await import("./commands/lessons.js")).show(args);
-    case "check": case "remove": return (await import("./commands/lessons.js")).checkAdded(args, cmd);
+    case "approve": case "check": case "remove": return (await import("./commands/lessons.js")).checkAdded(args, cmd === "remove" ? "remove" : "check");
     case "edit": return (await import("./commands/lessons.js")).edit(args);
     case "retire": return (await import("./commands/lessons.js")).retire(args);
     case "export": return (await import("./commands/lessons.js")).exportLessons(args);

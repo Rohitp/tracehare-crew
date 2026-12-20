@@ -49,10 +49,13 @@ export async function handoff(args: string[]) {
   }
   const branch = currentBranch(process.cwd()) ?? "unknown";
   const h = await latestHandoff(db, repo, branch, settings().handoffDays);
-  if (!h) { console.log(`No handoff on ${branch} yet. One is written when a session on this branch ends.`); return; }
+  if (!h) { console.log(`No handoff on ${branch} yet. Tracehare Crew usually writes one when a session on this branch ends, if an LLM is available.\nEarlier ones in this repo: crew handoff --list`); return; }
   const notice = writersWords();
   if (notice) console.log(notice);
-  console.log(`${h.branch} · ${h.tool} · ${age(h.created_at)}\n${h.text}`);
+  const days = (Date.now() - Date.parse(h.created_at)) / 86_400_000;
+  const tool = ({ "claude-code": "Claude Code", codex: "Codex", cursor: "Cursor", antigravity: "Antigravity" } as Record<string, string>)[h.tool] ?? h.tool;
+  if (days > settings().handoffStaleDays) console.log(`This is the last hand-off on ${h.branch}, from ${age(h.created_at)}. It may be out of date: later sessions here didn't leave one.\n`);
+  console.log(`${h.branch} · ${tool} · ${age(h.created_at)}\n${h.text}`);
 }
 
 /** `Tracehare Crew checkpoint --transcript <file>`: the plan update during a session (run by the Stop and PreCompact hooks). */

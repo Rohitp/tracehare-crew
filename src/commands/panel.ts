@@ -104,15 +104,15 @@ export async function dial(args: string[]) {
   const label = { quiet: "only when asked", start: "at session start", anytime: "whenever relevant" };
   const words = { quiet: "It never speaks up on its own. Agents can still look things up with crew ask.", start: "It tells agents your every-session lessons and where you left off when a session starts, then stays silent.", anytime: "It speaks up at the start of a session, and mid-task when a word you chose comes up or a command fails the way it has before." };
   // Friendlier names work too.
-  const alias: Record<string, string> = { asked: "quiet", "only-when-asked": "quiet", "session-start": "start", relevant: "anytime", "whenever-relevant": "anytime" };
+  const alias: Record<string, string> = { asked: "quiet", "only-when-asked": "quiet", "session-start": "start", relevant: "anytime", "whenever-relevant": "anytime", always: "anytime" };
   if (args[0] && alias[args[0]]) args[0] = alias[args[0]]!;
   const want = args[0];
   if (want) {
-    if (!DIALS.includes(want as never)) { console.error(`Usage: crew dial ${DIALS.join("|")}`); process.exitCode = 1; return; }
+    if (!DIALS.includes(want as never)) { console.error("Usage: crew dial asked|start|always"); process.exitCode = 1; return; }
     await setDial(db, repo, want as never);
   }
   const d = await getDial(db, repo);
-  console.log(`In ${shortRepo(repo)}, Tracehare Crew speaks up ${label[d]}. ${words[d]}\nChange it with: crew dial quiet (only when asked) | start (at session start) | anytime (whenever relevant)`);
+  console.log(`In ${shortRepo(repo)}, Tracehare Crew speaks up ${label[d]}. ${words[d]}\nChange it with: crew dial asked (only when agents ask) | start (at session start) | always (at the start and whenever relevant)`);
 }
 
 /** Records "helped" or "wrong" for something Tracehare Crew told an agent. */
