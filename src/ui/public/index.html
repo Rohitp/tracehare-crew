@@ -60,7 +60,9 @@ const sec = (title, body, aside = "") =>
 const row = (h, p = "", side = "", href = "") =>
   `<${href ? 'a href="#' + esc(href) + '"' : "div"} class="sn-row"><div><div class="sn-row__title">${h}</div><div class="sn-row__sub">${p}</div></div><div class="sn-row__side">${side}</div></${href ? "a" : "div"}>`;
 const tag = (s, kind = "amber") => `<span class="th-tag th-tag--${kind}">${s}</span>`,
-  ai = '<span class="th-ai">Written by the LLM</span>';
+  // Both tags open a one-line explanation, like the other explained terms.
+  ai = '<details class="sn-word th-ai"><summary>Written by the LLM</summary><span>The LLM you chose in Settings → LLM wrote these words from your sessions. Read them before you keep them.</span></details>',
+  judged = '<details class="sn-word th-ai"><summary>Judged by the LLM</summary><span>After agents were told this lesson, the LLM read those sessions and judged, for each one, whether the agent did what the lesson says (followed), didn\'t (ignored), or never had the chance (not relevant). It\'s the LLM\'s reading, not a test.</span></details>';
 const options = (items, v) =>
   join(
     Object.entries(items),
@@ -354,6 +356,13 @@ const scope = (l) => (l.scope === "global" ? "every repo" : short(l.repo_id)) + 
 const kept = (l) => date(l.keptAt || l.reviewed_at || l.updated_at);
 const why = (l) =>
   `${esc(uiReason(l.edit?.why || l.why || l.origin))} ${l.sessions ? "Seen in " + count(l.sessions, "session") + "." : (l.examples || l.evidence?.length) ? count(l.examples || l.evidence.length, "example") + "." : "No session count recorded."}`;
+// A long reason shows its first two sentences, and the rest folds away.
+function foldLong(label, text) {
+  const parts = String(text ?? "").match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [];
+  const head = parts.slice(0, 2).join("").trim(), rest = parts.slice(2).join("").trim();
+  return `<p class="sn-card__say"><b>${label}:</b> ${esc(head)}</p>` +
+    (rest ? `<details class="sn-fold sn-card__say"><summary>More detail</summary><p>${esc(rest)}</p></details>` : "");
+}
 // Quotes are saved raw: drop markdown marks, say "straight away" for replies under 2 seconds, and end a cut quote at a word.
 const tidyQuote = (q) => String(q ?? "").replace(/\*\*|__|`/g, "")
   .replace(/replied after [01]s/g, "replied straight away")
@@ -516,7 +525,7 @@ function review() {
     : (sessions ? "Seen in " + count(sessions, "session") + "." : "") + ai;
   let body = `<div class="sn-card__kind">${tag(kind(l), "outline")}${attribution}</div>`;
   if (l.payload) {
-    body += `<h2 class="sn-card__tell">${esc(l.title)}</h2><p class="sn-card__say"><b>If you apply it:</b> ${l.files?.length ? "Tracehare Crew changes " + join(l.files, f => "<code>" + esc(f.file) + "</code>").replace(/<\/code><code>/g, "</code>, <code>") + " in this repo, as shown below." : "Tracehare Crew changes a file in this repo."} You can undo it.</p><p class="sn-card__say"><b>Why:</b> ${esc(uiReason(l.why))}</p>${l.files ? join(l.files, (f) => `<h3 class="th-mono">${esc(f.file)}</h3>${compare("<pre>" + esc(f.before ?? "File does not exist") + "</pre>", "<pre>" + esc(f.after ?? "File removed") + "</pre>")}`) : "<p>The file could not be read. Check the repo and reload Review.</p>"}`;
+    body += `<h2 class="sn-card__tell">${esc(l.title)}</h2><p class="sn-card__say"><b>If you apply it:</b> ${l.files?.length ? "Tracehare Crew changes " + join(l.files, f => "<code>" + esc(f.file) + "</code>").replace(/<\/code><code>/g, "</code>, <code>") + " in this repo, as shown below." : "Tracehare Crew changes a file in this repo."} You can undo it.</p>${foldLong("Why", uiReason(l.why))}${l.files ? join(l.files, (f) => `<h3 class="th-mono">${esc(f.file)}</h3>${compare("<pre>" + esc(f.before ?? "File does not exist") + "</pre>", "<pre>" + esc(f.after ?? "File removed") + "</pre>")}`) : "<p>The file could not be read. Check the repo and reload Review.</p>"}`;
   } else {
     body += `<h2 class="sn-card__tell">${t ? `${delta.added ? "This adds “" + esc(delta.added.length > 70 ? delta.added.slice(0, 68).replace(/ [^ ]*$/, "") + "…" : delta.added) + "” to" : "This shortens"} your lesson “${esc(t.text.length > 45 ? t.text.slice(0, 43).replace(/ [^ ]*$/, "") + "…" : t.text.replace(/\.$/, ""))}”, kept on ${kept(t)}.` : esc(l.after)}</h2>
  <div class="sn-card__say">${t ? "<b>What agents will be told:</b> the words under “After this edit”.<br>" : ""}<b>When:</b> ${word(how.route)}${how.keywords.length ? " (“" + esc(how.keywords.join("”, “")) + "”)" : ""}, in ${how.global ? "every repo" : short((t || l).repo_id)}.<br>
@@ -535,10 +544,14 @@ function review() {
       body += `<p class="sn-row__sub">After you keep it: ${["confused", "friction"].includes(l.signal) ? "Tracehare Crew can't watch for this problem coming back, because the examples are about different problems." : l.evidence.length ? "Tracehare Crew watches later sessions and tells you if the problem comes back." : "Tracehare Crew can't watch for this problem coming back, because no examples were saved."}</p>`;
   }
   if (editing === true) body += editor(l.after, t ? null : how, true);
-  else
+  else {
+    // One short line per choice, before the buttons. The separate lesson's words fold away: the comparison above already shows them.
+    if (t) body += `<ul class="sn-what-if">
+      <li><b>Update the kept lesson:</b> agents get the words under “After this edit” instead.</li>
+      <li><b>Keep it as a separate lesson:</b> the kept lesson stays, and the new part becomes a second lesson. <details class="sn-what-if__see"><summary>See it</summary><p>${esc(separate)}</p></details></li>
+      <li><b>Don't keep:</b> nothing changes.</li></ul>`;
     body += `<div class="sn-card__acts">${l.payload && !l.files ? "" : action("k", t ? "Update the kept lesson" : l.payload ? (l.kind === "guard" ? "Add the rule" : "Apply the change") : "Keep the lesson", "")}${t ? action("s", "Keep it as a separate lesson") : ""}${action("d", "Don't keep")}${l.payload ? "" : action("e", "Edit the words", "quiet")}${action("→", "Skip for now", "quiet")}</div>`;
-  if (t)
-    body += `<p class="sn-row__sub">Update changes the kept lesson. Separate keeps “${esc(separate)}” alongside the original. Don’t keep leaves the original alone.</p>`;
+  }
   return (
     top +
     `<article class="sn-card" tabindex="0">${body}${evidence(t ? t.evidence : l.evidence, t ? l.fresh : [])}</article>` +
@@ -738,7 +751,7 @@ function lessonChecks(l) {
   const c = l.checks;
   const parts = c ? [c.followed && "followed " + c.followed, c.ignored && "ignored " + c.ignored,
     c.irrelevant && "not relevant " + c.irrelevant].filter(Boolean) : [];
-  return `<div class="sn-meta">${parts.length ? cap(parts.join(" · ")) + ' <span class="th-ai">Judged by the LLM</span>' : "Did agents follow it? Not judged yet"}</div>`;
+  return `<div class="sn-meta">${parts.length ? cap(parts.join(" · ")) + " " + judged : "Did agents follow it? Not judged yet"}</div>`;
 }
 function reword(l) {
   return l.checks?.often ? link(path("lesson",l.id,"edit"),tag("Often ignored. Reword it?")) : "";

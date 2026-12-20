@@ -483,3 +483,14 @@ button.sn-working::before{content:attr(data-working);font:600 15px var(--font-bo
   .sn-table td:first-child{font-weight:600}
   .sn-table colgroup{display:none}
 }
+
+/* What each Review button does, one short line each. */
+.sn-what-if{margin:12px 0 4px;padding-left:20px;font-size:15px;line-height:1.5;color:var(--ink-soft)}
+.sn-what-if li{margin:4px 0}
+.sn-what-if b{color:var(--ink)}
+.sn-what-if__see{margin:2px 0 0;padding:0;border:0;background:none}
+.sn-what-if__see summary{cursor:pointer;color:var(--ink);text-decoration:underline;width:max-content}
+.sn-what-if__see p{margin:6px 0 0;padding:8px 12px;background:var(--band);color:var(--ink)}
+/* The LLM tags open an explanation: let it wrap, and on the Lessons list (tag at the right) open it leftward. */
+details.th-ai>span{white-space:normal;text-transform:none;letter-spacing:0;font-weight:400}
+.sn-lesson__work details.th-ai>span{left:auto;right:0}
