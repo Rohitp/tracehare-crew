@@ -110,6 +110,26 @@ function word(k, title = false) {
       .replace("5 shared", (data.settings?.sharedLessons ?? 5) + " shared");
   return `<details class="sn-word"><summary>${title ? cap(label) : label}</summary><span>${help}</span></details>`;
 }
+// When Crew stops or the link is out of date, every part of the page would fail on its own.
+// Show one message instead, and reload by itself once Crew answers again.
+let down = null;
+function crewDown(kind) {
+  if (down === kind) return;
+  down = kind;
+  const main = document.querySelector("main");
+  const text = kind === "stopped"
+    ? "<h1>Tracehare Crew isn't running</h1><p>Start it again in a terminal with <code class=\"sn-code\">crew ui</code>. This page reloads by itself when it's back.</p>"
+    : "<h1>This link is out of date</h1><p>It's from a Tracehare Crew that has since stopped. Run <code class=\"sn-code\">crew ui</code> and open the link it prints.</p>";
+  // Its own element beside the page, which nothing else redraws; the page itself is hidden.
+  const box = document.querySelector(".sn-down") || Object.assign(document.createElement("section"), { className: "sn-down", role: "alert" });
+  box.setAttribute("role", "alert");
+  box.innerHTML = text;
+  if (main) { main.hidden = true; main.before(box); } else document.body.append(box);
+  if (kind !== "stopped") return;
+  const check = setInterval(async () => {
+    try { await fetch("/hare.js", { method: "HEAD", cache: "no-store" }); clearInterval(check); location.reload(); } catch { /* still stopped */ }
+  }, 3000);
+}
 const crewHeaders = { "x-crew-token": "__TOKEN__", "content-type": "application/json" };
 async function api(route, args = {}, body) {
   const controller = new AbortController();
@@ -120,11 +140,13 @@ async function api(route, args = {}, body) {
       headers: crewHeaders,
       ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
     });
+    if (r.status === 403) { crewDown("old-link"); throw Error("This link is from an older Tracehare Crew."); }
     const result = await r.json();
     if (!r.ok) throw Error(result.error);
     return result;
   } catch (e) {
     if (controller.signal.aborted) throw Error("Tracehare Crew took too long to answer.");
+    if (e instanceof TypeError) { crewDown("stopped"); throw Error("Tracehare Crew isn't running."); }
     throw e;
   } finally { clearTimeout(timeout); }
 }
@@ -1551,6 +1573,7 @@ function primaryPart() {
   return { session:"session", run:"run", lesson:"lesson", settings:"base", connections:"base", review:"review", branches:id && "plan" }[page];
 }
 function render() {
+  if (down) return;
   shell();
   const standalone = primaryPart();
   const view = views[page];
