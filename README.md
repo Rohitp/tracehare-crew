@@ -35,7 +35,7 @@ You tell an agent the same things over and over: "explain it step by step", "the
    - long explanations you gave
 
    Your own Claude (or Codex) turns each one into a short lesson.
-2. **You decide what's kept.** Lessons arrive as suggestions. Nothing reaches an agent until you add it.
+2. **You decide what's kept.** Lessons Tracehare Crew finds arrive as suggestions, and agents aren't told them until you keep them. One exception: when you tell an agent a rule in your own words, it can save it as a lesson for this repo, told only when a keyword comes up or when an agent searches. That lesson works straight away and waits in Review for you to check or remove.
 3. **It keeps your sessions searchable.** Every exchange is stored, redacted, so "how did we fix the webhook last month?" has an answer, for you (`crew recall`) and for your agents, who are told they can look.
 4. **It tells your agents when it matters.** At the start of a session, when a word you chose comes up, or when a command fails the way it has before. It also hands the next session a short note of where you left off, and keeps a running plan for each branch you work on (goal, what's open, decisions, what's done). Agents keep that plan; you read it, and to change it you tell an agent. If you like, Tracehare Crew also keeps it in the repo as `PLAN.md`.
 
@@ -108,11 +108,11 @@ claude plugin install crew-panel@tracehare-crew
 
 ## Privacy
 
-- Everything stays on your machine, in `~/.tracehare-crew`.
-- To write lessons, Tracehare Crew sends **redacted** excerpts of your sessions to **your own** Claude Code (or Codex) login. It has no server, and makes no other network calls apart from a one-time download of a small local model (about 33 MB) used to compare text.
+- What Tracehare Crew keeps stays on your machine, in `~/.tracehare-crew`. What it sends out is below.
+- To write lessons and summaries, Tracehare Crew sends **redacted** excerpts of your sessions to the LLM you choose: **your own** Claude Code (or Codex) login, or a provider you add an API key for in Settings. Redaction removes keys and secrets it recognises, but it can miss some. It has no server, and makes no other network calls apart from a one-time download of a small local model (about 33 MB) used to compare text.
 - It reads session logs only. It never reads your code unless a session quoted it.
 - It keeps your sessions so you and your agents can search them (`crew recall`): each exchange, redacted, with a vector from the local model, in `~/.tracehare-crew/muninn.db`. It also keeps a compressed copy of each Claude Code and Codex log in `~/.tracehare-crew/archive`, because Claude Code deletes its own logs after 30 days.
-- Wrap anything you type in `<private>…</private>` and it's never stored, learned from or summarised. `crew ignore-repo` leaves a whole repo alone, and `crew purge --yes` deletes everything Tracehare Crew keeps.
+- Wrap anything you type in `<private>…</private>` and Tracehare Crew leaves it out: it isn't searchable, learned from, summarised or kept in its copies of your logs. Your coding tool's own log still has it. `crew ignore-repo` leaves a whole repo alone, and `crew purge --yes` deletes everything Tracehare Crew keeps.
 
 ## Install
 
@@ -140,7 +140,7 @@ npm link && crew setup
 
 **It works with** Claude Code (in the terminal and the desktop app), Cursor and Antigravity. Codex too, though it isn't checked live yet.
 
-**It stays on your machine.** No account and no server. The only things sent out are redacted excerpts, to your own Claude, to write lessons.
+**What it keeps stays on your machine.** No account and no server. The only things sent out are redacted excerpts, to the LLM you choose (your own Claude or Codex login, or an API key you add), to write lessons and summaries.
 
 ### What setup does
 

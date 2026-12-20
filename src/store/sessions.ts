@@ -2,7 +2,7 @@ import type { Client } from "@libsql/client";
 import { createHash } from "node:crypto";
 import { existsSync, globSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { ensureHome, logRoots } from "../config.js";
 import type { Embed } from "../embed/model.js";
 import type { Session } from "../logs/types.js";
@@ -102,9 +102,34 @@ export async function indexSessions(db: Client, sessions: Session[], embed: Embe
 /** Where Tracehare Crew keeps compressed copies of logs, so they outlive the tool's own clean-up (30 days for Claude Code). */
 export const archiveDir = () => join(ensureHome(), "archive");
 
-/** Copies new and grown Claude Code and Codex logs into the archive, compressed. Returns how many were copied. */
+/** Replaces <private>…</private> in every string of a value, so the archive never keeps text the engineer marked private. */
+const scrub = (v: unknown): unknown => typeof v === "string" ? stripPrivate(v)
+  : Array.isArray(v) ? v.map(scrub)
+  : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x)])) : v;
+/** A log's text with private passages removed, line by line. A line that isn't JSON is scrubbed as plain text, up to its own end. */
+export const scrubLog = (text: string) => text.split("\n").map(line => {
+  if (!/<private>/i.test(line)) return line;
+  try { return JSON.stringify(scrub(JSON.parse(line))); } catch { return line.replace(/<private>[\s\S]*?(<\/private>|$)/gi, "[private]"); }
+}).join("\n");
+
+/** Archives made before private passages were removed: cleaned once, then a marker file says it's done. */
+function scrubOldArchive() {
+  const mark = join(archiveDir(), ".private-removed");
+  if (existsSync(mark)) return;
+  mkdirSync(archiveDir(), { recursive: true });
+  for (const rel of globSync("**/*.gz", { cwd: archiveDir() })) {
+    const file = join(archiveDir(), rel);
+    const text = gunzipSync(readFileSync(file)).toString("utf8");
+    const clean = scrubLog(text);
+    if (clean !== text) writeFileSync(file, gzipSync(clean));
+  }
+  writeFileSync(mark, new Date().toISOString());
+}
+
+/** Copies new and grown Claude Code and Codex logs into the archive, compressed, without private passages. Returns how many were copied. */
 export async function archiveLogs(db: Client, allowed?: Set<string | undefined>): Promise<number> {
   const roots = logRoots();
+  scrubOldArchive();
   let n = 0;
   for (const [tool, root, pattern] of [["claude", roots.claude, "*/*.jsonl"], ["codex", roots.codex, "**/rollout-*.jsonl"]] as const) {
     if (!existsSync(root)) continue;
@@ -116,7 +141,7 @@ export async function archiveLogs(db: Client, allowed?: Set<string | undefined>)
       if (row && Number(row.archived_size) === size) continue;
       const to = join(archiveDir(), tool, `${rel}.gz`);
       mkdirSync(dirname(to), { recursive: true });
-      writeFileSync(to, gzipSync(readFileSync(file)));
+      writeFileSync(to, gzipSync(scrubLog(readFileSync(file, "utf8"))));
       const id = rel.split("/").pop()!.replace(/\.jsonl$/, "");
       await db.execute({ sql: "INSERT INTO session_files (file,session,tool,size,archive,archived_size) VALUES (?,?,?,0,?,?) ON CONFLICT(file) DO UPDATE SET archive=excluded.archive, archived_size=excluded.archived_size", args: [file, id, tool === "claude" ? "claude-code" : "codex", to, size] });
       n++;
