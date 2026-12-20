@@ -29,7 +29,7 @@ import { defaultRoute, isPreference, similar, suggestKeyword, usefulKeyword, wor
 import { currentProvider, keyInfo, modelName, provider, providers, savedKey } from "../learn/keys.js";
 import { anthropicModel } from "../learn/api.js";
 import { changeKey, testDraft } from "../commands/key.js";
-import { crewEnv, home, isPaused, saveSettings, settings } from "../config.js";
+import { crewEnv, ensureHome, home, isPaused, saveSettings, settings } from "../config.js";
 import { syncCursor } from "../deliver/cursor.js";
 import { lessonFileMode, setLessonFile } from "../deliver/local-file.js";
 import { review, checkBudget, saveSuggestion } from "./review.js";
@@ -37,7 +37,7 @@ import { apply, preview, dismiss, listProposals, proposeInstructions, undo } fro
 import { repoIdentity } from "../repo/identity.js";
 import { openDb } from "../store/db.js";
 import { addToOlder, applyEdit, combine, decide, dismissEdit, ensureRepo, getLesson, keywordsInUse, listLessons, waitingEdits } from "../store/lessons.js";
-import { existsSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -723,13 +723,24 @@ const openLink = (link: string) => {
 
 /**
  * Runs the page server under Node's watcher, so it restarts by itself when Tracehare Crew's code is rebuilt.
- * The token and port are fixed for the whole run, so an open tab keeps working across restarts and reloads itself.
+ * The token is kept between runs and the port is fixed for the run, so an open tab keeps working across restarts.
  */
+/**
+ * The page's access code, kept in ui-token (readable only by you) so a link or open tab keeps working after Crew restarts.
+ */
+export function uiToken(): string {
+  const file = join(ensureHome(), "ui-token");
+  try { if (existsSync(file)) { const saved = readFileSync(file, "utf8").trim(); if (/^[\w-]{24,}$/.test(saved)) return saved; } } catch { /* make a new one */ }
+  const made = randomBytes(18).toString("base64url");
+  writeFileSync(file, made + "\n", { mode: 0o600 }); chmodSync(file, 0o600);
+  return made;
+}
+
 export async function serve(args: string[]) {
   const portArg = args.indexOf("--port");
   const want = portArg >= 0 ? Number(args[portArg + 1]) : 4747;
   if (crewEnv("UI_CHILD") || args.includes("--no-watch")) return serveNow(args, want);
-  const token = randomBytes(18).toString("base64url");
+  const token = uiToken();
   const port = await freePort(want);
   const dist = join(dirname(fileURLToPath(import.meta.url)), "..");
   const cli = join(dist, "cli.js");
@@ -745,8 +756,14 @@ export async function serve(args: string[]) {
 }
 
 async function serveNow(args: string[], want: number) {
-  const db = await openDb();
-  const token = crewEnv("UI_TOKEN") || randomBytes(18).toString("base64url");
+  // Started by the file watcher, which won't try again until files change: so wait out a database another Crew
+  // process is still updating instead of stopping.
+  let db: Awaited<ReturnType<typeof openDb>> | undefined;
+  for (let tries = 1; !db; tries++) {
+    try { db = await openDb(); }
+    catch (e) { if (tries >= 5) throw e; await new Promise((r) => setTimeout(r, 2000)); }
+  }
+  const token = crewEnv("UI_TOKEN") || uiToken();
   const here = repoIdentity(process.cwd());
   await adoptRepo(db, here, process.cwd());
   // List every repo you have sessions in, straight from the logs, so the picker doesn't wait for a scan.
@@ -768,7 +785,7 @@ async function serveNow(args: string[], want: number) {
     };
     if (req.headers.host && !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host)) return send(403, { error: "Wrong host." });
     if (req.method === "GET" && url.pathname === "/") {
-      if (!same(url.searchParams.get("t") ?? "", token)) return send(403, "Open the link Tracehare Crew printed in the terminal.", "text/plain");
+      if (!same(url.searchParams.get("t") ?? "", token)) return send(403, "This link is out of date. Run crew ui and open the link it prints.", "text/plain");
       return send(200, page().replace("__TOKEN__", token).replace("__REPO__", JSON.stringify(here)), "text/html; charset=utf-8");
     }
     if (req.method === "GET" && /^\/(?:hare\.js|tokens\.css|bundle\.css|sn\.css|fonts\/[\w-]+\.woff2)$/.test(url.pathname)) {
