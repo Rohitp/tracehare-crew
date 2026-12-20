@@ -1271,9 +1271,9 @@ function run() {
     '<div class="th-facts">' + join(facts,([label,v]) => `<div><span class="th-cap">${label}</span><b>${esc(v)}</b></div>`) + "</div>" +
     '<p class="th-soft">Tokens: what agents read and wrote.' + (tokens ? " They read " + r.tokensIn.toLocaleString() + (r.tokensIn === 1 ? " token" : " tokens") + " and wrote " + r.tokensOut.toLocaleString() + (r.tokensOut === 1 ? " token" : " tokens") + "." : "") + "</p>" +
     sec("What went wrong",join(r.problems,h => row(actor(h.from) + (h.back ? " sent the work back to " + esc(agentName(h.to)) : " made a fix after approval") + ".",esc(h.reason),clock(h.at))) +
-      records(corrections) + '<p class="th-soft">' + (!r.problems.some(h => !h.back) ? "No fixes after approval. " : "") + (!corrections.length ? "No corrections from you." : "") + "</p>") +
+      records(corrections) + '<p class="th-soft">' + (!r.problems.length && !corrections.length ? "Nothing went wrong: no work sent back, no fixes after approval, no corrections from you." : (!r.problems.some(h => !h.back) ? "No fixes after approval. " : "") + (!corrections.length ? "No corrections from you." : "")) + "</p>") +
     agentChart(r.timeline) +
-    sec("What Tracehare Crew told each agent",r.told.length ? `<div class="sn-scroll"><table class="sn-table"><thead><tr><th>Agent</th><th>Told</th><th>When</th><th>Did it help?</th></tr></thead><tbody>${join(r.told,t => `<tr><td>${actor(t.role, t.tool)}</td><td>${esc(t.text)}</td><td>${t.start ? "At the start" : (t.keyword && t.keyword !== "(asked)" ? "When “" + esc(t.keyword) + "” came up, " : "") + clock(t.at)}</td><td>${esc(t.help)}</td></tr>`)}</tbody></table></div>` : "No lessons recorded for this run.") +
+    sec("What Tracehare Crew told each agent",r.told.length ? `<div class="sn-scroll"><table class="sn-table sn-table--told"><colgroup><col style="width:18%"><col><col style="width:14%"><col style="width:22%"></colgroup><thead><tr><th>Agent</th><th>Told</th><th>When</th><th>Did it help?</th></tr></thead><tbody>${join(r.told,t => `<tr><td>${actor(t.role, t.tool)}</td><td>${esc(t.text)}</td><td>${t.start ? "At the start" : (t.keyword && t.keyword !== "(asked)" ? "When “" + esc(t.keyword) + "” came up, " : "") + clock(t.at)}</td><td>${esc(t.help)}</td></tr>`)}</tbody></table></div>` : "No lessons recorded for this run.") +
     byRole(r.lanes,l => {
       const step = s => {
         const wrong = `<div data-wrong="${esc(s.session)}" data-step="${esc(s.at + " · " + s.text)}"></div>`;
@@ -1296,8 +1296,8 @@ function run() {
         (rest.length ? `<details class="sn-fold"><summary>Show ${count(rest.reduce((n,g) => n+g.items.length,0),"more step")}</summary>${join(rest,draw)}</details>` : "")) ||
         "No individual steps recorded.",l.start ? "Started " + when(l.start) : "");
     }) +
-    sec("What agents asked Tracehare Crew",askRows(r.asks)) +
-    sec("Decisions on this branch",records(decisions) || "No decisions recorded during this run.");
+    sec("What agents wrote to and read from Tracehare Crew",askRows(r.asks)) +
+    sec("Decisions during this run",records(decisions) || "No decisions recorded during this run.");
 }
 const sentOrders = new Set();
 function warnings() {
@@ -1373,24 +1373,24 @@ function branches() {
       region("worktrees", () => warnings() + (trees.length ? worktreeTable(trees) : ""));
   }
   const x = p.plan;
-  const by = i => `<span class="sn-by">${[author(i.who, i.tool),agentTool(i.tool)].filter(Boolean).join(" ") || "Author not recorded"} · ${date(i.at || i.created_at,true)}</span>`;
+  const by = i => `<span class="sn-by">${[author(i.who, i.tool),agentTool(i.tool)].filter(Boolean).join(" ") || "Tracehare Crew"} · ${date(i.at || i.created_at,true)}</span>`;
   const list = (items,empty) => items.length ? "<ul>" + join(items,i => `<li>${esc(i.text)} ${by(i)}</li>`) + "</ul>" : "<p>" + empty + "</p>";
   const updates = [...(x.status ? [x.status] : p.handoff ? [p.handoff] : []), ...p.notes].sort((a,b) => b.at.localeCompare(a.at));
   return link("branches","‹ Branches") +
-    head(esc(p.branch) + " · " + short(id),"Only agents change this plan. To change it, tell an agent.") +
+    head(esc(p.branch) + " · " + short(id),"Agents keep this plan up to date. To change it, tell an agent.") +
     `<div class="sn-cols sn-branch"><article class="sn-plan">
       <h3>Goal</h3><p>${x.goal ? esc(x.goal.text) + " " + by(x.goal) : "No goal recorded yet."}</p>
       <h3>Where it stands</h3>${list(updates,"No update recorded yet.")}
       <h3>Next</h3>${list(x.open,"No open tasks.")}
-      <h3>Decisions</h3>${list(x.decisions,"No decisions in the plan yet.")}
+      <h3>Decisions in the plan</h3>${list(x.decisions,"No decisions in the plan yet.")}
     </article><aside>` +
     sec("Runs on this branch",((runRow) => join(p.runs.slice(0, 8),runRow) +
       (p.runs.length > 8 ? `<details class="sn-fold"><summary>Show ${count(p.runs.length - 8,"earlier run")}</summary>${join(p.runs.slice(8),runRow)}</details>` : ""))(r => row((r.going ? "Now" : when(r.start)) + " · " +
       duration(r.start,r.going ? Date.now() : r.end) + (r.going ? " so far" : ""),count(r.agents,"agent"),"",path("run",r.id))) || "No runs recorded.") +
-    region("records", () => sec("Decisions on this branch",join(data.records,r => row(
+    region("records", () => sec("Recent decisions and notes, with reasons",join(data.records,r => row(
       tag(r.kind === "decision" ? word("decision") : esc(r.kind),"soft") + " " + esc(r.text),
       esc(uiReason(r.why)) + (r.quote ? "<br><q>" + esc(r.quote) + "</q>" : ""),by(r)
-    )) || "No decisions recorded in the last 7 days.")) +
+    )) || "No decisions or notes in the last 7 days.")) +
     sec("In the repo",p.fileOn ? "Tracehare Crew also writes this plan to PLAN.md on the branch." : "This plan stays in Tracehare Crew.") + "</aside></div>";
 }
 function ask() {
@@ -1595,6 +1595,14 @@ function render() {
   $("header").classList.toggle("sn-progress", Object.values(states).some(s => s.slow && !s.silent));
   mountPicker();
   mountCorrections();
+  labelCells();
+}
+// On narrow screens tables stack, so each cell carries its column's name.
+function labelCells() {
+  for (const t of main.querySelectorAll(".sn-table")) {
+    const names = [...t.querySelectorAll("thead th")].map(th => th.textContent.trim());
+    for (const r of t.querySelectorAll("tbody tr")) [...r.children].forEach((td, i) => names[i] && td.setAttribute("data-label", names[i]));
+  }
 }
 const drafting = () => $("details[open], form.sn-answer, [data-question] textarea:focus") ||
   [...document.querySelectorAll("[data-question] textarea")].some(f => f.value);
