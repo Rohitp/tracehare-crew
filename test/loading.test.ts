@@ -461,3 +461,49 @@ it.each(["home","agents"])("rechecks and resolves a warning on %s",async page =>
   expect(b.main.textContent).toContain("1 resolved");
   expect(b.main.querySelector(".sn-warning")).toBeNull();
 });
+
+it("opens an editable search draft without saving, then closes it only on save", async () => {
+  const group = {id:"g",repo:"shop",query:"How to test orders",count:2,last:"2026-02-01",agents:["the review agent"]};
+  const b = browser("lessons",{"empty-searches":[group]});
+  await b.load();
+  expect(b.main.textContent).toContain("the review agent");
+  await b.act("write-search","g");
+  expect(b.main.querySelector("#words").value).toBe("About " + group.query + ": ");
+  expect(b.main.querySelector("#keywords").value).toBe(group.query.toLowerCase());
+  await b.act("cancel");
+  expect(b.main.querySelector("#words")).toBeNull();
+  expect(b.fetch.mock.calls.filter(([,init]) => init.body)).toHaveLength(0);
+  await b.act("write-search","g");
+  b.main.querySelector("#words").value = "Use test orders.";
+  b.replies["empty-searches"] = [];
+  await b.act("save");
+  const sent = b.fetch.mock.calls.find(([url]) => url.startsWith("/api/lessons/search?"));
+  expect(JSON.parse(sent[1].body)).toMatchObject({action:"save",id:"g",text:"Use test orders."});
+  expect(b.main.textContent).not.toContain("What agents looked for");
+});
+
+it("shows the LLM's counts on kept lessons and edits and links evidence to the exchange",async () => {
+  const lesson = {id:"a",text:"Test first.",status:"live",scope:"global",tools:[],triggers:[],history:[],sessionsTold:[],evidence:[],
+    checks:{followed:1,ignored:3,often:true},moments:[{session:"abc",chunk_id:"def",verdict:"ignored",quote:"I skipped tests."}]};
+  const b = browser("lessons",{lessons:[lesson],lesson,batch:[{...lesson,edit:{id:"e",after:"Check all tests.",quotes:[]}}]});
+  await b.load();
+  expect(b.main.textContent).toContain("Followed 1 · ignored 3");
+  expect(b.main.querySelector('[href="#lesson/a/edit"]')).toBeTruthy();
+  b.location.hash = "#lesson/a/edit";
+  await b.load();
+  expect(b.main.querySelector("#words").value).toBe(lesson.text);
+  expect(b.main.querySelector('[href="#session/abc/def"]').textContent).toContain("I skipped tests.");
+  b.location.hash = "#review";
+  await b.load();
+  expect(b.main.textContent).toContain("Followed 1 · ignored 3");
+  expect(b.main.textContent).toContain("Judged by the LLM");
+});
+
+it("explains paused lesson checks and shows the recent session count",async () => {
+  const b = browser("settings/llm");
+  Object.assign(b.replies.settings,{checkedSessions:4,writerStates:[{name:"claude",label:"Claude",state:"paused: out of usage until about 14:00"}]});
+  await b.load();
+  expect(b.main.textContent).toContain("followed your lessons in 4 sessions");
+  expect(b.main.textContent).toContain("Lesson checks are waiting");
+  expect(b.main.textContent).toContain("out of usage until about 14:00");
+});

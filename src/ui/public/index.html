@@ -134,6 +134,7 @@ async function post(route, body = {}) {
     for (const saved of pages.values()) {
       if (saved !== owner && saved !== data) {
         delete saved.impact;
+        delete saved.emptySearches;
         if (route === "decide" && value?.id) {
           const row = saved.lessons?.find(l => l.id === value.id);
           if (row) Object.assign(row, {text:value.text,off:value.off,checked_at:value.checked_at,
@@ -473,6 +474,7 @@ function review() {
     body += `<h2 class="sn-card__tell">${t ? `${delta.added ? "This adds “" + esc(delta.added.length > 70 ? delta.added.slice(0, 68).replace(/ [^ ]*$/, "") + "…" : delta.added) + "” to" : "This shortens"} your lesson “${esc(t.text.length > 45 ? t.text.slice(0, 43).replace(/ [^ ]*$/, "") + "…" : t.text.replace(/\.$/, ""))}”, kept on ${kept(t)}.` : esc(l.after)}</h2>
  <div class="sn-card__say">${t ? "<b>What agents will be told:</b> the words under “After this edit”.<br>" : ""}<b>When:</b> ${word(how.route)}${how.keywords.length ? " (“" + esc(how.keywords.join("”, “")) + "”)" : ""}, in ${how.global ? "every repo" : short((t || l).repo_id)}.<br>
  <b>Why:</b> ${l.edit ? esc(uiReason(l.edit.why || l.origin)) + (sessions ? " Seen in " + count(sessions, "session") + "." : "") : why(l)}</div>`;
+    if (t) body += lessonChecks(t);
     if (t && !editing) body += `<label>Kept lesson to update
       <input id="target" role="combobox" aria-expanded="false" aria-controls="kept-list" aria-autocomplete="list"
         autocomplete="off" value="${esc(t.text)}"></label><div id="kept-list" role="listbox" hidden></div>`;
@@ -683,10 +685,30 @@ function result(l) {
 }
 const pending = (l) =>
   l.pendingEdit || data.suggestions.some((x) => (x.edit ? x.id === l.id : x.similar?.id === l.id));
+function lessonChecks(l) {
+  const c = l.checks;
+  const parts = c ? [c.followed && "followed " + c.followed, c.ignored && "ignored " + c.ignored,
+    c.irrelevant && "not relevant " + c.irrelevant].filter(Boolean) : [];
+  return `<div class="sn-meta">${parts.length ? cap(parts.join(" · ")) + ' <span class="th-ai">Judged by the LLM</span>' : "Not checked yet"}</div>`;
+}
+function reword(l) {
+  return l.checks?.often ? link(path("lesson",l.id,"edit"),tag("Often ignored — reword it?")) : "";
+}
+function emptySearches() {
+  const groups = data.emptySearches;
+  if (!groups?.length) return "";
+  const item = g => row(esc(g.query), short(g.repo) + " · " + (g.count === 1 ? "1 search" : g.count + " searches") +
+    " · Last asked " + date(g.last,true) + " · " + esc(g.agents.join(", ")),
+    editing ? "" : btn("write-search","Write a lesson for this","outline",g.id) + btn("dismiss-search","Not needed","quiet",g.id)) +
+    (editing === g.id ? '<div class="sn-card">' + editor("About " + g.query + ": ",{route:"keyword",keywords:[g.query.toLowerCase()]},true) + "</div>" : "");
+  return sec("What agents looked for and didn't find",join(groups.slice(0,10),item) +
+    (groups.length > 10 ? `<details class="sn-fold"><summary>Show ${groups.length-10} more</summary>${join(groups.slice(10),item)}</details>` : ""));
+}
 function lessons() {
   const list = data.lessons;
   return head("Lessons", "What your agents are told, when, and whether it stopped the problem.") +
     region("impact", () => `<div class="sn-card__tell">${summary()}</div>`) +
+    region("emptySearches", emptySearches) +
     region("lessons", () => lessonRows(list)) +
     region("applied", () => lessonRows([], data.applied));
 }
@@ -706,9 +728,9 @@ function lessonRows(list, applied = []) {
               )
             : link(
                 path("lesson", l.id),
-                `<div><div class="sn-lesson__words">${esc(l.text)}</div><div class="sn-row__sub">Why: ${why(l)} ${pending(l) ? "<b>1 suggested edit waits in Review.</b>" : ""}</div><div class="sn-meta">${addedTags(l)} ${scope(l)} · ${l.added_by === "agent" && !l.checked_at ? "Added" : "Kept"} ${kept(l)} ${join(l.tools, (t) => mark(t))}</div></div><div class="sn-lesson__work">${result(l)}</div>`,
+                `<div><div class="sn-lesson__words">${esc(l.text)}</div><div class="sn-row__sub">Why: ${why(l)} ${pending(l) ? "<b>1 suggested edit waits in Review.</b>" : ""}</div><div class="sn-meta">${addedTags(l)} ${scope(l)} · ${l.added_by === "agent" && !l.checked_at ? "Added" : "Kept"} ${kept(l)} ${join(l.tools, (t) => mark(t))}</div></div><div class="sn-lesson__work">${result(l)}${lessonChecks(l)}</div>`,
                 "sn-lesson",
-              ),
+              ) + reword(l),
         ),
       );
   }
@@ -743,6 +765,8 @@ function lesson() {
     (editing === "text"
       ? editor(l.text)
       : `<div class="sn-card__acts">${btn("edit", "Edit the words")}${btn("toggle", l.off ? "Start telling agents" : "Stop telling agents")}</div>`) +
+    sec("Did agents follow it?", lessonChecks(l) + (editing ? "" : reword(l)) +
+      join(l.moments || [], m => row(esc(cap(m.verdict)), "“" + esc(m.quote) + "”", "Open session", path("session",m.session,m.chunk_id)))) +
     sec("Why it exists", why(l) + " " + (l.added?.quote || l.evidence.length ? "“" + esc(l.added?.quote || l.evidence[0].quote) + "”" : "")) +
     sec(
       "When it's told",
@@ -835,7 +859,12 @@ function writerSettings(s) {
     return row(esc(label),count(u.calls,"call"),cost);
   });
   const p = draftProvider || s.apiProvider || "anthropic", key = s.keys?.[p] || {};
+  const paused = s.writerStates.find(w => w.state.startsWith("paused: "));
+  const waiting = s.scansPaused ? "scans are paused" : active ? "" : paused ?
+    paused.label + " is paused (" + paused.state.slice(8).replace("rate-limited","too many requests") + ")" :
+    s.writerStates.every(w => w.state === "off") ? "the LLM is off" : "no LLM is ready";
   return `<h2 class="th-h2">${headline}</h2>
+    <p>In the last 14 days the LLM checked whether agents followed your lessons in ${count(s.checkedSessions ?? 0,"session")}.${waiting ? " Lesson checks are waiting because " + esc(waiting) + "." : ""}</p>
     <p>${s.writerFromEnv ? "The terminal sets which LLM goes first." : "Tracehare Crew tries each LLM in order until one can write your notes."}</p>
     <ol class="sn-order">${order}</ol>
     <details class="sn-api"><summary>Use your own API key</summary>
@@ -1462,7 +1491,7 @@ const pages = new Map();
 let states = {}, requests = {}, current, previousParts;
 const names = {
   base:"the page", tasks:"tasks", board:"agent activity", recent:"recent sessions", impact:"lesson results",
-  lessons:"lessons", applied:"file changes", worktrees:"worktrees", branches:"branch plans",
+  emptySearches:"searches without matches", lessons:"lessons", applied:"file changes", worktrees:"worktrees", branches:"branch plans",
   plan:"the plan", records:"decisions", session:"the session", run:"the run", lesson:"the lesson", thread:"the answer",
   threads:"past questions", review:"suggestions",
 };
@@ -1537,6 +1566,7 @@ function pageRequests() {
   if (page === "run") jobs.run = () => api("run",{id,repo:part || repo});
   if (page === "lesson") jobs.lesson = () => api("lesson",{id});
   if (page === "lessons") {
+    jobs.emptySearches = () => api("empty-searches");
     jobs.lessons = () => api("lessons",{status:"live",all:1});
     jobs.applied = () => api("proposals",{all:1});
   }
@@ -1640,7 +1670,7 @@ function load() {
   const switching = current !== key;
   current = key;
   if (switching) {
-    editing = false;
+    editing = page === "lesson" && part === "edit" ? "text" : false;
     choices = [];
     if (before === page && (page === "settings" || !beforeId && !id)) {
       previousParts = new Map([...main.querySelectorAll('[data-part][aria-busy="false"]')].map(el => [el.dataset.part, el.innerHTML]));
@@ -1783,7 +1813,29 @@ async function act(k, v, el) {
     await refresh(["taskCount"]);
     return;
   }
+  if (k === "write-search") {
+    editing = v;
+    render();
+    const words = $("#words");
+    words?.focus();
+    words?.setSelectionRange?.(words.value.length, words.value.length);
+    return;
+  }
+  if (k === "dismiss-search" || (page === "lessons" && k === "save")) {
+    const save = k === "save";
+    const text = $("#words")?.value.trim(), route = $("#route")?.value, keywords = $("#keywords")?.value;
+    if (save && !text) return $("#words").focus();
+    if (save && route === "keyword" && !keywords.split(",").some(w => w.trim())) return $("#keywords").focus();
+    await post("lessons/search", {id:save ? editing : v, action:save ? "save" : "dismiss", text, route, keywords});
+    if (token !== epoch) return;
+    editing = false;
+    return refresh(save ? ["emptySearches","lessons","base","impact"] : ["emptySearches"]);
+  }
   if (k === "edit" || k === "when" || k === "cancel") {
+    if (page === "lesson" && part === "edit" && k === "cancel") {
+      location.hash = path("lesson",id);
+      return;
+    }
     editing = k === "edit" ? "text" : k === "when" ? "when" : false;
     render();
     ($("#words") || $("#route") || $('[data-action="edit"]'))?.focus({preventScroll:true});
@@ -1821,6 +1873,10 @@ async function act(k, v, el) {
     const saved = await post("decide", { action: "save", id, text, route: how, keywords, budget: true });
     if (token !== epoch) return;
     Object.assign(data.lesson, saved);
+    if (part === "edit") {
+      location.hash = path("lesson",id);
+      return;
+    }
   }
   if (k === "toggle") {
     const saved = await post("decide", { id, budget: true, action: data.lesson.off ? "on" : "off" });

@@ -37,7 +37,10 @@ export async function deleteRepoData(db: Client, id: string) {
   const [copies] = await db.batch([
     { sql: `SELECT archive FROM session_files WHERE archive IS NOT NULL AND ${sessionFiles}`, args: [id] },
     remove("session_files",sessionFiles),
-    ...["triggers","evidence","lesson_versions","deliveries","feedback","lesson_questions","lesson_edits","baselines","lessons_fts"]
+    remove("resolved_searches","repo=?"),
+    remove("lesson_checks","chunk_id IN (SELECT id FROM chunks WHERE repo_id=?)"),
+    remove("lesson_check_tries","session IN (SELECT session FROM chunks WHERE repo_id=?)"),
+    ...["lesson_checks","triggers","evidence","lesson_versions","deliveries","feedback","lesson_questions","lesson_edits","baselines","lessons_fts"]
       .map(table => remove(table,"lesson_id IN (SELECT id FROM lessons WHERE repo_id=?)")),
     ...["feedback","plan_applied"].map(table => remove(table,"handoff_id IN (SELECT id FROM handoffs WHERE repo_id=?)")),
     remove("chunks_fts","chunk_id IN (SELECT id FROM chunks WHERE repo_id=?)"),
