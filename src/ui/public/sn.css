@@ -461,3 +461,25 @@ button.sn-working::before{content:attr(data-working);font:600 15px var(--font-bo
 .sn-down{margin:48px 32px;max-width:640px}
 .sn-down h1{margin:0 0 12px}
 .sn-down p{font-size:17px;line-height:1.5}
+
+/* Branch sidebar: the byline goes under the text, so a narrow column doesn't squeeze the text to one letter a line. */
+.sn-branch aside .sn-row{grid-template-columns:minmax(0,1fr)}
+.sn-branch aside .sn-row__side{text-align:left;white-space:normal}
+/* Tables break long words only when they must, and headings never break. */
+.sn-scroll .sn-table{overflow-wrap:break-word}
+.sn-table th{white-space:nowrap}
+.sn-table--told{table-layout:fixed}
+/* Figures in fact tiles: the body face with even-width digits. The mono face spaces "." and ":" wide. */
+.th-facts b{font-family:var(--font-body);font-variant-numeric:tabular-nums}
+/* Narrow screens: each table row becomes a block, with each cell's column name above it. */
+@media (max-width:640px){
+  .sn-scroll .sn-table,.sn-scroll .sn-table--fixed,.sn-scroll .sn-table:has(th:nth-child(5)){min-width:0}
+  .sn-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .sn-table,.sn-table tbody,.sn-table tr,.sn-table td{display:block;width:auto}
+  .sn-table tr{padding:8px 0;border-bottom:1px solid var(--hairline)}
+  .sn-table td{border:0;padding:2px 12px}
+  .sn-table td[data-label]::before{content:attr(data-label);display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft)}
+  .sn-table td:first-child::before{display:none}
+  .sn-table td:first-child{font-weight:600}
+  .sn-table colgroup{display:none}
+}
