@@ -110,3 +110,47 @@ it("folds repeated roles in the timeline and step lists, keeping each step avail
   expect(html).toContain("Read more.");
   expect(html).not.toContain("coordinator agents");
 });
+
+it("shows each repo's worktrees: who is there, how far each moved, and which are safe to remove", () => {
+  const setup = `
+    const now = new Date().toISOString(), shop = "github.com/me/shop";
+    const tree = (o) => ({main:false, branch:null, head:"abc12345", checkout:"/u/shop", base:"main", ahead:0, behind:0, repo:shop,
+      off:"<work>", split:{ahead:0,behind:0}, loose:false, committed:0, uncommitted:0, agent:null, command:null, ...o});
+    data.branches = [{repo_id:shop, branch:"<work>", goal:"Ship <refunds>"}];
+    data.worktrees = {clashes:[], trees:[
+      tree({path:"/u/shop", main:true, branch:"<work>", off:null, split:null, ahead:3, agent:{role:"builder", tool:"codex", at:now, active:true}}),
+      tree({path:"/u/shop/.worktrees/<fix>", branch:"fix", split:{ahead:2,behind:1}, uncommitted:4, agent:{role:"agent", tool:"claude-code", at:now, active:false}}),
+      tree({path:"/u/shop/.worktrees/old", branch:"old", split:{ahead:0,behind:5}, command:"git worktree remove <old>"}),
+      tree({path:"/u/shop/.worktrees/dirty", branch:"dirty", uncommitted:1, command:"git worktree remove dirty"}),
+      tree({path:"/u/shop/.worktrees/lost", loose:true, split:{ahead:1,behind:0}, command:"git worktree remove lost"}),
+      tree({path:"/u/pets", main:true, branch:"main", repo:"github.com/me/pets", off:null, split:null}),
+    ]};
+  `;
+  const html = render(setup + "worktrees()");
+  expect(html).toContain("An agent is working in 1 folder right now. 1 more folder had one in the last day.");
+  expect(html).toContain("3 worktrees had no agent in the last day: 1 safe to remove, 2 to check first.");
+  // The plan's branch links to its plan, and its goal shows under it.
+  expect(html).toContain('href="#branches/github.com%2Fme%2Fshop/%3Cwork%3E"');
+  expect(html).toContain("Plan: Ship &lt;refunds&gt;");
+  expect(html).toContain("3 ahead");
+  expect(html).toContain("2 ahead, 1 behind");
+  expect(html).toContain("4 files not committed");
+  expect(html).toContain("Working now");
+  // Left over: grouped by the branch they split from, each saying whether removing it loses anything.
+  expect(html).toContain("Split from &lt;work&gt;");
+  expect(html).toContain("Everything in it is already in &lt;work&gt;.");
+  expect(html).toContain("1 file not committed. Git won’t remove the folder until it’s committed or thrown away.");
+  expect(html).toContain("Its commits are on no branch, so they’d be lost.");
+  expect(html).toContain('data-value="git worktree remove &lt;old&gt;"');
+  // Three left over show without folding; one safe one needs no "copy all" button.
+  expect(html).toContain("<h3>3 left-over worktrees: 1 safe to remove, 2 to check first</h3>");
+  expect(html).not.toContain("Copy the commands for all");
+  expect(html).toContain("No worktrees, only the main folder: pets.");
+  expect(html).not.toMatch(/<work>|<fix>|<refunds>|<old>/);
+  // A clash names the file under both worktrees.
+  const clash = render(setup + `data.worktrees.clashes = [{id:"c", pair:"p", repo:shop, branch:"<work>", file:"<a.ts>", count:1, first:"the builder agent",
+    second:"the fixer agent", paths:["/u/shop","/u/shop/.worktrees/<fix>"]}]; worktrees()`);
+  expect(clash).toContain("&lt;a.ts&gt; also changed in &lt;fix&gt;");
+  expect(clash).toContain("&lt;a.ts&gt; also changed in the main folder");
+  expect(render('data.worktrees = {trees:[], clashes:[]}; worktrees()')).toContain("No folders found.");
+});

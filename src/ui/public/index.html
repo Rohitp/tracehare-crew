@@ -98,6 +98,10 @@ const words = {
     "Tracehare Crew changes the tool's settings, CLAUDE.md or AGENTS.md, so agents using the tool follow it without being told.",
   ],
   sub: ["subagent", "An agent another agent started for one small job. It ends when the job is done."],
+  split: [
+    "ahead and behind",
+    "Ahead: commits made in this worktree that the branch it split from doesn’t have yet. Behind: commits that branch got since, which this worktree doesn’t have.",
+  ],
   back: [
     "sent back",
     "The review agent returned work to the agent that made it, with a reason, instead of approving it.",
@@ -217,7 +221,7 @@ function shell() {
   update($("nav"),
     link("home", 'Tracehare <span class="th-mono">Crew</span>', "sn-brand") +
     picker +
-    `<div class="sn-nav__list">${item("home")}${item("agents", wait && wait + " waiting for you")}${item("tasks", data.taskCount > 0 && data.taskCount)}${item("review", reviewCount())}${item("lessons")}${item("branches")}</div><div class="sn-nav__foot">${item("connections", flag)}${item("settings")}<div class="sn-nav__note">${!data.base ? "" : scan.running ? "Reading sessions…" : scan.lastLearn ? "Read your sessions " + date(scan.lastLearn, true) + "." : "No sessions read yet."}</div></div>`);
+    `<div class="sn-nav__list">${item("home")}${item("agents", wait && wait + " waiting for you")}${item("tasks", data.taskCount > 0 && data.taskCount)}${item("review", reviewCount())}${item("lessons")}${item("branches")}${item("worktrees")}</div><div class="sn-nav__foot">${item("connections", flag)}${item("settings")}<div class="sn-nav__note">${!data.base ? "" : scan.running ? "Reading sessions…" : scan.lastLearn ? "Read your sessions " + date(scan.lastLearn, true) + "." : "No sessions read yet."}</div></div>`);
   const badge = $('a[href="#tasks"] .sn-flag');
   if (badge) {
     badge.setAttribute("aria-label",data.taskCount + " waiting for you");
@@ -1247,7 +1251,7 @@ function forgetTasks() {
 function agents() {
   const b = data.board;
   const unanswered = b?.waiting.filter(a => !a.sent) || [];
-  return head("Agents","Who is working now, what they did in the last 3 hours, and questions agents have asked you.",link("tasks","See all tasks")) +
+  return head("Agents","Who is working now, what they did in the last 3 hours, and questions agents have asked you.",'<span class="sn-links">' + link("tasks","See all tasks") + link("worktrees","See which folder each works in") + "</span>") +
     region("board", () => (unanswered.length ? sec("Waiting for you · " + count(unanswered.length,"question"),join(unanswered,a => answerCard(a))) : "") +
       agentChart(b.timeline,true)) + region("worktrees", warnings, !states.worktrees?.failed) + region("board", () => (!b.hasRuns && !b.agents.length && !b.done?.count ?
       '<section class="th-empty"><div class="th-empty__text"><h2>No runs yet.</h2><p>A run shows here when an agent starts in a repo Tracehare Crew reads. Teams of agents that start each other show as one run, with lines between them.</p><p>Check ' + link(path("settings","repos"),"which repos Tracehare Crew reads") + ' and ' + link("connections","which tools are connected") + '.</p></div>' + picture("sit") + '</section>' : "") +
@@ -1422,38 +1426,126 @@ function warnings() {
 // Column widths from the design (screens/Branches.dc.html), so long paths wrap instead of squeezing a column.
 const table = (columns, body, widths = []) => `<div class="sn-scroll"><table class="sn-table sn-table--fixed"><thead><tr>${join(columns,(c,i) => `<th scope="col"${widths[i] ? ` style="width:${widths[i]}%"` : ""}>${c}</th>`)}</tr></thead><tbody>${body}</tbody></table></div>`;
 // A linked worktree named like its repo's own folder (Codex makes <task>/<repo>) is named with its parent too.
-const folder = t => {
+const folderName = t => {
   const parts = t.path.split("/"), name = parts.at(-1);
-  return esc(!t.main && t.checkout && name === t.checkout.split("/").at(-1) ? parts.slice(-2).join("/") : name);
+  return !t.main && t.checkout && name === t.checkout.split("/").at(-1) ? parts.slice(-2).join("/") : name;
 };
-function changed(t) {
-  const changes = [];
-  if (t.committed == null) changes.push("Git couldn't compare commits.");
-  else if (t.committed) changes.push(count(t.committed,"file") + " changed, committed");
-  if (t.uncommitted == null) changes.push("Git couldn't read uncommitted changes.");
-  else if (t.uncommitted) changes.push(count(t.uncommitted,"file") + " changed, not committed");
-  return changes.join("<br>") || "None";
+const folder = t => esc(folderName(t));
+// The folder that holds it, with the home folder shortened to ~, so long paths still fit.
+const tilde = p => p.replace(/^\/(Users|home)\/[^/]+(?=\/|$)/, "~");
+// Long paths may break after any slash, not mid-name.
+const slashes = p => esc(p).replaceAll("/", "/<wbr>");
+const holder = t => slashes(tilde(t.path.slice(0, t.path.length - folderName(t).length - 1)) || "/");
+// now: an agent is working there. recent: one was, in the last day. safe and check: left over, with nothing to lose, or with work.
+function treeState(t) {
+  if (t.agent?.active) return "now";
+  if (t.agent) return "recent";
+  if (t.main) return "main";
+  return t.uncommitted === 0 && !t.loose ? "safe" : "check";
 }
-function worktreeTable(trees) {
-  const mainOnly = trees.every(t => t.base === "main");
-  const rows = join(trees,t => {
-    // Name a file only when it's a clash: both worktrees changed it since they split.
-    const clash = (data.worktrees?.clashes || []).find(c => c.paths?.includes(t.path));
-    const file = clash?.file, other = clash && trees.find(x => x.path === clash.paths.find(p => p !== t.path));
-    return `<tr><td><span class="sn-wt" title="${esc(t.path)}">${t.main ? "Main checkout" : folder(t)}</span><div class="th-soft">${short(t.repo)}</div></td>
-      <td><span class="sn-code">${t.branch ? esc(t.branch) : "No branch, at " + esc(t.head)}</span>${t.off ? '<div class="th-soft">off ' + esc(t.off) + '</div>' : ""}</td>
-      <td>${t.agent ? actor(t.agent.role, t.agent.tool) + " " + agentTool(t.agent.tool) : "No agent activity recorded in the last 24 hours"}</td>
-      <td>${changed(t)}${other ? `<div class="th-soft">${esc(file)} also changed in ${folder(other)}</div>` : ""}</td>
-      <td>${t.behind == null ? "Git couldn't compare the branches." : count(t.behind,"commit") + (mainOnly ? "" : " behind " + esc(t.base))}</td></tr>`;
+// What it's compared with: the branch it split from, or for a main folder, the repo's default branch.
+const splitOf = t => t.main ? { from: t.branch === t.base ? null : t.base,
+  counts: t.ahead != null && t.behind != null ? { ahead: t.ahead, behind: t.behind } : null } : { from: t.off, counts: t.split };
+// Two bars from a middle line: commits behind grow left, commits ahead grow right. Longer means more, up to 1,000.
+const splitBar = ({ ahead, behind }) => {
+  const width = n => n ? Math.max(8, Math.round(Math.min(1, Math.log10(n + 1) / 3) * 100)) : 0;
+  return `<span class="sn-split" aria-hidden="true"><span><i style="width:${width(behind)}%"></i></span><span><i style="width:${width(ahead)}%"></i></span></span>`;
+};
+// Commits against the branch it split from, then files not committed, then any clash: everything that changed, in one cell.
+function changes(t, grouped = false) {
+  const { from, counts } = splitOf(t), n = v => v.toLocaleString("en-GB");
+  const split = t.main && t.base && t.branch === t.base ? "On " + esc(t.base)
+    : !from ? '<span class="th-soft">No branch to compare with</span>'
+    : !counts ? "Git couldn’t compare it with " + esc(from) + "."
+    : !counts.ahead && !counts.behind ? "Same as " + esc(from)
+    : splitBar(counts) + [counts.ahead && n(counts.ahead) + " ahead", counts.behind && n(counts.behind) + " behind"].filter(Boolean).join(", ") +
+      (grouped ? "" : '<div class="th-soft">compared with ' + esc(from) + "</div>");
+  const clash = (data.worktrees?.clashes || []).find(c => c.paths?.includes(t.path));
+  const other = clash && data.worktrees.trees.find(x => x.path === clash.paths.find(p => p !== t.path));
+  return split + '<div class="sn-dirty">' + (t.uncommitted == null ? "Git couldn’t read its files."
+    : t.uncommitted ? "<b>" + n(t.uncommitted) + (t.uncommitted === 1 ? " file" : " files") + " not committed</b>" : '<span class="th-soft">All committed</span>') + "</div>" +
+    (other ? `<div class="sn-clash">${esc(clash.file)} also changed in ${other.main ? "the main folder" : folder(other)}</div>` : "");
+}
+function treeName(t) {
+  return `<span class="sn-wt" title="${esc(t.path)}">${t.main ? "Main folder" : folder(t)}</span><div class="th-soft sn-path">${t.main ? slashes(tilde(t.path)) : holder(t)}</div>`;
+}
+function treeBranch(t, plans) {
+  if (!t.branch) return "No branch, at commit " + esc(t.head);
+  const plan = plans.find(b => b.repo_id === t.repo && b.branch === t.branch);
+  const name = '<span class="sn-code">' + esc(t.branch) + "</span>";
+  return (plan ? link(path("branches", t.repo, t.branch), name) : name) +
+    (plan?.goal ? `<div class="th-soft sn-goal" title="${esc(plan.goal)}">Plan: ${esc(plan.goal)}</div>` : "");
+}
+function treeAgent(t) {
+  if (!t.agent) return '<span class="th-soft">No agent in the last day</span>';
+  // A plain "agent" has no role to name, so the tool says who it is.
+  const name = ["agent","side session"].includes(t.agent.role) ? agentTool(t.agent.tool) || "An agent" : actor(t.agent.role, t.agent.tool) + " " + agentTool(t.agent.tool);
+  return (t.agent.active ? "<b>Working now</b>" : "Last here " + (t.agent.at ? duration(t.agent.at) + " ago" : "in the last day")) +
+    '<div class="th-soft">' + name + "</div>";
+}
+function removal(t) {
+  const reasons = [];
+  if (t.uncommitted == null) reasons.push("Git couldn’t read this folder.");
+  else if (t.uncommitted) reasons.push(count(t.uncommitted, "file") + " not committed. Git won’t remove the folder until " + (t.uncommitted === 1 ? "it’s" : "they’re") + " committed or thrown away.");
+  if (t.loose) reasons.push("Its commits are on no branch, so they’d be lost.");
+  const safe = treeState(t) === "safe";
+  const why = safe ? t.split && !t.split.ahead ? "Everything in it is already in " + esc(t.off) + "."
+    : t.branch ? (t.split?.ahead ? "Its " + count(t.split.ahead, "commit") + (t.split.ahead === 1 ? " stays" : " stay") + " on " + esc(t.branch) + "." : "Its branch keeps the commits.")
+    : "Its commits are on a branch." : reasons.join(" ");
+  return `<b>${safe ? "Safe to remove" : "Check first"}</b><div class="th-soft">${why}</div>` +
+    `<button type="button" class="th-btn th-btn--outline" data-action="copy" data-value="${esc(t.command)}" title="${esc(t.command)}">Copy the command</button>`;
+}
+function repoTrees(repoId, trees, plans) {
+  // Main folder first, then who is working now, then the most recent.
+  const inUse = trees.filter(t => t.main || t.agent).sort((a,b) => Number(b.main) - Number(a.main) ||
+    Number(!!b.agent?.active) - Number(!!a.agent?.active) || String(b.agent?.at || "").localeCompare(String(a.agent?.at || "")));
+  // Left over: grouped by the branch each split from, safe ones first in each group, as they're the quick ones.
+  const left = trees.filter(t => !t.main && !t.agent).sort((a,b) => String(a.off || "").localeCompare(String(b.off || "")) ||
+    Number(treeState(a) === "check") - Number(treeState(b) === "check") || a.path.localeCompare(b.path));
+  const safe = left.filter(t => treeState(t) === "safe");
+  const rows = list => join(list, t => `<tr data-tree="${esc(t.path)}"><td>${treeName(t)}</td><td>${treeBranch(t, plans)}</td><td>${treeAgent(t)}</td><td>${changes(t)}</td></tr>`);
+  const leftRow = t => `<tr data-tree="${esc(t.path)}"><td>${treeName(t)}</td><td>${treeBranch(t, plans)}</td><td>${changes(t, true)}</td><td>${removal(t)}</td></tr>`;
+  const leftRows = join([...new Set(left.map(t => t.off || ""))], from =>
+    `<tr class="sn-group"><th colspan="4" scope="colgroup">${from ? "Split from " + esc(from) : "Not split from another branch"}</th></tr>` +
+    join(left.filter(t => (t.off || "") === from), leftRow));
+  const leftTable = '<p class="sn-left-note">No agent worked in these in the last day. Removing one deletes the folder, not the branch.' +
+    (safe.length > 1 ? " " + btn("copy", "Copy the commands for all " + safe.length + " safe ones", "outline", safe.map(t => t.command).join("\n")) : "") + "</p>" +
+    table(["Worktree","Branch","Changes","Remove it?"], leftRows, [24,26,22,28]);
+  const label = count(left.length, "left-over worktree") + ": " + [safe.length && safe.length + " safe to remove", left.length - safe.length && (left.length - safe.length) + " to check first"].filter(Boolean).join(", ");
+  const linked = trees.filter(t => !t.main).length;
+  return sec(short(repoId) + " · " + (linked ? count(linked, "worktree") : "no worktrees"), '<div class="sn-trees">' +
+    table(["Worktree","Branch","Agent","Changes"], rows(inUse), [24,28,24,24]) +
+    (!left.length ? "" : left.length > 3 ? `<details class="sn-fold sn-left"><summary>${label}</summary>${leftTable}</details>`
+      : `<div class="sn-left"><h3>${label}</h3>${leftTable}</div>`) + "</div>");
+}
+function worktrees() {
+  const intro = head("Worktrees", "A worktree is an extra folder of a repo with its own branch, so several agents can work at once without touching each other’s files. See who works in each one, how far it is " + word("split") + " the branch it split from, and which are left over.");
+  return intro + region("worktrees", () => {
+    const trees = data.worktrees.trees || [], plans = data.branches || [];
+    if (!trees.length) return '<section class="th-empty"><div class="th-empty__text"><h2>No folders found.</h2><p>Tracehare Crew lists the folders of each repo it reads. Check ' +
+      link(path("settings","repos"),"which repos it reads") + ".</p></div>" + picture("sit") + "</section>";
+    const linked = trees.filter(t => !t.main), kinds = trees.map(treeState);
+    const now = kinds.filter(k => k === "now").length, recent = kinds.filter(k => k === "recent").length;
+    const safe = kinds.filter(k => k === "safe").length, check = kinds.filter(k => k === "check").length;
+    const clashes = data.worktrees.clashes || [];
+    const points = [
+      now ? (now === 1 ? "An agent is working in 1 folder right now." : "Agents are working in " + now + " folders right now.") + (recent ? " " + count(recent, "more folder") + " had one in the last day." : "")
+        : recent ? "No agent is working right now. " + count(recent, "folder") + " had one in the last day." : "No agent worked in any of these folders in the last day.",
+      safe + check ? count(safe + check, "worktree") + " had no agent in the last day: " + [safe && safe + " safe to remove", check && check + " to check first"].filter(Boolean).join(", ") + "."
+        : linked.length ? "Every worktree had an agent in the last day." : "",
+      clashes.length ? (clashes.length === 1 ? "Two agents changed the same file. See below." : clashes.length + " pairs of agents changed the same file. See below.")
+        : now > 1 ? "No two working agents changed the same file." : "",
+    ].filter(Boolean);
+    const repos = [...new Set(trees.map(t => t.repo))];
+    const of = r => trees.filter(t => t.repo === r);
+    // Repos where agents work now come first, then recent work, then the most worktrees.
+    const rank = r => [of(r).some(t => t.agent?.active), of(r).some(t => t.agent), of(r).length].map(Number);
+    repos.sort((a,b) => { const x = rank(a), y = rank(b); return y[0]-x[0] || y[1]-x[1] || y[2]-x[2] || a.localeCompare(b); });
+    const lone = repos.filter(r => of(r).every(t => t.main && !t.agent));
+    return `<ul class="sn-points sn-wt-sum">${join(points, p => "<li>" + p + "</li>")}</ul>` + warnings() +
+      join(repos.filter(r => !lone.includes(r)), r => repoTrees(r, of(r), plans)) +
+      (lone.length ? `<p class="sn-lone">No worktrees, only the main folder: ${lone.map(short).join(", ")}.</p>` : "");
   });
-  return sec("Worktrees · " + trees.filter(t => !t.main).length + ", plus main checkouts",
-    table(["Worktree","Branch","Agent","Changes",mainOnly ? "Behind main" : "Behind default branch"],rows,[22,20,18,22,18]) +
-    ((left, show) => join(left.slice(0, 2), show) + (left.length > 2 ? `<details class="sn-fold"><summary>Show ${left.length - 2} more leftover ${left.length === 3 ? "worktree" : "worktrees"}</summary>${join(left.slice(2), show)}</details>` : ""))(trees.filter(t => t.command), t => {
-      const left = [t.uncommitted && count(t.uncommitted,"uncommitted file"), t.ahead && count(t.ahead,"commit") + " outside " + esc(t.base)].filter(Boolean);
-      return `<section class="sn-warning"><b>${folder(t)} was left with ${left.join(" and ")}.</b>
-        <p>No agent activity was recorded here in the last 24 hours. ${t.behind ? "It is " + count(t.behind,"commit") + " behind " + esc(t.base) + ". " : ""}Check whether the changes are still needed before removing the worktree.${t.uncommitted ? " Git refuses to remove a worktree with uncommitted changes." : ""}</p>
-        <p class="sn-code">${esc(t.command)}</p>${btn("copy","Copy the command","outline",t.command)}</section>`;
-    }), "Where each agent works. Lessons for a repo reach all its worktrees.");
 }
 function branches() {
   const p = data.plan;
@@ -1461,16 +1553,19 @@ function branches() {
     const trees = data.worktrees?.trees || [];
     const rows = join(data.branches || [],b => {
       const n = trees.filter(t => t.repo === b.repo_id && t.off === b.branch).length;
+      // Where the branch is checked out, so a plan and its folder can be found from each other.
+      const here = trees.find(t => t.repo === b.repo_id && t.branch === b.branch);
+      const where = [here && "In " + (here.main ? "the main folder" : "the " + folder(here) + " worktree"), n && count(n,"worktree") + " split from it"].filter(Boolean).join(" · ");
       // With every repo showing, five rows called "main" don't tell you which is which, so the repo leads.
       const name = (repo ? "" : esc(short(b.repo_id)) + " / ") + esc(b.branch);
       return `<tr><td>${link(path("branches",b.repo_id,b.branch),'<span class="sn-code">' + name + '</span>')}
-        <div class="th-soft">${n ? count(n,"worktree") + " started from this branch" : ""}</div></td>
+        <div class="th-soft">${where ? link("worktrees",where) : ""}</div></td>
         <td>${esc(b.goal || "No goal recorded yet.")}</td><td>${b.note_at ? ([author(b.who, b.tool),agentTool(b.tool)].filter(Boolean).join(" ") || "Tracehare Crew") + " · " + when(b.note_at) + '<div class="th-soft">' + esc(b.text) + '</div>' : "No note recorded yet."}</td></tr>`;
     });
     return head("Branches","The plan agents keep for each branch. To change one, tell an agent.") +
       region("branches", () => rows ? '<div class="sn-sec">' + table(["Branch","Goal","Last note"],rows,[26,44,30]) + '</div>' :
         '<section class="th-empty"><div class="th-empty__text"><h2>No branch plans yet.</h2><p>A plan starts when an agent leaves its first note on a branch.</p></div>' + picture("sit") + '</section>') +
-      region("worktrees", () => warnings() + (trees.length ? worktreeTable(trees) : ""));
+      region("worktrees", () => warnings() + (trees.some(t => !t.main) ? '<p class="sn-more">' + link("worktrees","See all " + count(trees.filter(t => !t.main).length,"worktree") + ", who works in each, and which are left over") + "</p>" : ""));
   }
   const x = p.plan;
   const by = i => `<span class="sn-by">${[author(i.who, i.tool),agentTool(i.tool)].filter(Boolean).join(" ") || "Tracehare Crew"} · ${date(i.at || i.created_at,true)}</span>`;
@@ -1603,7 +1698,7 @@ async function askNow() {
     out.querySelector("#thinking")?.remove();
   }
 }
-const views = { home, agents, tasks, session, run, review, lessons, lesson, branches, connections, settings, ask };
+const views = { home, agents, tasks, session, run, review, lessons, lesson, branches, worktrees, connections, settings, ask };
 // Match stable siblings before changing text. An edit can insert a form without
 // replacing the sections below it, their open details, or a draft in another row.
 function update(root, html) {
@@ -1752,6 +1847,11 @@ function pageRequests() {
   }
   if (["home","agents"].includes(page) || page === "branches" && !id)
     jobs.worktrees = () => api("worktrees",{clashes:page === "branches" ? 0 : 1});
+  if (page === "worktrees") {
+    jobs.worktrees = () => api("worktrees");
+    // Only to link each branch to its plan; the page works without it.
+    jobs.branches = () => api("branches");
+  }
   if (page === "ask") {
     jobs.threads = () => api("threads");
     if (id) jobs.thread = () => api("thread",{id});
@@ -2253,7 +2353,8 @@ setInterval(tickChart,3000);
 setInterval(() => {
   if (document.hidden || busy || drafting() || !data.base) return;
   if (page === "run" && !data.run?.going) return;
-  if (!["home","agents","tasks","connections","run"].includes(page)) return;
+  // Worktrees too, so "Working now" stays true; Git's answers are kept for 30 s, so this reruns little.
+  if (!["home","agents","tasks","connections","run","worktrees"].includes(page)) return;
   void refresh(Object.keys(requests).filter(k => !states[k]?.loading && !states[k]?.failed), true).catch(error);
 }, 30000);
 </script></body></html>

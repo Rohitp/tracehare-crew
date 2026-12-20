@@ -61,15 +61,46 @@ it("lists main, detached and linked worktrees, separating committed, staged and 
   expect(await listWorktrees(join(root,"gone"))).toEqual([]);
 });
 
-it("uses the default branch and only flags inactive linked trees with remaining work",async () => {
+it("uses the default branch and offers to remove every linked tree no agent used in the last day",async () => {
   git(root,"branch","-m","master");
   writeFileSync(join(builder,file),"done");
   commit(builder);
   writeFileSync(join(root,file),"main edit");
   const {trees,clashes} = await worktrees(db,repo);
   expect(clashes).toEqual([]);
-  expect(trees.filter(t => t.command)).toMatchObject([{path:builder,base:"master",ahead:1,command:"git worktree remove '" + builder.replace("'","'\\''") + "'"}]);
+  // The command names the main folder, so it works from any folder.
+  expect(trees.filter(t => t.command)).toMatchObject([
+    {path:builder,base:"master",ahead:1,off:"master",split:{ahead:1,behind:0},command:"git -C " + root + " worktree remove '" + builder.replace("'","'\\''") + "'"},
+    {path:fixer,off:"master",split:{ahead:0,behind:0},command:removeCommand(fixer,root)},
+  ]);
+  expect(trees.find(t => t.main)).toMatchObject({off:null,split:null,command:null});
   expect(removeCommand("/tmp/safe")).toBe("git worktree remove /tmp/safe");
+});
+
+it("compares a worktree with the branch it split from, and spots commits no branch holds",async () => {
+  // The main folder works on a branch; a worktree started from it is compared with it, not with main.
+  git(root,"switch","-qc","work");
+  writeFileSync(join(root,"work.ts"),"work");
+  commit(root);
+  const child = join(root,"..","child");
+  git(root,"worktree","add","-q","-b","child",child);
+  writeFileSync(join(child,"child.ts"),"child");
+  commit(child);
+  writeFileSync(join(root,"later.ts"),"later");
+  commit(root);
+  // A worktree with no branch whose new commit is on no branch would lose it.
+  git(fixer,"checkout","-q","--detach");
+  writeFileSync(join(fixer,"lost.ts"),"lost");
+  commit(fixer);
+  const {trees} = await worktrees(db,repo);
+  expect(trees.find(t => t.path === child)).toMatchObject({off:"work",split:{ahead:1,behind:1},loose:false});
+  // The builder is closer to main than to the main folder's branch, so it's compared with main.
+  expect(trees.find(t => t.path === builder)).toMatchObject({off:"main",split:{ahead:0,behind:0}});
+  expect(trees.find(t => t.path === fixer)).toMatchObject({branch:null,loose:true});
+  // The page gets when the agent was last there and whether it's working now.
+  await setNote(db,{repo_id:repo,branch:"child",who:"builder",worktree:"child",text:"Building",state:"working"});
+  const shown = await routes["GET /api/worktrees"]!(db,new URLSearchParams({repo}),{}) as {trees:{path:string,agent:unknown,command:string | null}[]};
+  expect(shown.trees.find(t => t.path === child)).toMatchObject({agent:{role:"builder",active:true,at:expect.any(String)},command:null});
 });
 
 it("matches nested session folders and sends a validated merge order to the coordinator",async () => {
@@ -138,7 +169,7 @@ it("leaves worktrees nobody works in out of clashes, ignores expired activity an
   const result = await worktrees(db,null);
   // The builder's worktree has no agent in the last day: it's a leftover, not a clash.
   expect(result.clashes).toEqual([]);
-  expect(result.trees.find(t => t.path === builder)?.command).toBe(removeCommand(builder));
+  expect(result.trees.find(t => t.path === builder)?.command).toBe(removeCommand(builder,root));
   expect(result.trees.find(t => t.path === fixer)?.command).toBeNull();
   expect(await worktrees(db,"another")).toEqual({trees:[],clashes:[]});
   const q = new URLSearchParams({clashes:"1"});

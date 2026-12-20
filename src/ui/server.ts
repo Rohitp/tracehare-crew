@@ -114,7 +114,7 @@ export const routes: Record<string, Handler> = {
     if (q.get("clashes") === "1") return { clashes };
     return { clashes, trees: result.trees.map(({ sha, committed, uncommitted, agent, ...tree }) => ({
       ...tree, committed: committed?.length ?? null, uncommitted: uncommitted?.length ?? null,
-      agent: agent && { role: agent.role, tool: agent.tool },
+      agent: agent && { role: agent.role, tool: agent.tool, at: agent.at, active: !!agent.active },
     })) };
   },
   "POST /api/clash": async (db, _q, b) =>

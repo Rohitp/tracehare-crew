@@ -77,6 +77,7 @@ Ask Tracehare Crew a question about your own work and it answers from everything
 - **Review:** suggested lessons, with the messages each came from. Keep, don't keep, edit the words, or skip. Lessons agents added themselves wait here for you to check.
 - **Lessons:** what your agents are told, when, and whether the problem has come back since.
 - **Branches:** the plan for each branch: goal, where it stands, next steps and decisions.
+- **Worktrees:** every extra folder of each repo (a git worktree) with its branch, the agent working there now or in the last day, how far it is ahead of or behind the branch it split from, and files not committed. Worktrees no agent used in the last day are marked safe to remove or to check first, with a command to copy.
 - **Connections:** which coding tools are connected, and how each one is told.
 - **Settings:** which LLM writes lessons, how many lessons are told every session, which repos are read, privacy and appearance.
 
