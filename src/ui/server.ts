@@ -34,6 +34,7 @@ import { syncCursor } from "../deliver/cursor.js";
 import { lessonFileMode, setLessonFile } from "../deliver/local-file.js";
 import { review, checkBudget, saveSuggestion } from "./review.js";
 import { apply, preview, dismiss, listProposals, proposeInstructions, undo } from "../propose/index.js";
+import { reviewTotal } from "../store/review-total.js";
 import { repoIdentity } from "../repo/identity.js";
 import { openDb } from "../store/db.js";
 import { addToOlder, applyEdit, combine, decide, dismissEdit, ensureRepo, getLesson, keywordsInUse, listLessons, waitingEdits } from "../store/lessons.js";
@@ -226,6 +227,7 @@ export const routes: Record<string, Handler> = {
     for (const l of others.slice(0, limit - out.length)) out.push(await lessonDetail(db, l.id));
     return out;
   },
+  "GET /api/review-total": async (db, q) => reviewTotal(db, q.get("repo") || null),
   "GET /api/keywords": async (db, q) => keywordsInUse(db, q.get("repo") || null),
   // A first wording for adding a suggestion to the older lesson it repeats. Nothing changes until the engineer saves it.
   "POST /api/fold-draft": async (db, _q, b) => {

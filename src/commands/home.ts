@@ -91,7 +91,7 @@ export async function homeData(db: Client, repo: string | null, session?: string
     stats: { told: Number(w.n), sessions: Number(w.s), cameBack: cameBack.length, costUsd: Number(c.priced) ? Number(c.cost) : null },
     lastToldAt: w.last ? String(w.last) : null,
     receipt: receiptOnce,
-    waiting: { count: waitingRows.length, top },
+    waiting: { count: (await (await import("../store/review-total.js")).reviewTotal(db, repo)).total, top },
     cameBack, carry,
   };
 }
@@ -116,7 +116,7 @@ export async function homeScreen(commandCount: number) {
   if (hl.state === "not-set-up" && !leftAlone("claude-code")) needs.push(["Tracehare Crew isn't set up on this machine, so agents aren't told anything.", "crew setup"]);
   else if (hl.state === "paused") needs.push(["Tracehare Crew is paused, so agents aren't told anything.", "crew resume"]);
   else if (hl.state === "problem") needs.push(["Tracehare Crew had a problem the last time a Claude Code agent called it.", "crew status"]);
-  if (h.waiting.count) needs.push([`${c.bold(`${plural(h.waiting.count, "new lesson")} to review.`)} Agents aren't told until you keep one.`, "crew ui"]);
+  if (h.waiting.count) needs.push([`${c.bold(`${plural(h.waiting.count, "suggestion")} waiting in Review.`)} Agents aren't told a suggested lesson until you keep it.`, "crew ui"]);
   if (h.cameBack.length) needs.push([`${plural(h.cameBack.length, "problem")} you kept a lesson for came back: “${h.cameBack[0]!.text}”${h.cameBack.length > 1 ? " and others" : ""}.`, "crew report"]);
   if (needs.length) for (const [what, cmd] of needs) out.push(`${mark.need()} ${what}`, `  ${next(cmd)}`);
   else out.push(`${mark.ok()} Nothing needs you.${repo ? "" : " Run crew inside a git repo to see that repo."}`);
