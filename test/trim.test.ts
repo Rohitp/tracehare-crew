@@ -62,7 +62,7 @@ describe("trim proposals", () => {
     const [p, ...rest] = trimProposals(repo, sessions);
     expect(rest).toEqual([]);
     expect(p).toMatchObject({ kind: "trim", key: "trim:npm test", title: "Show agents only what matters from `npm test`" });
-    expect(p!.why).toContain("ran 3 times in 2 session(s)");
+    expect(p!.why).toContain("ran 3 times in 2 sessions");
     expect(p!.payload.lesson).toContain(`sh ${TRIM_PATH} test -- npm test`);
     expect(await propose(db, p!)).toBe(true);
 
