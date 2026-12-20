@@ -1,3 +1,6 @@
+import { checkCounts, recentChecks } from "../learn/lesson-check.js";
+import { emptySearches, resolveSearch } from "./empty-searches.js";
+import { plain } from "./words.js";
 import { wordDiff } from "./word-diff.js";
 import { agentName } from "../actor.js";
 import { correctSession, recentSessions } from "./sessions.js";
@@ -26,7 +29,7 @@ import { defaultRoute, isPreference, similar, suggestKeyword, usefulKeyword, wor
 import { currentProvider, keyInfo, modelName, provider, providers, savedKey } from "../learn/keys.js";
 import { anthropicModel } from "../learn/api.js";
 import { changeKey, testDraft } from "../commands/key.js";
-import { crewEnv, home, saveSettings, settings } from "../config.js";
+import { crewEnv, home, isPaused, saveSettings, settings } from "../config.js";
 import { syncCursor } from "../deliver/cursor.js";
 import { lessonFileMode, setLessonFile } from "../deliver/local-file.js";
 import { review, checkBudget, saveSuggestion } from "./review.js";
@@ -65,7 +68,7 @@ async function lessonDetail(db: Client, id: string) {
   const toldTools=(await db.execute({sql:"SELECT DISTINCT tool FROM deliveries WHERE lesson_id=? AND outcome='sent'",args:[id]})).rows.map(r=>r.tool);
   const keptAt=(await db.execute({sql:"SELECT min(changed_at) at FROM lesson_versions WHERE lesson_id=? AND json_extract(snapshot,'$.status')='live'",args:[id]})).rows[0]?.at;
   const pendingEdit = !!(await db.execute({sql:"SELECT 1 FROM lesson_edits WHERE lesson_id=? AND status='waiting'", args:[id]})).rows.length;
-  return { ...l, youSaidThis: l.signal === "engineer_correction", toldTools, keptAt, pendingEdit, missing, worth: worthSentence(l as any, defaultRoute(l).route), preference: isPreference(l), defaults: defaultRoute(l), repo_short: shortRepo(l.repo_id), origin, evidence, triggers, suggested, similar: sim ? { id: sim.lesson.id, text: sim.lesson.text, plain: sim.lesson.plain, status: sim.lesson.status, score: sim.score, scope: sim.lesson.scope, repo_short: shortRepo(sim.lesson.repo_id), role: sim.lesson.role } : null };
+  return { ...l, checks: (await checkCounts(db, l.id)).get(l.id), youSaidThis: l.signal === "engineer_correction", toldTools, keptAt, pendingEdit, missing, worth: worthSentence(l as any, defaultRoute(l).route), preference: isPreference(l), defaults: defaultRoute(l), repo_short: shortRepo(l.repo_id), origin, evidence, triggers, suggested, similar: sim ? { id: sim.lesson.id, text: sim.lesson.text, plain: sim.lesson.plain, status: sim.lesson.status, score: sim.score, scope: sim.lesson.scope, repo_short: shortRepo(sim.lesson.repo_id), role: sim.lesson.role } : null };
 }
 
 /** Your first name for the sidebar: git's user.name, else your login on this Mac. */
@@ -158,6 +161,12 @@ export const routes: Record<string, Handler> = {
       ...l,
       added: l.added_by === "agent" ? await agentSource(db, id) : undefined,
       history,
+      moments: (await db.execute({
+        sql: "SELECT session,chunk_id,verdict,quote FROM lesson_checks WHERE lesson_id=? ORDER BY judged_at DESC LIMIT 5", args: [id],
+      })).rows.map(r => ({ ...r, quote: plain(String(r.quote)
+        // Quotes are exact text from the stored exchange, which marks speakers the way the log does.
+        .replace(/\s*\b(ENGINEER|AGENT|RAN|FILES): /g, (_m: string, who: string, at: number) =>
+          (at ? " · " : "") + ({ ENGINEER: "You", AGENT: "The agent", RAN: "Command", FILES: "Files" } as Record<string, string>)[who] + ": ")) })),
       sessionsTold: sessions.map((s) => ({
         ...s,
         returned: !["confused", "friction"].includes(l.signal || "") && !!s.returned,
@@ -170,6 +179,8 @@ export const routes: Record<string, Handler> = {
   "POST /api/review": async (db, _q, b) => review(db, b),
   "GET /api/preview": async (db, q) => preview(db, q.get("id") || ""),
   "GET /api/repos": async (db) => (await db.execute("SELECT r.id, (SELECT count(*) FROM lessons l WHERE l.repo_id=r.id AND l.status='proposed') + (SELECT count(*) FROM lesson_edits e JOIN lessons l ON l.id=e.lesson_id WHERE l.repo_id=r.id AND l.status='live' AND e.status='waiting') waiting, (SELECT count(*) FROM lessons l WHERE l.repo_id=r.id AND l.status='live') live FROM repos r ORDER BY live+waiting DESC, r.id")).rows,
+  "GET /api/empty-searches": (db,q) => emptySearches(db, q.get("repo") || null),
+  "POST /api/lessons/search": (db,_q,b) => resolveSearch(db,b),
   "GET /api/lessons": async (db, q) => {
     const repo = q.get("repo") || null;
     const status = q.get("status") || "proposed";
@@ -185,8 +196,9 @@ export const routes: Record<string, Handler> = {
           FROM lessons l WHERE status='live' AND (? IS NULL OR repo_id=? OR scope='global') ORDER BY sessions DESC,last_seen DESC`,
         args: [repo, repo],
       });
+      const counts = await checkCounts(db);
       return Promise.all(rows.rows.map(async ({ source, signal, seen, told, ...l }) => ({
-        ...l, origin: l.why ? undefined : await originOf(db, { id: String(l.id), source: String(source), signal: String(signal) }),
+        ...l, checks: counts.get(String(l.id)), origin: l.why ? undefined : await originOf(db, { id: String(l.id), source: String(source), signal: String(signal) }),
         tools: [...new Set([seen, told].filter(Boolean).join(",").split(",").filter(Boolean))],
       })));
     }
@@ -550,6 +562,7 @@ export const routes: Record<string, Handler> = {
     let bytes = 0; try { for (const f of readdirSync(home())) { try { const st = statSync(join(home(), f)); if (st.isFile()) bytes += st.size; } catch { /* gone */ } } } catch { /* no home yet */ }
     const shared = repo ? (await (await import("../deliver/team.js")).sharedIn(db, repo)).targets.size > 0 : false;
     return {
+      checkedSessions: await recentChecks(db), scansPaused: isPaused(),
       usage:(await db.execute({sql:"SELECT provider,count(*) calls,sum(cost_usd) cost,count(cost_usd) priced FROM llm_calls WHERE ts>=? GROUP BY provider",args:[new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString()]})).rows,
       lastTold: (await db.execute({sql: "SELECT tool,max(ts) at FROM deliveries WHERE outcome='sent' AND lesson_id IS NOT NULL AND (? IS NULL OR repo=?) GROUP BY tool", args:[repo,repo]})).rows,
       dials:Object.fromEntries((await db.execute("SELECT substr(key,6) repo,value FROM meta WHERE key GLOB 'dial:*'")).rows.map(r => [r.repo,r.value])),

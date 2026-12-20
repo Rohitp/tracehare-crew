@@ -1,3 +1,4 @@
+import { redactKeys } from "../learn/keys.js";
 import { agentName } from "../actor.js";
 import type { Client } from "@libsql/client";
 import { readFileSync } from "node:fs";
@@ -258,7 +259,7 @@ export async function callTool(db: Client, name: string, a: Args, embed: () => P
     }
     return out.join("\n\n");
   }
-  const session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CODEX_THREAD_ID ?? null;
+  const session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CODEX_THREAD_ID ?? process.env.CODEX_SESSION_ID ?? null;
   if (["check_answers", "claim_task", "task_note", "finish_task", "release_task"].includes(name)) {
     const here = repo && repoIdentity(process.cwd()) === repo;
     const branch = typeof a.branch === "string" && a.branch.trim() || (here && currentBranch(process.cwd())) || "main";
@@ -307,7 +308,7 @@ export async function callTool(db: Client, name: string, a: Args, embed: () => P
     if (!e) throw new Error("Tracehare Crew's local model isn't downloaded yet. Run \"crew learn --all-repos\" once in a terminal.");
     const { relatedText } = await import("../links/links.js");
     const text = await relatedText(db, String(a.about ?? ""), repo, e);
-    if (!text.startsWith("Found no")) found.push({ kind: "link", id: String(a.about ?? "").slice(0, 80) });
+    if (!text.startsWith("Found no")) found.push({ kind: "link", id: redactKeys(String(a.about ?? "")).slice(0, 80) });
     return text;
   }
   if (name === "get_week") return insightsText(await insightsData(db, repo, typeof a.days === "number" ? a.days : 7));
@@ -381,6 +382,7 @@ export async function callTool(db: Client, name: string, a: Args, embed: () => P
 /** What an agent asked, as the Activity page shows it: its words for a search, plain words for a lookup, never a bare id. */
 export function askedWords(name: string, a: Args): string {
   const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  if (name === "list_lessons") return a.waiting === true ? "Lessons waiting for review" : "Lessons";
   if (name === "open_results") { const n = Array.isArray(a.ids) ? a.ids.length : 1; return `Opened ${n} search match${n === 1 ? "" : "es"} in full`; }
   if (name === "review_lesson") return `${a.action === "keep" ? "Keep" : a.action === "dismiss" ? "Dismiss" : "Fold into an older lesson"} a suggested lesson${str(a.engineer_said) ? `, because the engineer said "${str(a.engineer_said).slice(0, 100)}"` : ""}`;
   if (name === "plan_note") return `${str(a.who) || "An agent"}${a.state && a.state !== "working" ? ` (${String(a.state)})` : ""}: ${str(a.text)}`;
@@ -451,8 +453,23 @@ export async function lessonsText(db: Client, repo: string | null, waitingOnly: 
   // New wording suggested for kept lessons, from later sessions: reviewed by the edit's id.
   const { waitingEdits } = await import("../store/lessons.js");
   const edits = await waitingEdits(db, repo);
+  for (const e of edits) found.push({ kind: "lesson", id: e.lesson_id });
   const editLine = (e: Awaited<ReturnType<typeof waitingEdits>>[number]) => `- [${e.id.slice(0, 8)}] edit to kept lesson [${e.lesson_id.slice(0, 8)}]\n  Now: ${e.before.slice(0, 400)}\n  After: ${e.text.slice(0, 400)}${e.why ? `\n  Why: ${e.why}` : ""}`;
   return [kept.length ? `KEPT (${kept.length}):\n${kept.map(line).join("\n")}` : "", edits.length ? `EDITS TO KEPT LESSONS WAITING FOR REVIEW (${edits.length}):\n${edits.map(editLine).join("\n")}` : "", waiting.length ? `WAITING FOR REVIEW (${waiting.length}):\n${waiting.map(line).join("\n")}` : ""].filter(Boolean).join("\n\n");
+}
+
+export async function loggedCall(db: Client, name: string, args: Args, embed: () => Promise<Embed | null>, client: string) {
+  name = ALIASES[name] ?? name;
+  const found: Found = [], t0 = Date.now();
+  let answer: string, failed = false;
+  try { answer = await callTool(db, name, args, embed, found, client); }
+  catch (e) { failed = true; answer = `Error: ${redactKeys(e instanceof Error ? e.message : String(e))}`; }
+  const repo = await resolveRepo(db, args).catch(() => null);
+  const here = repoIdentity(process.cwd());
+  await recordQuery(db, { repo, branch: repo && repo === here ? currentBranch(process.cwd()) : (typeof args.branch === "string" ? args.branch : null),
+    session: process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CODEX_THREAD_ID ?? process.env.CODEX_SESSION_ID ?? null,
+    tool: client, surface: name, query: askedWords(name, args), results: found.length, result_ids: found, ms: Date.now() - t0, answer });
+  return { content: [{ type: "text", text: failed ? answer.slice(7) : answer }], ...(failed ? { isError: true } : {}) };
 }
 
 type Msg = { jsonrpc: "2.0"; id?: number | string | null; method?: string; params?: any };
@@ -479,15 +496,8 @@ export async function serveMcp() {
       } else if (m.method === "ping") reply({});
       else if (m.method === "tools/list") reply({ tools: TOOLS });
       else if (m.method === "tools/call") {
-        const name = ALIASES[String(m.params?.name)] ?? String(m.params?.name), args = (m.params?.arguments ?? {}) as Args, found: Found = [], t0 = Date.now();
-        let answer: string;
-        try { answer = await callTool(db, name, args, embed, found, client); reply({ content: [{ type: "text", text: answer }] }); }
-        catch (e) { answer = `Error: ${e instanceof Error ? e.message : String(e)}`; reply({ content: [{ type: "text", text: answer.slice(7) }], isError: true }); }
-        // The log of agents' questions: what was asked, where, and what it found.
-        const repo = await resolveRepo(db, args).catch(() => null);
-        const here = repoIdentity(process.cwd());
-        const asked = askedWords(name, args);
-        await recordQuery(db, { repo, branch: repo && repo === here ? currentBranch(process.cwd()) : (typeof args.branch === "string" ? args.branch : null), session: process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CODEX_THREAD_ID ?? null, tool: client, surface: name, query: asked, results: found.length, result_ids: found, ms: Date.now() - t0, answer });
+        const result = await loggedCall(db, String(m.params?.name), m.params?.arguments ?? {}, embed, client);
+        reply(result);
       } else send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: `Unknown method ${m.method}` } });
     } catch (e) { send({ jsonrpc: "2.0", id: m.id, error: { code: -32603, message: e instanceof Error ? e.message : String(e) } }); }
   }

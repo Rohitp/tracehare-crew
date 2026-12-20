@@ -1,5 +1,6 @@
 import type { Client } from "@libsql/client";
 import { randomUUID } from "node:crypto";
+import { redactKeys } from "../learn/keys.js";
 import { redact } from "../privacy/redact.js";
 
 /**
@@ -44,7 +45,7 @@ export async function recordQuery(db: Client, q: Omit<QueryRow, "id" | "ts" | "q
   try {
     await db.execute({
       sql: "INSERT INTO agent_queries (id,ts,repo,branch,session,tool,surface,query,results,result_ids,ms,answer) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-      args: [randomUUID(), new Date().toISOString(), q.repo, q.branch, q.session, q.tool, q.surface, redact(q.query).slice(0, 300), q.results, JSON.stringify(q.result_ids.slice(0, 40)), Math.round(q.ms), q.answer == null ? null : redact(q.answer).slice(0, ANSWER_KEPT)],
+      args: [randomUUID(), new Date().toISOString(), q.repo, q.branch, q.session, q.tool, q.surface, redact(redactKeys(q.query)).slice(0, 300), q.results, JSON.stringify(q.result_ids.slice(0, 40)), Math.round(q.ms), q.answer == null ? null : redact(redactKeys(q.answer)).slice(0, ANSWER_KEPT)],
     });
   } catch { /* never let the log break an answer */ }
 }

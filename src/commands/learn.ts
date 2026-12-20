@@ -199,6 +199,12 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; noReview?:
     if (!opts.auto && (r.added || archived)) console.log(`Stored ${r.added} exchange(s) from ${r.sessions} session(s) for "crew recall"${archived ? `, and kept a compressed copy of ${archived} log(s)` : ""}.`);
   } catch (e) { if (!opts.auto) console.log(`Couldn't store sessions this time: ${e instanceof Error ? e.message : String(e)}`); }
   const runner = writer ? pickRunner("background") : null;
+  if (runner && !isPaused()) {
+    try {
+      const { checkLessons } = await import("../learn/lesson-check.js");
+      await checkLessons(db, repos.flatMap(repo => scan.byRepo.get(repo)!), runner);
+    } catch { /* A failed check must not interrupt the scan. */ }
+  }
   // A plain-English line and likely questions for each lesson, for the person and for search.
   if (runner) {
     try { const n = await fillExplanations(db, runner, embed); if (n && !opts.auto) console.log(`Wrote plain-English summaries for ${n} lesson(s).`); }
