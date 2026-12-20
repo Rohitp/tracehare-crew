@@ -1,25 +1,12 @@
 # Tracehare Crew
 
-**Your coding agents forget everything between sessions. Teach them once, and it becomes second nature.**
+A new coding-agent session doesn't know what you told the last one. Tracehare Crew reads your Claude Code, Codex, Cursor and Antigravity sessions on this machine, finds the things you keep telling your agents, and, once you keep them as lessons, tells the next agent.
 
-Tracehare Crew reads your past Claude Code, Codex, Cursor and Antigravity sessions, notices what you keep teaching your agents, and tells them at the right moment, so you stop repeating yourself.
+For example: if you've told an agent three times to run the tests with `pnpm test`, not `npm test`, Crew suggests a lesson and shows you the three messages it came from. You keep it, and agents are told it when a session starts.
 
-Run `crew setup --yes` to reconnect your tools with your saved choices. If the hook commands change, open `/hooks` in Codex and trust the Crew entries.
+It also keeps your past sessions searchable, writes a short note of where each session left off for the next one, and keeps a plan for each branch.
 
-On the first normal command, Crew backs up your database and moves your data to `~/.tracehare-crew`. The old path points there so existing hooks keep working. If both folders already exist, Crew uses the new one and leaves the old one alone.
-
-## Try it
-
-From this checkout on macOS or Linux, with Node 22 or later and pnpm installed, run
-
-```sh
-pnpm install --frozen-lockfile
-pnpm build
-npm link
-crew setup
-```
-
-Setup shows which coding tools it found and lets you choose which ones to connect. After it scans your sessions, you can review the lessons it found and keep the ones you want your agents to use. See [Install](#install) for the full setup and prerequisites.
+To try it, see [Install](#install). It takes about 3 minutes.
 
 ## What it does
 
@@ -50,7 +37,7 @@ It also proposes changes to what your agents read, each one waiting for you to a
 
 - **Where tokens go.** `crew insights` lists the commands and file reads that showed agents the most output: runs, tokens, repeats, whether the agent used it, and an estimated cost that counts the prompt cache re-reading it on every later turn.
 - **What each fix saved.** `crew report` compares an applied trim's output per run before and after, in tokens and money, and says when agents skip it or keep opening the full output anyway.
-- **Which lessons worked.** `crew report` opens with one line ("12 kept. 9 worked. 2 came back. 1 too early to tell."), counts a lesson as worked only after 3 sessions since it was kept, and flags stale lessons: ones naming a file or script that's gone, or that agents were told and the problem came back anyway. `crew report --page` writes the same as one HTML page to send someone, with its method and its misses.
+- **Which lessons worked.** `crew report` opens with one line: how many kept lessons haven't seen their problem again, how many came back, and how many are too early to tell. A lesson needs 3 sessions since it was kept before it counts. That isn't proof the lesson caused it: some of those sessions may not have touched the problem. It also flags stale lessons: ones naming a file or script that's gone, or that agents were told and the problem came back anyway. `crew report --page` writes the same as one HTML page to send someone, with its method and its misses.
 
 ## Lessons for your team
 
@@ -60,7 +47,7 @@ It also proposes changes to what your agents read, each one waiting for you to a
 
 Tracehare Crew learns from work you don't steer, too: Claude Code subagents, Claude Code agent teams, and Antigravity agent swarms (a builder, a reviewer, a checker and qa, each in its own worktree, posting to a shared board).
 
-- **Runs.** Sessions, subagents and worktrees that worked together become one workflow run, each part with a role. A run records, per role, the time, tokens and estimated cost at list price, the commands and failures, and every handoff between roles: approvals, work sent back, and fixes made after approval. `crew runs` shows them, and the page shows findings your Claude writes about each run. A session that starts other sessions in the Claude desktop app, or sends instructions to several agents, shows as the **coordinator**, and each session it started shows under the name it was given (such as `m10-foundations`).
+- **Runs.** When agents work together (a session that starts others, subagents, or agents in separate worktrees), Crew groups them into one run and gives each one a role, such as builder or reviewer. A run records, per role, the time, tokens and estimated cost at list price, the commands and failures, and every handoff between roles: approvals, work sent back, and fixes made after approval. `crew runs` shows them, and the page shows findings your Claude writes about each run. A session that starts other sessions in the Claude desktop app, or sends instructions to several agents, shows as the **coordinator**, and each session it started shows under the name it was given (such as `m10-foundations`).
 - **Agents correcting agents.** When a reviewer sends a builder's work back, or the builder fixes something after it was approved, that becomes a suggested lesson for the role that missed it: the builder ("check edge cases before marking a milestone done"), and the reviewers that approved it ("test malformed input before approving").
 - **Lessons per role.** A role's lesson is told only to that role: a Claude Code subagent by its type, an agent by the worktree it works in.
 - **Did it work?** For each role lesson, Tracehare Crew compares the runs before it was kept with the runs since, and says whether the role's problems went down, or whether the lesson never reached it. `crew report` shows it.
@@ -82,11 +69,18 @@ Ask Tracehare Crew a question about your own work and it answers from everything
 
 ## What it looks like
 
-`crew ui` opens one page in your browser, **"What your agents know"**:
+`crew ui` opens a page in your browser. The menu on the left has:
 
-- **Suggested from your sessions:** add a suggestion, or dismiss it.
-- **Your lessons:** an on/off switch each. Off means agents aren't told it.
-- **Settings:** whether Tracehare Crew speaks up only when a session starts, or mid-task too.
+- **Home:** what needs you now, the agents working, and recent sessions.
+- **Agents:** who is working, what each did in the last 3 hours, and questions agents asked you, which you can answer there.
+- **Tasks:** work that several agents split up and took one piece each of. Empty unless agents work together.
+- **Review:** suggested lessons, with the messages each came from. Keep, don't keep, edit the words, or skip. Lessons agents added themselves wait here for you to check.
+- **Lessons:** what your agents are told, when, and whether the problem has come back since.
+- **Branches:** the plan for each branch: goal, where it stands, next steps and decisions.
+- **Connections:** which coding tools are connected, and how each one is told.
+- **Settings:** which LLM writes lessons, how many lessons are told every session, which repos are read, privacy and appearance.
+
+The box at the top asks Tracehare Crew about your work.
 
 In Claude Code, a side panel shows what Tracehare Crew told your agent in this session, and why. `crew setup` adds it; open it in a new session with `/crew`. To add it by hand from GitHub instead:
 
@@ -118,11 +112,7 @@ claude plugin install crew-panel@tracehare-crew
 
 One command sets it up. It finds your coding tools, reads your past sessions, and shows you what you've been teaching your agents. About 3 minutes.
 
-Use the source checkout until the package is published. After setup, run `crew` with no arguments to see what needs you.
-
-Older hooks can still run `muninn`. It does the same thing as `crew`.
-
-**From source**, for contributors. Needs git and pnpm (`corepack enable` sets it up).
+Use the source checkout until the package is published. You need git and pnpm (`corepack enable` sets pnpm up).
 
 ```sh
 git clone https://github.com/Rohitp/tracehare-crew.git && cd tracehare-crew
@@ -130,7 +120,7 @@ corepack enable && pnpm install && pnpm build
 npm link && crew setup
 ```
 
-`npm link` puts the `crew` command on your PATH.
+`npm link` puts the `crew` command on your PATH. Setup shows which coding tools it found and lets you choose which to connect. After setup, run `crew` with no arguments to see what needs you.
 
 **You need**
 
@@ -185,6 +175,12 @@ After that you don't need any commands. Tracehare Crew reads new sessions on its
 
 Run `crew help` for the full list. Output follows a few rules: the answer comes first, anything you need to do ends with `Next:` and the exact command, every mark (✓ ! ✗ –) comes with words, and `NO_COLOR=1` turns colour off.
 
+## Upgrading from muninn
+
+Tracehare Crew used to be called muninn. The first `crew` command after upgrading backs up your database and moves your data to `~/.tracehare-crew`. The old folder points there, so hooks that still run `muninn` keep working: it does the same as `crew`. If both folders exist, Crew uses the new one and leaves the old one alone.
+
+Then run `crew setup --yes` to reconnect your tools with your saved choices. If the hook commands changed, open `/hooks` in Codex and trust the Crew entries.
+
 ## When your Claude runs out of usage
 
 Tracehare Crew uses your own Claude Code (or Codex) for its AI steps. When that runs out of usage or credits, Tracehare Crew notices what it said, pauses its AI steps until the reset time it gave (or for an hour), and says so at the top of `crew ui` and in `crew status`. Paused: writing new lessons, handoffs and plan updates, PR notes, run findings and Ask. Still working: agents are told the lessons you kept, history search, and lessons from things you said word for word more than once. When it's back, the next scan catches up on handoffs it missed. On the page you can **Try again now**, or switch AI steps to the other client if both are installed.
@@ -201,7 +197,7 @@ Early, and built for one person's daily use first. It works day to day with Clau
 - `docs/devlog.md`: decisions and findings along the way
 
 ```sh
-pnpm test        # 148 tests
+pnpm test
 pnpm typecheck
 ```
 
