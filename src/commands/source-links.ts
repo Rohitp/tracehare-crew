@@ -67,8 +67,10 @@ export async function withLinks(db: Client, sources: Source[], question = "") {
       : s.repo && s.branch ? ["branches",s.repo,s.branch] : ["branches"];
     const excerpt = s.kind === "session" ? s.text
       .replace(/^ENGINEER: /gm,"You: ")
-      .replace(/^AGENT: /gm,() => agentName(null,s.tool) + ": ")
-      .replace(/^RAN: /gm,"Command: ").replace(/^FILES: /gm,"Files: ") : s.text;
+      .replace(/^AGENT: /gm,() => { const n = agentName(null,s.tool); return n.charAt(0).toUpperCase() + n.slice(1) + ": "; })
+      .replace(/^RAN: /gm,"Command: ").replace(/^FILES: /gm,"Files: ")
+      // Each speaker starts a line in the log; keep them apart once the snippet joins the lines.
+      .replace(/\n+(?=(?:You|Command|Files|[A-Z][^:\n]{0,40}agent): )/g," · ") : s.text;
     out.push({ ...s, text:sourceSnippet(excerpt,question), destination, links });
   }
   return out;

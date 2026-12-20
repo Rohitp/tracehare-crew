@@ -1247,7 +1247,7 @@ function warnings() {
     return `<section class="sn-warning"><div class="th-soft">${short(c.repo)} · ${esc(c.branch)}</div>
       <b>${cap(first)} and ${second} both changed <span class="sn-code">${esc(c.file)}</span>${c.count > 1 ? " and " + count(c.count - 1,"other file") : ""}.</b>
       <p>${status} Merging both may clash.</p>
-      ${c.checked ? '<p class="th-soft" role="status">Checked again. The changes still overlap.</p>' : ""}<div role="status">${sentOrders.has(c.id) || c.sent
+      ${c.checked ? `<p class="th-soft" role="status">${c.checked === "changed" ? "The files changed since this warning, so it wasn't dismissed. Look again and choose." : "Checked again. The changes still overlap."}</p>` : ""}<div role="status">${sentOrders.has(c.id) || c.sent
         ? `Sent. The coordinator agent will merge ${first}'s change, then ${second}'s.`
         : c.branch ? btn("merge-order",`Ask the coordinator agent to merge ${first}'s change first`,"outline",c.id)
         : "Can't record a decision because neither worktree has a branch."}</div>
@@ -1675,7 +1675,7 @@ async function act(k, v, el) {
     const w = data.worktrees, c = w.clashes.find(c => c.id === v);
     const result = await post("clash",{repo:c.repo,pair:c.pair,id:v,dismiss:k === "dismiss-clash"});
     if (token !== epoch) return;
-    if (result.clash) result.clash.checked = true;
+    if (result.clash) result.clash.checked = k === "dismiss-clash" ? "changed" : true;
     w.clashes = w.clashes.flatMap(x => x !== c ? [x] : result.clash ? [result.clash] : []);
     w.resolved = result.resolved ? [c] : [];
     render();
