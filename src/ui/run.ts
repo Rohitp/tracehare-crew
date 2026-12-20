@@ -10,7 +10,7 @@ import { roleEffects } from "../workflow/effect.js";
 import { activity, timeline as agentTimeline } from "./timeline.js";
 import { plain, presence, questions, roleName } from "./board.js";
 
-type Step = { at: string; session: string; text: string; until?: string; times?: number; failed?: number };
+type Step = { at: string; session: string; text: string; until?: string; times?: number; failed?: number; repeats?: Step[] };
 type Segment = { start: number; end: number; kind: "wait" | "work" | "back" | "sub" | "tick" };
 const time = Date.parse;
 const verbs = { started: "Started", handoff: "Handed work to", approved: "Approved work from",
@@ -72,8 +72,12 @@ function timeline(s: RunSession, run: Run, events: LogEvent[]) {
       // The first line, cut short: the page says what ran, not the whole script.
       const first = plain(e.cmd).split("\n").find(l => l.trim())?.trim() ?? "";
       const cmd = first.length > 120 ? first.slice(0, 119) + "…" : first;
-      const step = command === cmd && command ? steps.at(-1)! : add(at, "");
-      command = cmd;
+      const step = command === e.cmd && command ? steps.at(-1)! : add(at, "");
+      command = e.cmd;
+      if (step.times) {
+        step.repeats ??= [{at:step.at, session:s.id, text:step.text}];
+        step.repeats.push({at, session:s.id, text:"Ran " + cmd + (e.failed ? " and it failed." : ".")});
+      }
       step.times = (step.times || 0) + 1;
       step.failed = (step.failed || 0) + Number(e.failed);
       step.text = `Ran ${cmd}` + (step.times > 1 ? ` ${step.times} times, ${step.failed} failed.` : e.failed ? " and it failed." : cmd.endsWith("…") ? "" : ".");
@@ -126,19 +130,13 @@ export async function runPage(db: Client, id: string, repo: string | null) {
     const path = [f.file, f.archive].find(p => typeof p === "string" && existsSync(p));
     if (path) files.set(String(f.session), String(path));
   }
-  const lanes = new Map<string,{role:string;tool:string;sub:boolean;steps:Step[];segments:Segment[]}>();
-  for (const s of r.sessions) {
-    const role = roleName(s.role);
-    const lane = lanes.get(role) || { role, tool:s.tool, sub:!!s.parent_session, steps:[] as Step[], segments:[] as Segment[] };
+  const lanes = r.sessions.map(s => {
     const events = eventsFor(s, files);
     const active = going && current.some(a => a.session === s.id);
     const latest = active ? events.filter(e => time(e.ts) <= time(end) && time(e.ts) > time(s.ended_at)).at(-1)?.ts : null;
-    const {steps, segments} = timeline(latest ? {...s, ended_at:latest} : s, r, events);
-    lane.steps.push(...steps);
-    lane.segments.push(...segments);
-    lanes.set(role,lane);
-  }
-  for (const lane of lanes.values()) lane.steps.sort((a,b) => time(a.at)-time(b.at));
+    return {role:roleName(s.role), tool:s.tool, sub:!!s.parent_session, start:s.started_at,
+      ...timeline(latest ? {...s, ended_at:latest} : s, r, events)};
+  });
   const records = (await db.execute({
     sql: `SELECT kind,text,who,tool,created_at FROM records WHERE repo_id=? AND removed_at IS NULL AND
           ((kind='correction' AND session IN (SELECT value FROM json_each(?))) OR
@@ -171,5 +169,5 @@ export async function runPage(db: Client, id: string, repo: string | null) {
   const chart = agentTimeline([r],going ? current : [],await activity(db,r.repo_id,from,to),from,to,going ? to : Date.now(),true);
   return { timeline:chart, repo:r.repo_id, branch:branch && plain(branch), start:r.started_at, end, going, tokensIn:r.tokens_in ?? 0, tokensOut:r.tokens_out ?? 0,
     cost:r.cost_usd, unpriced:r.cost_unpriced, agents:r.sessions.length, subs:r.sessions.filter(s => s.parent_session).length,
-    lanes:[...lanes.values()], problems, told, records, asks:await questions(db,r.repo_id,roles,r.started_at,end) };
+    lanes, problems, told, records, asks:await questions(db,r.repo_id,roles,r.started_at,end) };
 }

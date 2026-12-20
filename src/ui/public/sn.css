@@ -453,3 +453,8 @@ button.sn-working::before{content:attr(data-working);font:600 15px var(--font-bo
 .sn-task .sn-answer{max-width:640px}
 .sn-task input{background:var(--paper);color:var(--ink);border:2px solid var(--ink);font:inherit;padding:6px;max-width:100%}
 .sn-thread li{white-space:pre-wrap}
+
+#target{width:100%;box-sizing:border-box}
+#kept-list{max-height:18rem;overflow:auto;border:2px solid var(--ink)}
+#kept-list [aria-selected=true]{box-shadow:inset 4px 0 var(--ink)}
+#kept-list .is-active,#kept-list .sn-row:hover{background:var(--band);cursor:pointer;outline:1px solid var(--ink);outline-offset:-1px}

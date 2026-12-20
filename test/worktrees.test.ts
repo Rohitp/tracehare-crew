@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { unlinkSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { deliver } from "../src/deliver/hook.js";
@@ -11,7 +11,7 @@ import { openDb } from "../src/store/db.js";
 import { createLesson, ensureRepo } from "../src/store/lessons.js";
 import { record } from "../src/store/records.js";
 import { routes } from "../src/ui/server.js";
-import { worktrees } from "../src/ui/worktrees.js";
+import { checkClash, worktrees } from "../src/ui/worktrees.js";
 import { tmp, useHome, write } from "./helpers.js";
 
 let db: Awaited<ReturnType<typeof openDb>>, root: string, repo: string, builder: string, fixer: string;
@@ -174,4 +174,36 @@ it("doesn't call history two worktrees share a clash, only what each changed sin
   vi.spyOn(Date,"now").mockReturnValue(later);
   expect((await worktrees(db,repo)).clashes).toMatchObject([{file:"builder.ts",count:1}]);
   vi.restoreAllMocks();
+});
+
+it("remembers a dismissal across connections, checks every shared file and resolves immediately",async () => {
+  for (const [cwd,branch] of [[builder,"topic"],[fixer,"fix"]] as const) {
+    writeFileSync(join(cwd,file),"first");
+    writeFileSync(join(cwd,"z.ts"),"second");
+    await setNote(db,{repo_id:repo,branch,who:branch,text:"Checking",state:"working"});
+  }
+  const first = (await worktrees(db,repo)).clashes[0]!;
+  expect(await checkClash(db,repo,first.pair,first.id,true)).toEqual({dismissed:true});
+  db.close();
+  db = await openDb();
+  writeFileSync(join(builder,"unrelated"),"third");
+  expect((await worktrees(db,repo,true)).clashes).toEqual([]);
+  writeFileSync(join(fixer,"z.ts"),"updated second file");
+  const next = (await worktrees(db,repo)).clashes[0]!;
+  expect(next.id).not.toBe(first.id);
+  expect(await checkClash(db,repo,first.pair,first.id,true)).toMatchObject({clash:{id:next.id}});
+  git(builder,"restore",file);
+  unlinkSync(join(builder,"z.ts"));
+  expect(await checkClash(db,repo,next.pair,next.id,false)).toEqual({resolved:true});
+  expect((await worktrees(db,repo)).clashes).toEqual([]);
+});
+
+it("keeps finished runs out of live warnings", async () => {
+  const at = new Date().toISOString();
+  const sessions = [builder,fixer].map((cwd,i) => {
+    writeFileSync(join(cwd,file),"changed");
+    return {id:String(i),branch:i ? "fix" : "topic",role:"builder",tool:"codex",ended_at:at};
+  });
+  await db.execute({sql:"INSERT INTO runs VALUES ('ended',?,?,?,0,?)",args:[repo,at,at,JSON.stringify({sessions})]});
+  expect((await worktrees(db,repo)).clashes).toEqual([]);
 });

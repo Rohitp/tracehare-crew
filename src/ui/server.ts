@@ -1,3 +1,4 @@
+import { wordDiff } from "./word-diff.js";
 import { agentName } from "../actor.js";
 import { correctSession, recentSessions } from "./sessions.js";
 import { agentSource, routes as recordRoutes } from "./routes-records.js";
@@ -6,7 +7,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { userInfo } from "node:os";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { askData, originOf, shortRepo } from "../commands/ask.js";
+import { askData, originOf, shortRepo, sourceSnippet } from "../commands/ask.js";
 import { askInThread, deleteThread, getThread, listThreads } from "../commands/answer.js";
 import { logFile, withLinks } from "../commands/source-links.js";
 import { homeData } from "../commands/home.js";
@@ -28,7 +29,7 @@ import { changeKey, testDraft } from "../commands/key.js";
 import { crewEnv, home, saveSettings, settings } from "../config.js";
 import { syncCursor } from "../deliver/cursor.js";
 import { lessonFileMode, setLessonFile } from "../deliver/local-file.js";
-import { review,checkBudget } from "./review.js";
+import { review, checkBudget, saveSuggestion } from "./review.js";
 import { apply, preview, dismiss, listProposals, proposeInstructions, undo } from "../propose/index.js";
 import { repoIdentity } from "../repo/identity.js";
 import { openDb } from "../store/db.js";
@@ -39,7 +40,7 @@ import { fileURLToPath } from "node:url";
 
 // Read on every request, so an edited page shows on the next load without a restart.
 const PAGE_PATH = join(dirname(fileURLToPath(import.meta.url)), "public", "index.html");
-const page = () => readFileSync(PAGE_PATH, "utf8").replace("/* agentName */", () => agentName.toString());
+const page = () => readFileSync(PAGE_PATH, "utf8").replace("/* agentName */", () => agentName.toString() + "\n" + wordDiff.toString());
 // Changes whenever this process starts, so an open tab can tell the server restarted with new code.
 const BOOT = randomBytes(6).toString("hex");
 const pageHash = () => createHash("sha1").update(page()).digest("hex").slice(0, 12);
@@ -110,6 +111,8 @@ export const routes: Record<string, Handler> = {
       agent: agent && { role: agent.role, tool: agent.tool },
     })) };
   },
+  "POST /api/clash": async (db, _q, b) =>
+    (await import("./worktrees.js")).checkClash(db,b.repo,b.pair,b.id,b.dismiss === true),
   "POST /api/merge-order": async (db, _q, body) => (await import("./worktrees.js")).mergeOrder(db, String(body.repo || ""), String(body.id || "")),
   "GET /api/recent": (db, q) => recentSessions(db, q.get("repo") || null),
   "POST /api/sessions/:id/wrong": (db, q, body) => correctSession(db, q.get("id")!, body),
@@ -161,6 +164,9 @@ export const routes: Record<string, Handler> = {
       })),
     };
   },
+  "GET /api/kept-options": async db =>
+    (await db.execute("SELECT id,text,repo_id,scope FROM lessons WHERE status='live' ORDER BY updated_at DESC")).rows,
+  "POST /api/review-words": async (db, _q, b) => saveSuggestion(db, b),
   "POST /api/review": async (db, _q, b) => review(db, b),
   "GET /api/preview": async (db, q) => preview(db, q.get("id") || ""),
   "GET /api/repos": async (db) => (await db.execute("SELECT r.id, (SELECT count(*) FROM lessons l WHERE l.repo_id=r.id AND l.status='proposed') + (SELECT count(*) FROM lesson_edits e JOIN lessons l ON l.id=e.lesson_id WHERE l.repo_id=r.id AND l.status='live' AND e.status='waiting') waiting, (SELECT count(*) FROM lessons l WHERE l.repo_id=r.id AND l.status='live') live FROM repos r ORDER BY live+waiting DESC, r.id")).rows,
@@ -212,7 +218,7 @@ export const routes: Record<string, Handler> = {
   // A first wording for adding a suggestion to the older lesson it repeats. Nothing changes until the engineer saves it.
   "POST /api/fold-draft": async (db, _q, b) => {
     const l = await getLesson(db, String(b.id ?? "")); const older = await getLesson(db, String(b.into ?? ""));
-    if (!l || !older) throw new Error("No lesson with that id.");
+    if (!l || older?.id !== b.into || older?.status !== "live") throw new Error("Choose a kept lesson.");
     const runner = pickRunner("background");
     if (!runner?.runAsync) return { text: older.text, drafted: false };
     const { buildFoldPrompt, parseFold } = await import("../learn/fold.js");
@@ -369,11 +375,28 @@ export const routes: Record<string, Handler> = {
     const repo = q.get("repo");
     return (await db.execute({ sql: `SELECT id,repo_id,branch,session,tool,created_at,text FROM handoffs ${repo ? "WHERE repo_id=?" : ""} ORDER BY created_at DESC LIMIT 30`, args: repo ? [repo] : [] })).rows;
   },
-  "GET /api/ask": async (db, q) => askData(db, q.get("q") ?? "", q.get("repo") || null, { includeWaiting: true, embed: await embed().catch(() => undefined) }),
+  "GET /api/ask": async (db, q) => {
+    const question = q.get("q") ?? "";
+    const hits = await askData(db, question, q.get("repo") || null, { includeWaiting: true, embed: await embed().catch(() => undefined) });
+    return hits.map(h => ({...h, text:sourceSnippet(h.text,question)}));
+  },
+  "GET /api/session": async (db,q) => {
+    const session = q.get("id") ?? "", source = q.get("source") ?? "";
+    const exchange = (await db.execute({
+      sql:"SELECT ts,tool,text FROM chunks WHERE session=? ORDER BY id=? DESC,seq DESC LIMIT 1",
+      args:[session,source],
+    })).rows[0];
+    const run = (await db.execute({
+      sql:`SELECT r.id,r.repo_id FROM runs r, json_each(r.data,'$.sessions') s
+           WHERE json_extract(s.value,'$.id')=? ORDER BY (? BETWEEN r.started_at AND r.ended_at) DESC,r.ended_at DESC LIMIT 1`,
+      args:[session,exchange?.ts ?? null],
+    })).rows[0];
+    return {exchange,run};
+  },
   "POST /api/answer": async (db, _q, b) => {
     const runner = pickRunner("background");
     if (!runner) throw new Error("Choose an LLM in Settings in crew ui.");
-    try { const r = await askInThread(db, String(b.q ?? ""), b.repo || null, runner, await embed(), b.thread ? String(b.thread) : null); return { ...r.answer, sources: await withLinks(db, r.answer.sources), thread: r.thread }; }
+    try { const r = await askInThread(db, String(b.q ?? ""), b.repo || null, runner, await embed(), b.thread ? String(b.thread) : null); return { ...r.answer, sources: await withLinks(db, r.answer.sources, String(b.q ?? "")), thread: r.thread }; }
     finally { await saveUsage(db, runner, "answer"); }
   },
   // Opens a past session's log in Finder (or the file manager), so a source can be checked at its origin.
@@ -389,7 +412,7 @@ export const routes: Record<string, Handler> = {
   "GET /api/threads": async (db, q) => listThreads(db, q.get("repo") || null),
   "GET /api/thread": async (db, q) => {
     const t = await getThread(db, q.get("id") ?? ""); if (!t) throw new Error("That thread is gone.");
-    return { ...t, turns: await Promise.all(t.turns.map(async (u) => ({ ...u, sources: await withLinks(db, u.sources) }))) };
+    return { ...t, turns: await Promise.all(t.turns.map(async (u) => ({ ...u, sources: await withLinks(db, u.sources, u.q) }))) };
   },
   "POST /api/thread-delete": async (db, _q, b) => { await deleteThread(db, String(b.id ?? "")); return { ok: true }; },
   // "Is it helping?": each kept lesson's outcome, output trims, and repeated problems by day for the chart.
@@ -759,7 +782,7 @@ async function serveNow(args: string[], want: number) {
         if (!runner) throw new Error("Choose an LLM in Settings in crew ui.");
         const b = JSON.parse((await readBody(req)) || "{}");
         const r = await askInThread(db, String(b.q ?? ""), b.repo || null, runner, await embed(), b.thread ? String(b.thread) : null, line);
-        line({ stage: "done", ...r.answer, sources: await withLinks(db, r.answer.sources), thread: r.thread });
+        line({ stage: "done", ...r.answer, sources: await withLinks(db, r.answer.sources, String(b.q ?? "")), thread: r.thread });
       } catch (e) { line({ stage: "error", error: e instanceof Error ? e.message : String(e) }); }
       finally {
         clearTimeout(timer);

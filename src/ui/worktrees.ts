@@ -1,16 +1,17 @@
 import { ignoredRepos } from "../store/ignore.js";
 import { agentName } from "../actor.js";
 import type { Client } from "@libsql/client";
-import { basename, sep } from "node:path";
+import { basename, join, sep } from "node:path";
+import { lstat } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { liveAgents, NOTE_MS, rootsOf } from "../plan/live.js";
+import { liveAgents, ACTIVE_MS, NOTE_MS, rootsOf } from "../plan/live.js";
 import { spanOf } from "../logs/types.js";
 import { changedSince, listWorktrees, removeCommand, type Worktree } from "../repo/worktrees.js";
 import { insertRecord } from "../store/records.js";
 import { roleOf, type Run } from "../workflow/runs.js";
 import { plain, roleName } from "./board.js";
 
-type Activity = { at: string; role: string; tool: string };
+type Activity = { at: string; role: string; tool: string; active?: boolean };
 type Tree = Worktree & { repo: string; off: string | null; agent: Activity | null; command: string | null };
 type Change = { tree: Tree; dirty: boolean };
 
@@ -22,19 +23,30 @@ function warning(a: Change, b: Change, file: string) {
   const first = name(a.tree), second = name(b.tree);
   const label = (t: Tree) => t.agent && !["agent","side session"].includes(t.agent.role)
     ? agentName(t.agent.role, t.agent.tool) : t.main ? "the main checkout" : "the " + name(t) + " worktree";
-  const id = createHash("sha256").update(JSON.stringify([repo,target,a.tree.path,b.tree.path,file,first,second,a.dirty,b.dirty])).digest("hex");
-  return { id, repo, branch: target, file: plain(file), first: label(a.tree), second: label(b.tree), previousOrder: orderText({first: "the " + first, second: "the " + second}), firstDirty: a.dirty, secondDirty: b.dirty, paths: [a.tree.path, b.tree.path] };
+  return { repo, branch: target, file: plain(file), first: label(a.tree), second: label(b.tree), previousOrder: orderText({first: "the " + first, second: "the " + second}), firstDirty: a.dirty, secondDirty: b.dirty, paths: [a.tree.path, b.tree.path] };
 }
 
-export async function clashes(trees: Tree[]) {
-  // Only live worktrees: an agent worked there in the last day. Ones left behind show as leftovers instead.
-  const live = trees.filter(t => t.agent);
+const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
+export async function clashes(trees: Tree[], onlyPair?: string) {
+  // Shared files can occur in many pairs. Read their metadata once per scan.
+  const states = new Map<string, Promise<string | null>>();
+  function state(path: string) {
+    if (!states.has(path)) states.set(path, lstat(path, {bigint:true})
+      .then(s => String(s.mtimeNs) + ":" + s.size).catch(() => null));
+    return states.get(path)!;
+  }
+  // Keep recent activity for the checkout list, but only compare active agents.
+  const live = trees.filter(t => t.agent && t.agent.active !== false);
   // The default branch moving on isn't a clash: that's "behind main". Only its uncommitted changes count.
   const own = (t: Tree, other: Tree) => (t.branch && t.branch === t.base) || (t.sha && t.sha === other.sha) ? Promise.resolve([] as string[])
     : t.sha && other.sha ? changedSince(t.path, t.sha, other.sha) : Promise.resolve(null);
   // Submit independent comparisons together. The Git queue caps the process count.
   const pairs = live.flatMap((a, i) => live.slice(i + 1).filter(b => a.repo === b.repo).map(b => ({ a, b })));
   const result = await Promise.all(pairs.map(async ({ a, b }) => {
+    const sides = [a,b].sort((x,y) => x.path.localeCompare(y.path));
+    const pair = digest([a.repo,...sides.map(t => [t.path,t.branch])]);
+    if (onlyPair && onlyPair !== pair) return null;
     // Compare each side from where the two split, so history both share (the work branch they started from) isn't a clash.
     const [ac, bc] = await Promise.all([own(a, b), own(b, a)]);
     const aDirty = new Set(a.uncommitted), bDirty = new Set(b.uncommitted);
@@ -43,21 +55,27 @@ export async function clashes(trees: Tree[]) {
     if (!common.length) return null;
     // One decision covers the pair even when they share many files.
     const file = common[0]!;
-    return { ...warning({ tree: a, dirty: aDirty.has(file) }, { tree: b, dirty: bDirty.has(file) }, file), count: common.length };
+    const files = await Promise.all(common.map(async file => {
+      const metadata = await Promise.all(sides.map(t => state(join(t.path,file))));
+      return [file,...metadata];
+    }));
+    const id = digest([pair,files]);
+    return { id, pair, ...warning({ tree: a, dirty: aDirty.has(file) }, { tree: b, dirty: bDirty.has(file) }, file), count: common.length };
   }));
   return result.filter(c => c !== null);
 }
 
-async function forRepo(db: Client, repo: string): Promise<Tree[]> {
+async function forRepo(db: Client, repo: string, fresh: boolean): Promise<Tree[]> {
   const roots = await rootsOf(db, repo);
-  const trees = [...new Map((await Promise.all(roots.map(listWorktrees))).flat().map(t => [t.path,t])).values()];
+  const trees = [...new Map((await Promise.all(roots.map(root => listWorktrees(root,fresh)))).flat().map(t => [t.path,t])).values()];
   if (!trees.length) return [];
   const now = Date.now(), since = new Date(now - NOTE_MS).toISOString();
   const agents = new Map<string, Activity>();
-  const assign = (tree: Worktree | undefined, at: string, role: string, tool: string) => {
+  const assign = (tree: Worktree | undefined, at: string, role: string, tool: string, active = false) => {
     if (!tree || !at || at < since) return;
     const prev = agents.get(tree.path);
-    if (!prev || prev.at < at) agents.set(tree.path, { at, role: roleName(role), tool });
+    if (!prev || (active && !prev.active) || (active === prev.active && prev.at < at))
+      agents.set(tree.path, { at, role: roleName(role), tool, active });
   };
   const notes = (await db.execute({sql: "SELECT * FROM plan_notes WHERE repo_id=? AND at>=? ORDER BY at DESC",args:[repo,since]})).rows;
   const match = (folder: string | null, branch: string | null) =>
@@ -71,15 +89,24 @@ async function forRepo(db: Client, repo: string): Promise<Tree[]> {
     const t = byDepth.find(t => s.cwd === t.path || s.cwd.startsWith(t.path + sep));
     if (t) locations.set(s.id,t);
     const n = notes.find(n => n.session === s.id);
-    assign(t, live.find(l => l.session.id === s.id)?.last || spanOf(s).end, n ? String(n.who) : roleOf(s), s.tool);
+    const current = live.find(l => l.session.id === s.id);
+    assign(t, current?.last || spanOf(s).end, n ? String(n.who) : roleOf(s), s.tool, !!current);
+  }
+  // A stored run describes past work. Its last session activity supersedes older
+  // working notes, but a live log or a later note can start work again.
+  const runs = await db.execute({sql:"SELECT data FROM runs WHERE repo_id=? AND ended_at>=?",args:[repo,since]});
+  const ended = new Map<string,string>();
+  for (const r of runs.rows) for (const s of (JSON.parse(String(r.data)) as Run).sessions) {
+    if (s.ended_at > (ended.get(s.id) ?? "")) ended.set(s.id,s.ended_at);
+    if (!s.parent_session) assign(locations.get(s.id) ?? match(s.worktree,s.branch),s.ended_at,s.role,s.tool);
   }
   for (const n of notes) {
     const tree = locations.get(String(n.session)) ?? match(n.worktree as string, n.branch as string);
-    assign(tree, String(n.at), String(n.who), String(n.tool || ""));
+    const at = String(n.at);
+    const active = n.state === "waiting" || n.state === "blocked" ||
+      (n.state === "working" && now - Date.parse(at) <= ACTIVE_MS && at > (ended.get(String(n.session)) ?? ""));
+    assign(tree, at, String(n.who), String(n.tool || ""), active);
   }
-  const runs = await db.execute({sql:"SELECT data FROM runs WHERE repo_id=? AND ended_at>=?",args:[repo,since]});
-  for (const r of runs.rows) for (const s of (JSON.parse(String(r.data)) as Run).sessions)
-    if (!s.parent_session) assign(locations.get(s.id) ?? match(s.worktree,s.branch),s.ended_at,s.role,s.tool);
   return trees.map(t => {
     const agent = agents.get(t.path) ?? null;
     // Git lists checkouts, not branch ancestry. Prefer the shared branch named in an agent note.
@@ -91,11 +118,14 @@ async function forRepo(db: Client, repo: string): Promise<Tree[]> {
   });
 }
 
-export async function worktrees(db: Client, repo: string | null) {
+export async function worktrees(db: Client, repo: string | null, fresh = false, onlyPair?: string) {
   const ids = (await db.execute({sql:"SELECT id FROM repos WHERE excluded=0 AND (? IS NULL OR id=?) ORDER BY id",args:[repo,repo]})).rows;
   const ignored = await ignoredRepos(db);
-  const trees = (await Promise.all(ids.filter(r => !ignored.has(String(r.id))).map(r => forRepo(db,String(r.id))))).flat();
-  const found = await clashes(trees);
+  const trees = (await Promise.all(ids.filter(r => !ignored.has(String(r.id))).map(r => forRepo(db,String(r.id),fresh)))).flat();
+  const dismissed = new Set((await db.execute({
+    sql:"SELECT fingerprint FROM clash_dismissals WHERE ? IS NULL OR repo_id=?", args:[repo,repo],
+  })).rows.map(r => r.fingerprint));
+  const found = (await clashes(trees,onlyPair)).filter(c => !dismissed.has(c.id));
   // A merge order already sent stays sent after a reload.
   const sent = (await db.execute("SELECT repo_id,branch,text FROM records WHERE kind='decision' AND removed_at IS NULL AND text LIKE 'Merge %'")).rows;
   return { trees, clashes: found.map(({previousOrder, ...c}) => ({ ...c,
@@ -114,4 +144,18 @@ export async function mergeOrder(db: Client, repo: string, id: string) {
     why:`Both changed ${c.file.slice(0,900)}. Merging both may clash.`,
   },"crew",null);
   return { sent: true, branch: c.branch };
+}
+
+export async function checkClash(db: Client, repo: string, pair: string, id: string, dismiss: boolean) {
+  if (!repo || !pair || !id) throw new Error("Choose a clash.");
+  const result = await worktrees(db,repo,true,pair);
+  const current = result.clashes.find(c => c.pair === pair);
+  if (!current) return {resolved:true};
+  // A click on a stale card must never dismiss a later change.
+  if (!dismiss || current.id !== id) return {clash:current};
+  await db.execute({
+    sql:"INSERT OR REPLACE INTO clash_dismissals (repo_id,pair,fingerprint) VALUES (?,?,?)",
+    args:[repo,pair,id],
+  });
+  return {dismissed:true};
 }

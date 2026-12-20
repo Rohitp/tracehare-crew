@@ -94,3 +94,19 @@ it("reports quiet agents accurately on Home and hides them after two hours",() =
   expect(html).toContain("No news for 30 min");
   expect(html).not.toMatch(/working|builder121/i);
 });
+
+it("folds repeated roles in the timeline and step lists, keeping each step available", () => {
+  const html = render(`
+    const lanes = Array.from({length:72},(_,i) => ({role:i ? "search" : "coordinator",steps:i === 1 ?
+      [...Array.from({length:14},(_,j) => ({at:"2026-12-18",text:"Read file"+j+"."})),
+      {at:"2026-12-18",text:"Edited a."},{at:"2026-12-18",text:"Read more."}] : []}));
+    data.run = {start:"2026-12-18",end:"2026-12-19",agents:72,subs:0,problems:[],records:[],told:[],asks:[],lanes,
+      timeline:{from:0,to:1000,rows:lanes.map(l=>({name:l.role,start:0,end:1000,depth:0,marks:[]}))}};
+    run()`);
+  expect(html.match(/<summary>the search agents · 71<\/summary>/g)).toHaveLength(2);
+  expect(html).toContain("The coordinator agent and 71 others worked");
+  expect(html).toContain("<summary>Read 14 files</summary>");
+  expect(html).toContain("Read file13.");
+  expect(html).toContain("Read more.");
+  expect(html).not.toContain("coordinator agents");
+});

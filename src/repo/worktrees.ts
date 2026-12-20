@@ -72,9 +72,9 @@ async function scan(root: string): Promise<Worktree[]> {
 }
 
 const cache = new Map<string, { until: number; result: Promise<Worktree[]> }>();
-export function listWorktrees(root: string) {
+export function listWorktrees(root: string, fresh = false) {
   const hit = cache.get(root);
-  if (hit && hit.until > Date.now()) return hit.result;
+  if (!fresh && hit && hit.until > Date.now()) return hit.result;
   const entry = { until: Infinity, result: scan(root).catch(() => []) };
   cache.set(root, entry);
   void entry.result.finally(() => { entry.until = Date.now() + 30_000; });

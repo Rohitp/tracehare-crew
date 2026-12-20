@@ -7,6 +7,7 @@ import {
   addToOlder,
   createLesson,
   decide,
+  reword,
   dismissEdit,
   getEdit,
   getLesson,
@@ -86,6 +87,29 @@ type Choice = {
   global?: boolean;
   keywords?: string[];
 };
+// Commit the wording independently. A later budget or target check can still refuse the keep.
+export async function saveSuggestion(db: Client, b: Pick<Choice, "id" | "edit" | "text" | "at">) {
+  return atomic(db, async tx => {
+    const text = b.text?.trim();
+    if (!text) throw new Error("Enter the lesson words.");
+    if (b.edit) {
+      const at = new Date().toISOString();
+      const saved = await tx.execute({
+        sql: "UPDATE lesson_edits SET text=?, updated_at=? WHERE id=? AND lesson_id=? AND status='waiting' AND updated_at=?",
+        args: [text, at, b.edit, b.id, b.at ?? null],
+      });
+      if (saved.rowsAffected) return { at };
+    } else {
+      const l = await getLesson(tx, b.id);
+      if (l?.id === b.id && l.status === "proposed" && l.updated_at === b.at) {
+        await reword(tx, l.id, text, "person");
+        return { at: (await getLesson(tx, l.id))!.updated_at };
+      }
+    }
+    throw new Error("This suggestion changed. Reload Review to see its words.");
+  });
+}
+
 export async function review(db: Client, b: Choice) {
   if (b.action === "undo") {
     const revert = reversals.get(b.id);
@@ -99,13 +123,13 @@ export async function review(db: Client, b: Choice) {
     const l = await getLesson(tx, b.id);
     const edit = b.edit ? await getEdit(tx, b.edit) : null;
     const older = b.into ? await getLesson(tx, b.into) : null;
-    const target = edit ? l : older;
+    const target = older ?? (edit ? l : null);
     if (
       !l ||
       l.id !== b.id ||
       l.status !== (edit ? "live" : "proposed") ||
-      (b.edit && (!edit || edit.lesson_id !== l.id || edit.status !== "waiting" || edit.updated_at !== b.at)) ||
-      (b.into && (!older || older.status !== "live" || edit)) ||
+      (b.edit && (!edit || edit.id !== b.edit || edit.lesson_id !== l.id || edit.status !== "waiting" || edit.updated_at !== b.at)) ||
+      (b.into !== undefined && (!older || older.id !== b.into || older.status !== "live" || older.id === l.id)) ||
       (target && target.text !== b.before) ||
       (!edit && b.at !== l.updated_at)
     )
@@ -118,9 +142,10 @@ export async function review(db: Client, b: Choice) {
       else await decide(tx, l.id, { status: "rejected" });
     } else if ((b.action === "keep" || b.action === "separate") && text) {
       if (b.action === "keep" && edit) {
-        await tx.execute({ sql: "UPDATE lesson_edits SET text=? WHERE id=?", args: [text, edit.id] });
+        await tx.execute({ sql: "UPDATE lesson_edits SET text=?, lesson_id=? WHERE id=?", args: [text, target!.id, edit.id] });
         await applyEdit(tx, edit.id);
-        await addEvidence(tx, l.id, edit.quotes);
+        // Restore the destination first on undo so the moved edit ID is free.
+        if (older) before.reverse();
       } else if (b.action === "keep" && older) {
         await addToOlder(tx, l.id, older.id, text);
         // Folding a suggestion must not change when the older lesson is told.
