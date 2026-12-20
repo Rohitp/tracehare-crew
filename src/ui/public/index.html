@@ -334,7 +334,7 @@ function home() {
   const w = waiting().find(a => !a.sent);
   return (
     region("board", () => '<div id="home-next">' + homeNext() + "</div>" +
-    sec("Agents right now", working(data.working), w ? "" : link("agents", "See all agents"))) +
+    sec("Agents right now", working(data.working), link("agents", "See all agents"))) +
     region("worktrees", warnings, !states.worktrees?.failed) +
     region("recent", () => sec(
       "Recent sessions",
@@ -1053,8 +1053,8 @@ function answerForm(a,i,home = false) {
   return `<div class="sn-answer" data-question="${esc(i)}">
       ${a.options?.length ? '<div class="sn-choices">' + join(a.options,o => btn("pick-answer",esc(o),"outline",o)) + '</div>' : ""}
       <textarea maxlength="8000" required aria-label="Your answer to ${esc(agentName(a.name, a.tool))}" placeholder="${a.options?.length ? "Or write your own answer" : "Your answer"}"></textarea>
-      <div class="sn-choices">${btn("send-answer","Send to " + esc(agentName(a.name, a.tool)),"")}${btn("copy-answer","Copy the answer","quiet")}${home ? link("agents","See all agents") : ""}</div>
-      <span class="th-soft">Your answer is saved. The agent reads it the next time it acts or checks for answers.</span></div>`;
+      <div class="sn-choices">${btn("send-answer","Send to " + esc(agentName(a.name, a.tool)),"")}${btn("copy-answer","Copy the answer","quiet")}</div>
+      <span class="th-soft">The agent reads your answer the next time it acts or checks for answers.</span></div>`;
 }
 function answerCard(a, home = false) {
   const i = waiting().findIndex(w => w.repo === a.repo && w.noteBranch === a.noteBranch && w.who === a.who);
@@ -1164,7 +1164,7 @@ function tasks() {
   return head("Tasks","Work that agents split up and each take one piece of, so two agents don't do the same thing. Empty unless several agents work together.") + taskBar() + (data.taskReceipt || "") + region("tasks", () => {
     if (data.tasks.groups.length) return join(data.tasks.groups,g => sec(labels[g.status] + " · " + count(g.tasks.length,"task"),join(g.tasks,taskCard)));
     if (taskFilters.branch || taskFilters.agent) return "<p>No tasks match these filters.</p>";
-    return '<section class="th-empty sn-task-empty"><div class="th-empty__text"><h2>No tasks yet</h2><p>When several agents work on one branch, they can split the work into tasks and take one each, so you can see who has what. To start, tell an agent: “split this into tasks in Tracehare Crew”.</p></div>' + picture("sit") + '</section>';
+    return '<section class="th-empty sn-task-empty"><div class="th-empty__text"><h2>No tasks yet</h2><p>When an agent splits work across several agents, each one takes a task here, so you can see who has what. Agents do this on their own; you don’t need to ask.</p></div>' + picture("sit") + '</section>';
   });
 }
 const findTask = id => data.tasks.groups.flatMap(g => g.tasks).find(t => t.id === id);
