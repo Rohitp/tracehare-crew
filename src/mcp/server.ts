@@ -171,6 +171,7 @@ export const MCP_INSTRUCTIONS = [
   "- About to undo something decided on purpose: get_related.",
   ...RECORD_LINES.map((l) => `- ${l}`),
   "- Working from the plan: plan_note when you start a step, finish one or get stuck, one plain sentence each. Running other agents (sessions you started, subagents, workflows): also when each one starts, finishes, is blocked or needs the engineer. The engineer reads these in the plan, and done notes update its next steps.",
+  "- Splitting work across several agents: have each one claim_task for its piece before starting, so two agents don't do the same work and the engineer sees who has what on the Tasks page. A subagent you start can claim its own; finish_task when a piece is done.",
 ].join("\n");
 type Args = Record<string, unknown>;
 /** The installed package's version, for the server's own info. */
