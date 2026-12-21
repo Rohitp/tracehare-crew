@@ -38,7 +38,7 @@ export async function learn(opts: { allRepos?: boolean; auto?: boolean; manual?:
   const notes: string[] = [];
   console.log = (...a: unknown[]) => { const line = a.map(String).join(" "); if (/^(Couldn't (store|write)|.*: you've used )/.test(line)) notes.push(line); };
   let waiting = 0;
-  try { waiting = await learnInner({ ...opts, review: false }, here, notes); }
+  try { waiting = await learnInner({ ...opts, review: false }, here, notes, pre); }
   finally { console.log = out; }
   const notice = writersWords();
   if (notice) out(notice);
@@ -85,12 +85,13 @@ export async function mergeWaitingCommand(opts: { allRepos?: boolean; dryRun?: b
   console.log(`\n${opts.dryRun ? "Would merge" : "Merged"} ${merged} of ${checked} waiting suggestion(s).${opts.dryRun || !merged ? "" : " Edits to kept lessons wait for you in crew ui, as a before and after."}`);
 }
 
-async function learnInner(opts: { allRepos?: boolean; auto?: boolean; manual?: boolean; noReview?: boolean; verbose?: boolean; review?: boolean }, here: string | null, summaryNotes?: string[]): Promise<number> {
+async function learnInner(opts: { allRepos?: boolean; auto?: boolean; manual?: boolean; noReview?: boolean; verbose?: boolean; review?: boolean }, here: string | null, summaryNotes?: string[], read?: ReturnType<typeof scanLogs>): Promise<number> {
   const cfg = settings();
 
   const db = await openDb();
   const ignored = await ignoredRepos(db);
-  const scan = scanLogs(ignored);
+  // Reading every log takes a while and holds hundreds of MB, so a scan the caller already did is used again.
+  const scan = read ?? scanLogs(ignored);
   const repos = (here ? (scan.byRepo.has(here) ? [here] : []) : [...scan.byRepo.keys()]).filter((r) => !ignored.has(r));
   const count = repos.reduce((n, r) => n + scan.byRepo.get(r)!.length, 0);
   if (!opts.auto) {

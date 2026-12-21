@@ -1,4 +1,5 @@
 import { createClient, type Client } from "@libsql/client";
+import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +23,16 @@ const versionOf = async (db: Pick<Client, "execute">) => {
 };
 
 /**
+ * Copies the database before an update. On a Mac, cp -c makes an instant copy that shares the original's disk space until
+ * one of them changes, so a backup of a 600 MB database costs almost nothing. (Node's own COPYFILE_FICLONE doesn't do
+ * this on macOS: it makes a full copy.)
+ */
+export function backUp(file: string, to: string) {
+  if (process.platform === "darwin") try { execFileSync("/bin/cp", ["-c", file, to], { stdio: "ignore" }); return; } catch { /* a disk that can't: copy it in full */ }
+  copyFileSync(file, to);
+}
+
+/**
  * Brings the database up to date. Several Crew processes (the page, the scan, agents' hooks) can start at once after an
  * update, so the changes are applied under one write lock, and the version is read again once the lock is held: a
  * process that waited finds the work done instead of failing with "already exists".
@@ -30,7 +41,7 @@ async function migrate(db: Client, file: string, existed: boolean) {
   const files = readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
   const before = await versionOf(db);
   if (!files.some((f) => Number.parseInt(f, 10) > before)) return;
-  if (existed && before > 0) copyFileSync(file, `${file}.bak-v${before}`);
+  if (existed && before > 0) backUp(file, `${file}.bak-v${before}`);
   const tx = await db.transaction("write");
   try {
     const current = await versionOf(tx);

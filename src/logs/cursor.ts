@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { notTyped, parseLines, stripPrivate, type LogEvent, type Session } from "./types.js";
 
@@ -13,7 +13,7 @@ export function readCursor(file: string, projectsRoot: string): Session {
   let unknown = 0, ts = "", workdir = "";
   try { ts = statSync(file).mtime.toISOString(); } catch { /* keep empty */ }
   const fallbackTs = ts;
-  for (const o of parseLines(file, (f) => readFileSync(f, "utf8"))) {
+  for (const o of parseLines(file)) {
     if (o.type === "turn_ended") continue;
     const c = o.message?.content;
     if (!Array.isArray(c) || (o.role !== "user" && o.role !== "assistant")) { unknown++; continue; }

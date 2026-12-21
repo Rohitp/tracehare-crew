@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { notTyped, parseLines, readText, stripPrivate, type AgentMessage, type LogEvent, type Session } from "./types.js";
+import { notTyped, parseLines, piece, stripPrivate, type AgentMessage, type LogEvent, type Session } from "./types.js";
 
 /**
  * Google Antigravity's plain-text transcripts: <app data>/brain/<conversation>/.system_generated/logs/transcript.jsonl,
@@ -48,7 +48,7 @@ export function readAntigravity(file: string): Session {
   const usage = { input: 0, output: 0, cacheRead: 0 }; let model = "";
   const turns: { ts: string; input: number; output: number; cacheRead?: number }[] = [];
   const messages: AgentMessage[] = []; let task = "";
-  for (const o of parseLines(file, readText)) {
+  for (const o of parseLines(file)) {
     if (typeof o?.type !== "string") { unknown++; continue; }
     if (o.source === "MODEL" && typeof o.input_tokens === "number") { usage.input += o.input_tokens; usage.output += o.output_tokens ?? 0; usage.cacheRead += o.cache_read_tokens ?? 0; if (o.model) model = String(o.model); turns.push({ ts: typeof o.created_at === "string" ? o.created_at : ts, input: o.input_tokens, output: o.output_tokens ?? 0, cacheRead: o.cache_read_tokens ?? 0 }); }
     const body = text(o.content).trim();
@@ -59,8 +59,8 @@ export function readAntigravity(file: string): Session {
       const m = body.match(/sender=([0-9a-f-]{8,})\s+priority=\S+\s+content=([\s\S]*?)(?:<\/SYSTEM_MESSAGE>|$)/);
       if (m && !/^\[swarm\] new board message/.test(m[2]!.trim())) {
         const text = stripPrivate(m[2]!.trim());
-        messages.push({ ts, dir: "in", from: m[1]!, to: [], text: text.slice(0, 2000) });
-        if (!task) task = text.slice(0, 2000);
+        messages.push({ ts, dir: "in", from: m[1]!, to: [], text: piece(text, 0, 2000) });
+        if (!task) task = piece(text, 0, 2000);
       }
       continue;
     }
@@ -77,7 +77,7 @@ export function readAntigravity(file: string): Session {
       const cmd = a.CommandLine ?? a.command ?? a.Command;
       if (/^(post_message|send_message)$/.test(name) && typeof (a.text ?? a.message ?? a.content) === "string") {
         const text = stripPrivate(String(a.text ?? a.message ?? a.content));
-        messages.push({ ts, dir: "out", from: null, to: [...new Set([...text.matchAll(/@([\w-]+)/g)].map((x) => x[1]!))], text: text.slice(0, 2000) });
+        messages.push({ ts, dir: "out", from: null, to: [...new Set([...text.matchAll(/@([\w-]+)/g)].map((x) => x[1]!))], text: piece(text, 0, 2000) });
         continue;
       }
       if (name === "run_command" && typeof cmd === "string") {
@@ -99,7 +99,7 @@ export function readAntigravity(file: string): Session {
     if (reads.length && o.type === "GENERIC" && !(Array.isArray(o.tool_calls) && o.tool_calls.length) && !/^(?:(?:Created|Completed) At:[^\n]*\n)*Command (exited|output)/i.test(body)) {
       const shownText = body.replace(/^(?:(?:Created|Completed) At:[^\n]*\n)+/, "");
       const ev = reads.shift()!;
-      ev.size = shownText.length; ev.output = shownText.slice(0, 400);
+      ev.size = shownText.length; ev.output = piece(shownText, 0, 400);
       const lines = shownText.match(/Showing lines (\d+)-(\d+) of (\d+)/);
       if (lines) { const [f, t, n] = [Number(lines[1]), Number(lines[2]), Number(lines[3])]; if (f > 1 || t < n) { ev.part = true; ev.range = `${f}-${t}`; } else { delete ev.part; delete ev.range; } }
       if (/^(error|file not found)/i.test(shownText.trim())) ev.failed = true;
@@ -108,7 +108,7 @@ export function readAntigravity(file: string): Session {
     // A command's result: the step after it, with its output and whether it errored.
     if (pending && /COMMAND/.test(o.type) && o.source !== "MODEL") {
       const failed = o.status === "ERROR" || /exit code[:\s]+[1-9]/i.test(body);
-      events.push({ k: "cmd", cmd: pending.cmd, failed, output: body.slice(-2000), ts, size: body.length });
+      events.push({ k: "cmd", cmd: pending.cmd, failed, output: piece(body, -2000), ts, size: body.length });
       pending = null;
     }
   }
