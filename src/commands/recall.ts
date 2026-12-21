@@ -1,33 +1,24 @@
 import type { Client } from "@libsql/client";
-import { cosine, loadEmbedder, modelCached, type Embed } from "../embed/model.js";
+import { loadEmbedder, modelCached, type Embed } from "../embed/model.js";
 import { repoIdentity } from "../repo/identity.js";
 import { openDb } from "../store/db.js";
-import { unvec } from "../store/sessions.js";
 
 export type RecallHit = { id: string; repo: string | null; session: string; tool: string; branch: string | null; ts: string; text: string; score: number; by: ("words" | "meaning")[] };
 const STOP = new Set(["the", "and", "for", "with", "how", "what", "where", "when", "why", "who", "which", "did", "does", "this", "that", "are", "was", "can", "you", "our", "had", "have", "last", "time", "fix", "fixed"]);
 /** How close in meaning an exchange must be to count, on the local model's 0 to 1 scale. */
 export const MEANING_MIN = 0.55;
 
-/** How many nearest matches to ask the index for: enough that filtering by repo or date still leaves plenty. */
-const TOP_K = 200;
 /**
- * Exchanges closest in meaning to a vector, best first. The vector index finds the nearest across everything;
- * when a repo or date filter leaves too few of those, the filtered set is compared directly instead (it's small).
+ * Exchanges closest in meaning to a vector, best first. Compares it with every exchange the filter allows: a few
+ * milliseconds for thousands of them, where an index took seven times the space of everything else in the database.
  */
 export async function nearest(db: Client, v: Float32Array, where: string, args: (string | number)[], max = 30): Promise<{ id: string; s: number }[]> {
-  const q = `[${Array.from(v).join(",")}]`;
-  let hits: { id: string; s: number }[] = [];
-  try {
-    const rows = (await db.execute({ sql: `SELECT c.id, vector_distance_cos(c.embedding, vector32(?)) d FROM vector_top_k('chunks_vec', vector32(?), ?) t JOIN chunks c ON c.rowid = t.id WHERE ${where}`, args: [q, q, TOP_K, ...args] })).rows;
-    hits = rows.map((r) => ({ id: String(r.id), s: 1 - Number(r.d) }));
-  } catch { /* no index (an older database): compare directly below */ }
-  const filtered = where !== "1 AND 1";
-  if (hits.filter((x) => x.s >= MEANING_MIN).length < 10 && (filtered || !hits.length)) {
-    const rows = (await db.execute({ sql: `SELECT c.id, c.embedding FROM chunks c WHERE c.embedding IS NOT NULL AND ${where}`, args })).rows;
-    hits = rows.map((r) => ({ id: String(r.id), s: cosine(v, unvec(r.embedding)) }));
-  }
-  return hits.filter((x) => x.s >= MEANING_MIN).sort((a, b) => b.s - a.s).slice(0, max);
+  const q = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  const rows = (await db.execute({
+    sql: `SELECT c.id, vector_distance_cos(c.embedding, ?) d FROM chunks c WHERE length(c.embedding)=? AND ${where} ORDER BY d LIMIT ?`,
+    args: [q, v.byteLength, ...args, max],
+  })).rows;
+  return rows.flatMap((r) => (r.d === null ? [] : [{ id: String(r.id), s: 1 - Number(r.d) }])).filter((x) => x.s >= MEANING_MIN);
 }
 
 /**
