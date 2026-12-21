@@ -9,7 +9,7 @@ import { latestHandoff, makeHandoff, needsHandoff } from "../handoff/handoff.js"
 import { ignoredRepos } from "../store/ignore.js";
 import { scanLogs } from "../logs/discover.js";
 import { repoIdentity } from "../repo/identity.js";
-import { openDb } from "../store/db.js";
+import { compact, openDb } from "../store/db.js";
 import { ensureRepo, foldDuplicates, overlappingLive } from "../store/lessons.js";
 import { adoptRepo } from "../repo/adopt.js";
 import { review } from "./review.js";
@@ -204,6 +204,7 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; manual?: b
     if (!opts.auto && process.stdout.isTTY && shown >= 0) process.stdout.write("\r\x1b[K");
     if (!opts.auto && (r.added || archived)) console.log(`Stored ${r.added} exchange(s) from ${r.sessions} session(s) for "crew recall"${archived ? `, and kept a compressed copy of ${archived} log(s)` : ""}.`);
   } catch (e) { if (!opts.auto) console.log(`Couldn't store sessions this time: ${e instanceof Error ? e.message : String(e)}`); }
+  try { await compact(db); } catch { /* the database is in use: the next scan tries again */ }
   const runner = writer ? pickRunner("background") : null;
   if (runner && !isPaused()) {
     try {
