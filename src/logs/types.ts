@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync } from "node:fs";
 import { basename } from "node:path";
 import { gunzipSync } from "node:zlib";
 export type LogEvent =
@@ -66,12 +66,55 @@ export const OWN_RUN_MARK = "[muninn-lesson-writer]";
 /** Text the engineer wraps in <private>…</private> is never learned from, stored or summarised. An unclosed tag hides the rest. */
 export const PRIVATE = /<private>[\s\S]*?(<\/private>|$)/gi;
 export const stripPrivate = (t: string) => t.replace(PRIVATE, "[private]");
-/** A log file's text, unpacking Tracehare Crew's compressed copies (.gz) of logs the tool has since deleted. */
-export const readText = (f: string): string => f.endsWith(".gz") ? gunzipSync(readFileSync(f)).toString("utf8") : readFileSync(f, "utf8");
 /** A session's id from its log file name, with or without Tracehare Crew's .gz. */
 export const sessionIdOf = (f: string, ext = ".jsonl") => basename(f).replace(/\.gz$/, "").replace(new RegExp(`${ext.replace(".", "\\.")}$`), "");
-export const parseLines = (f: string, read: (f: string) => string): any[] =>
-  read(f).split("\n").filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+/** A log file's lines, read a chunk at a time into one buffer that grows only to fit a long line. */
+function* lines(f: string): Generator<string> {
+  if (f.endsWith(".gz")) { // Tracehare Crew's compressed copy of a log the tool has since deleted
+    const bytes = gunzipSync(readFileSync(f));
+    for (let at = 0; at < bytes.length;) {
+      const nl = bytes.indexOf(10, at), end = nl < 0 ? bytes.length : nl;
+      if (end > at) yield bytes.toString("utf8", at, end);
+      at = end + 1;
+    }
+    return;
+  }
+  const fd = openSync(f, "r");
+  try {
+    let buf = Buffer.allocUnsafe(65536), held = 0;
+    for (;;) {
+      if (held === buf.length) { const bigger = Buffer.allocUnsafe(buf.length * 2); buf.copy(bigger, 0, 0, held); buf = bigger; }
+      const n = readSync(fd, buf, held, buf.length - held, null);
+      if (!n) break;
+      const full = held + n;
+      let at = 0;
+      // Only the new part can hold a newline: what was held over is the start of one line.
+      for (let nl = buf.subarray(0, full).indexOf(10, held); nl >= 0; nl = buf.subarray(0, full).indexOf(10, at)) {
+        if (nl > at) yield buf.toString("utf8", at, nl);
+        at = nl + 1;
+      }
+      buf.copyWithin(0, at, full);
+      held = full - at;
+    }
+    if (held) yield buf.toString("utf8", 0, held);
+  } finally { closeSync(fd); }
+}
+/** A log's records, one at a time: a long session's log is tens of MB, and parsed all at once it takes several times that. */
+export function* parseLines(f: string): Generator<any> {
+  for (const line of lines(f)) {
+    let record: unknown;
+    try { record = JSON.parse(line); } catch { continue; } // a line still being written
+    yield record;
+  }
+}
+/**
+ * A short piece of a long text, as a copy. JavaScript's slice() points into the original, so keeping the last 2,000
+ * characters of a 5 MB output would keep all 5 MB in memory for as long as the session is held.
+ */
+export const piece = (text: string, start: number, end?: number): string => {
+  const cut = text.slice(start, end);
+  return cut.length < text.length ? JSON.parse(JSON.stringify(cut)) : cut;
+};
 export const textOf = (c: unknown): string =>
   typeof c === "string" ? c
   : Array.isArray(c) ? c.map((x: any) => (["text", "input_text", "output_text"].includes(x?.type) ? x.text ?? "" : "")).join(" ")

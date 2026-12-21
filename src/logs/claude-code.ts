@@ -2,7 +2,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { FROM_SESSION, LIMIT_HIT, notTyped, parseLines, readText, sessionIdOf, STOPPED, stripPrivate, textOf, type AgentMessage, type LogEvent, type Session } from "./types.js";
+import { FROM_SESSION, LIMIT_HIT, notTyped, parseLines, piece, sessionIdOf, STOPPED, stripPrivate, textOf, type AgentMessage, type LogEvent, type Session } from "./types.js";
 
 /** Claude Code's own tools that name a file or folder. */
 const FILE_TOOLS = new Set(["Read", "Edit", "MultiEdit", "Write", "NotebookEdit", "Grep", "Glob", "Skill"]);
@@ -28,7 +28,7 @@ export function readClaude(file: string): Session {
   const pending = new Map<string, { cmd: string } | { tool: string; path: string; pattern?: string; part?: boolean; range?: string }>();
   const limitHits: string[] = [];
   let cwd = "", clientVersion = "unknown", unknown = 0, branch = "", title = "";
-  for (const o of parseLines(file, readText)) {
+  for (const o of parseLines(file)) {
     // New record types are normal. A message without the expected shape means the format changed.
     if (typeof o.type !== "string" || ((o.type === "user" || o.type === "assistant") && o.message?.content === undefined)) unknown++;
     if (o.cwd) cwd ||= o.cwd;
@@ -53,7 +53,7 @@ export function readClaude(file: string): Session {
     if (o.type === "attachment" && o.attachment?.type === "queued_command" && typeof o.attachment.prompt === "string") {
       const t = o.attachment.prompt;
       // A message another session sent while this one was working: theirs, not the engineer's.
-      if (o.attachment.origin?.kind === "peer" || t.trimStart().startsWith(FROM_SESSION)) { messages.push({ ts: o.timestamp ?? "", dir: "in", from: o.attachment.origin?.name ?? null, to: [], text: stripPrivate(String(o.attachment.origin?.body ?? t)).slice(0, 2000) }); continue; }
+      if (o.attachment.origin?.kind === "peer" || t.trimStart().startsWith(FROM_SESSION)) { messages.push({ ts: o.timestamp ?? "", dir: "in", from: o.attachment.origin?.name ?? null, to: [], text: piece(stripPrivate(String(o.attachment.origin?.body ?? t)), 0, 2000) }); continue; }
       if (!notTyped(t)) events.push({ k: "typed", text: stripPrivate(t), ts: o.timestamp ?? "" });
       continue;
     }
@@ -63,7 +63,7 @@ export function readClaude(file: string): Session {
     const wrapped = o.type === "user" ? (typeof c === "string" ? c : textOf(c)).match(/^\s*(?:Another Claude session sent a message:\s*)?<(teammate-message|agent-message|cross-session-message)\b([^>]*)>([\s\S]*?)<\/\1>/) : null;
     if (wrapped) {
       const from = (wrapped[2]!.match(/\bfrom-name="([^"]+)"/) ?? wrapped[2]!.match(/\b(?:teammate_id|from|sender|name)="([^"]+)"/))?.[1] ?? null;
-      messages.push({ ts, dir: "in", from, to: [], text: stripPrivate(wrapped[3]!.trim()).slice(0, 2000) });
+      messages.push({ ts, dir: "in", from, to: [], text: piece(stripPrivate(wrapped[3]!.trim()), 0, 2000) });
       continue;
     }
     if (o.type === "user") {
@@ -84,14 +84,14 @@ export function readClaude(file: string): Session {
           if (!("cmd" in call)) {
             // A file tool's result is the file itself: keep only enough to see why it failed.
             const whole = typeof r === "string" ? r : textOf(x.content);
-            const output = whole.slice(0, 400);
+            const output = piece(whole, 0, 400);
             if (!STOPPED.test(output)) events.push({ k: "file", ...call, failed: x.is_error === true, output, ts, size: (textOf(x.content) || whole).length });
             continue;
           }
           const output = [r.stderr, r.stdout, typeof r === "string" ? r : "", textOf(x.content)].filter(Boolean).join("\n");
           const stopped = x.is_error === true && STOPPED.test(output);
           // What the agent was shown is the tool result itself; stdout and stderr repeat it.
-          events.push({ k: "cmd", cmd: call.cmd, failed: x.is_error === true, output: output.slice(-2000), ts, size: (textOf(x.content) || output).length, ...(stopped ? { stopped } : {}) });
+          events.push({ k: "cmd", cmd: call.cmd, failed: x.is_error === true, output: piece(output, -2000), ts, size: (textOf(x.content) || output).length, ...(stopped ? { stopped } : {}) });
         }
       }
     }
@@ -104,7 +104,7 @@ export function readClaude(file: string): Session {
         const i = x.input ?? {};
         const to = [i.to, i.recipient, i.name, i.target, i.teammate].find((v) => typeof v === "string" && v) as string | undefined;
         const text = [i.message, i.content, i.text, i.body, i.summary].find((v) => typeof v === "string" && v) as string | undefined;
-        if (text) messages.push({ ts, dir: "out", from: null, to: to ? [to] : [], text: stripPrivate(text).slice(0, 2000) });
+        if (text) messages.push({ ts, dir: "out", from: null, to: to ? [to] : [], text: piece(stripPrivate(text), 0, 2000) });
       }
       const path = x?.type === "tool_use" && FILE_TOOLS.has(x.name) ? x.input?.file_path ?? x.input?.notebook_path ?? x.input?.path ?? x.input?.skill : undefined;
       if (typeof path === "string" && path) pending.set(x.id, { tool: String(x.name).toLowerCase(), path, ...(typeof x.input?.pattern === "string" ? { pattern: x.input.pattern } : {}), ...(x.input?.offset != null || x.input?.limit != null ? { part: true, range: `${x.input?.offset ?? 1}+${x.input?.limit ?? ""}` } : {}) });
