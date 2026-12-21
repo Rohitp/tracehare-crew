@@ -1,6 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { existsSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { notTyped, parseLines, piece, stripPrivate, type AgentMessage, type LogEvent, type Session } from "./types.js";
 
 /**
@@ -31,8 +30,9 @@ function gitTop(path: string): string | null {
   // git -C needs a folder: for a file the agent viewed or edited, ask about the folder it's in.
   try { if (!statSync(dir).isDirectory()) dir = dirname(dir); } catch { return null; }
   if (tops.has(dir)) return tops.get(dir)!;
+  // The nearest folder up with a .git in it, as git itself would answer, without starting git for each folder.
   let top: string | null = null;
-  try { top = execFileSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 2000 }).trim() || null; } catch { /* not in a repo */ }
+  try { for (let at = realpathSync(dir); ; at = dirname(at)) { if (existsSync(join(at, ".git"))) { top = at; break; } if (at === dirname(at)) break; } } catch { /* not in a repo */ }
   tops.set(dir, top);
   return top;
 }
