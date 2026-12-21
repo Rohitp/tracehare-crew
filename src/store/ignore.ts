@@ -60,6 +60,9 @@ export async function deleteRepoData(db: Client, id: string) {
       OR instr(key,'plan_notes_folded:'||?1||'@')=1 OR instr(key,'pr_why:'||?1||':')=1`),
     remove("repos","id=?"),
   ], "write");
+  // What scans saved from every log: the next scan saves the other repos' again.
+  const { rmSync } = await import("node:fs");
+  rmSync((await import("../logs/saved.js")).savedDir(), { recursive: true, force: true });
   // Only Crew's own compressed copies. Never remove an original session log.
   if (copies?.rows.length) {
     const { realpathSync, unlinkSync, existsSync } = await import("node:fs");

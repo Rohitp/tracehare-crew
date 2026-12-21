@@ -30,7 +30,7 @@ export async function learn(opts: { allRepos?: boolean; auto?: boolean; manual?:
   const db0 = await openDb();
   const since = String((await db0.execute("SELECT value FROM meta WHERE key='last_learn'")).rows[0]?.value ?? "");
   const started = new Date().toISOString();
-  const pre = scanLogs(await ignoredRepos(db0));
+  const pre = scanLogs(await ignoredRepos(db0), true);
   const fresh = pre.sessions.filter((s) => (!here || s.cwd && repoIdentity(s.cwd) === here) && (s.events.at(-1)?.ts ?? "") > since);
   const byTool = new Map<string, number>(); for (const s of fresh) byTool.set(s.tool, (byTool.get(s.tool) ?? 0) + 1);
   const NAMES: Record<string, string> = { "claude-code": "Claude Code", codex: "Codex", cursor: "Cursor", antigravity: "Antigravity" };
@@ -91,7 +91,7 @@ async function learnInner(opts: { allRepos?: boolean; auto?: boolean; manual?: b
   const db = await openDb();
   const ignored = await ignoredRepos(db);
   // Reading every log takes a while and holds hundreds of MB, so a scan the caller already did is used again.
-  const scan = read ?? scanLogs(ignored);
+  const scan = read ?? scanLogs(ignored, true);
   const repos = (here ? (scan.byRepo.has(here) ? [here] : []) : [...scan.byRepo.keys()]).filter((r) => !ignored.has(r));
   const count = repos.reduce((n, r) => n + scan.byRepo.get(r)!.length, 0);
   if (!opts.auto) {

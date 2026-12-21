@@ -6,6 +6,7 @@ import { readClaude } from "./claude-code.js";
 import { readCodex } from "./codex.js";
 import { readAntigravity } from "./antigravity.js";
 import { readCursor, slugToPath } from "./cursor.js";
+import { savedLogs } from "./saved.js";
 import { isOwnRun, type Session, type WorkflowRun } from "./types.js";
 import { archivedOnly } from "../store/sessions.js";
 import { roleOf } from "../workflow/runs.js";
@@ -34,9 +35,12 @@ export function readAny(file: string): Session {
   return readClaude(file);
 }
 
-/** Reads every available log and groups sessions by repo. Agent subprocess logs are skipped. */
-export function scanLogs(ignored = new Set<string>()): Scan {
-  const f = logFiles();
+/**
+ * Reads every available log and groups sessions by repo. Agent subprocess logs are skipped.
+ * `save` keeps what was read, so the next scan only reads logs that changed. Pass every stopped repo with it: nothing of theirs is kept.
+ */
+export function scanLogs(ignored = new Set<string>(), save = false): Scan {
+  const f = logFiles(), saved = savedLogs(save, ignored);
   // Check the folder in the log header before parsing a stopped repo's transcript.
   if (ignored.size) {
     for (const tool of ["claude","codex","cursor","claudeSub"] as const) {
@@ -47,12 +51,13 @@ export function scanLogs(ignored = new Set<string>()): Scan {
     }
   }
   const scan: Scan = { sessions: [], byRepo: new Map(), missingFolder: 0, ownRuns: 0, files: { claude: f.claude.length, codex: f.codex.length, cursor: f.cursor.length, antigravity: f.antigravity.length } };
-  const all = [...f.claude.map(readClaude), ...f.codex.map(readCodex), ...f.cursor.map((x) => readCursor(x, f.roots.cursor)), ...f.antigravity.map(readAntigravity)];
+  const all = [...f.claude.map((x) => saved.read(x, readClaude)), ...f.codex.map((x) => saved.read(x, readCodex)), ...f.cursor.map((x) => readCursor(x, f.roots.cursor)), ...f.antigravity.map(readAntigravity)];
   // Sessions whose log the tool has since deleted, read from Tracehare Crew's compressed copy.
-  for (const a of archivedOnly()) { try { all.push(a.tool === "claude" ? readClaude(a.file) : readCodex(a.file)); } catch { /* a damaged copy */ } }
+  for (const a of archivedOnly()) { try { all.push(saved.read(a.file, a.tool === "claude" ? readClaude : readCodex)); } catch { /* a damaged copy */ } }
   // Subagents go with the session that started them: same repo, never counted as sessions of their own.
   const subs = new Map<string, Session[]>();
-  for (const file of f.claudeSub) { try { const x = readClaude(file); if (x.parent) subs.set(x.parent, [...(subs.get(x.parent) ?? []), x]); } catch { /* a damaged log */ } }
+  for (const file of f.claudeSub) { try { const x = saved.read(file, readClaude); if (x.parent) subs.set(x.parent, [...(subs.get(x.parent) ?? []), x]); } catch { /* a damaged log */ } }
+  saved.tidy();
   // Antigravity swarm agents: conversations started by another conversation's message, not by you.
   for (const x of all) if (x.tool === "antigravity" && x.parent) subs.set(x.parent, [...(subs.get(x.parent) ?? []), x]);
   for (const s of all) if (subs.has(s.id)) s.subagents = subs.get(s.id);
