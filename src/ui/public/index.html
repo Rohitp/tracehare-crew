@@ -269,6 +269,11 @@ function age(at) {
   const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(at)) / 60000));
   return minutes < 1 ? "just now" : minutes < 60 ? minutes + " min ago" : Math.floor(minutes / 60) + " h ago";
 }
+// What an agent did, in one line, from its log: actions only, never what was said.
+const lastStep = d => d?.last ? codeStep(d.last.text) + ' <span class="th-soft">· ' + age(d.last.at) + "</span>" : "";
+const codeStep = text => esc(text).replace(/^(Ran) (.*?)(, which failed)?$/, "$1 <code>$2</code>$3");
+const didParts = d => !d ? [] : [d.commands && "ran " + count(d.commands,"command") + (d.failed ? " (" + d.failed + " failed)" : ""),
+  d.files?.length && "changed " + count(d.files.length,"file"), d.cost >= .01 && "about $" + d.cost.toFixed(2)].filter(Boolean);
 const working = (ws) =>
   join(ws.filter(w => !w.at || Date.now() - Date.parse(w.at) <= 2 * 3600000), w => {
     const status = w.state === "quiet" ? "No news for " + duration(w.at) :
@@ -276,9 +281,9 @@ const working = (ws) =>
       w.state === "done" ? "Done" : w.state === "blocked" ? "Waiting" : '<i class="sn-busy"></i> Working';
     const note = ["note","record"].includes(w.from) && w.doing
       ? " · " + esc(w.doing) + " · " + age(w.at)
-      : w.state === "quiet" ? "" : ": working, hasn't reported yet";
+      : w.state === "quiet" ? "" : w.did?.last ? w.task ? " · " + esc(w.task) : "" : ": working, hasn't reported yet";
     return row((w.from === "record" ? author(w.name,w.tool) : actor(w.name,w.tool)) + note,
-      short(w.repo || id) + (w.branch ? " · " + esc(w.branch) : ""),status,page === "home" ? "agents" : "");
+      short(w.repo || id) + (w.branch ? " · " + esc(w.branch) : "") + (w.did?.last && w.state === "working" ? "<br>Last step: " + lastStep(w.did) : ""),status,page === "home" ? "agents" : "");
   }) || "No agents working right now.";
 function mountCorrections() {
   for (const el of main.querySelectorAll("[data-wrong]"))
@@ -381,7 +386,8 @@ function sentences(text) {
     const ch = t[i];
     cur += ch;
     if (ch === "`") tick = !tick;
-    if (tick || !".!?".includes(ch) || !/\s/.test(t[i + 1] ?? "")) continue;
+    // Joined lessons can be missing the space: "in the foreground.Keep the number…" is still two sentences.
+    if (tick || !".!?".includes(ch) || !/\s/.test(t[i + 1] ?? "") && !/^[a-z)][.!?][A-Z][a-z]* /.test(t.slice(i - 1))) continue;
     if (/\b(e\.g|i\.e|etc|vs|e\.g\.,?)\.$/i.test(cur) || /\b[A-Z]\.$/.test(cur)) continue;
     if (!/[A-Z`"“(0-9]/.test(t.slice(i + 1).trimStart()[0] ?? "")) continue;
     out.push(cur.trim()); cur = "";
@@ -434,6 +440,38 @@ function diff(before, after) {
     html: mark(changes.after, "ins", "sn-add"),
     added: changes.after.filter(p => p.changed).map(p => p.text.trim().replace(/^[,;:]\s*/, "")).filter(Boolean).join(" … "),
   };
+}
+// The edited lesson line by line: which lines are new, which are reworded, and which were taken out.
+function editLines(before, after) {
+  const words = s => new Set(s.toLowerCase().match(/[\p{L}\p{N}_-]+/gu) || []);
+  // How much of a is also in b.
+  const within = (a, b) => { const x = words(a), y = words(b); return x.size ? [...x].filter(w => y.has(w)).length / x.size : 0; };
+  const next = sentences(after).map(text => ({text, kind:"new", was:[]}));
+  const old = sentences(before).filter(text => {
+    const same = next.find(l => l.kind === "new" && l.text === text);
+    if (same) same.kind = "same";
+    return !same;
+  });
+  const gone = old.filter(text => {
+    // Two old sentences can become one, so several may belong to the same new line.
+    const best = next.filter(l => l.kind !== "same").map(l => [within(text,l.text),l]).sort((a,b) => b[0] - a[0])[0];
+    if (!best || best[0] < .6) return true;
+    best[1].kind = "reworded";
+    best[1].was.push(text);
+    return false;
+  });
+  for (const l of next) if (l.kind === "new") {
+    const was = old.find(text => !gone.includes(text) && within(l.text,text) >= .6);
+    if (was) { l.kind = "reworded"; l.was.push(was); }
+  }
+  return {lines:next, gone};
+}
+function editList({lines, gone}) {
+  const line = l => l.kind === "new" ? `<li class="is-new">${tag("New")} ${codeIn(esc(l.text))}</li>`
+    : l.kind === "same" ? `<li class="is-same">${codeIn(esc(l.text))}</li>`
+    : `<li>${tag("Reworded","outline")} ${join(wordDiff(l.was.join(" "),l.text).after, p => p.changed && p.text.trim() ? `<mark class="sn-add">${esc(p.text)}</mark>` : esc(p.text))}</li>`;
+  return `<ol class="sn-points sn-edit">${join(lines,line)}</ol>` +
+    (gone.length ? `<div class="th-cap">Taken out</div><ul class="sn-points sn-edit">${join(gone,text => `<li><del class="sn-failed">${codeIn(esc(text))}</del></li>`)}</ul>` : "");
 }
 function separateWords(l, delta) {
   if (!l.edit) return l.text;
@@ -555,7 +593,9 @@ function review() {
     );
   if (!l.ready) return top + (states.review?.lastCard ? `<div inert>${states.review.lastCard}</div>` : "") + addedCards();
   const t = l.target,
-    delta = t ? diff(t.text, l.after) : null;
+    delta = t ? diff(t.text, l.after) : null,
+    edit = t ? editLines(t.text, l.after) : null,
+    adds = !!edit?.lines.some(x => x.kind === "new");
   const sessions = l.edit
     ? new Set(l.fresh.map((q) => q.session)).size
     : l.sessions || new Set(l.evidence.map((q) => q.session)).size;
@@ -571,30 +611,29 @@ function review() {
   if (l.payload) {
     body += `<h2 class="sn-card__tell">${esc(l.title)}</h2><p class="sn-card__say"><b>If you apply it:</b> ${l.files?.length ? "Tracehare Crew changes " + join(l.files, f => "<code>" + esc(f.file) + "</code>").replace(/<\/code><code>/g, "</code>, <code>") + " in this repo, as shown below." : "Tracehare Crew changes a file in this repo."} You can undo it.</p>${foldLong("Why", uiReason(l.why))}${l.files ? join(l.files, (f) => `<h3 class="th-mono">${esc(f.file)}</h3>${compare("<pre>" + esc(f.before ?? "File does not exist") + "</pre>", "<pre>" + esc(f.after ?? "File removed") + "</pre>")}`) : "<p>The file could not be read. Check the repo and reload Review.</p>"}`;
   } else {
-    body += `<h2 class="sn-card__tell">${t ? `${delta.added ? "This adds “" + esc(delta.added.length > 70 ? delta.added.slice(0, 68).replace(/ [^ ]*$/, "") + "…" : delta.added) + "” to" : "This shortens"} your lesson “${esc(t.text.length > 45 ? t.text.slice(0, 43).replace(/ [^ ]*$/, "") + "…" : t.text.replace(/\.$/, ""))}”, kept on ${kept(t)}.` : ""}</h2>${t ? "" : `<div class="sn-card__tell">${points(l.after)}</div>`}
- <div class="sn-card__say">${t ? "<b>What agents will be told:</b> the words under “After this edit”.<br>" : ""}<b>When:</b> ${word(how.route)}${how.keywords.length ? " (“" + esc(how.keywords.join("”, “")) + "”)" : ""}, in ${how.global ? "every repo" : short((t || l).repo_id)}.<br>
- <b>Why:</b> ${l.edit ? esc(uiReason(l.edit.why || l.origin)) + (sessions ? " Seen in " + count(sessions, "session") + "." : "") : why(l)}</div>`;
-    if (t) body += lessonChecks(t);
-    if (t && !editing) body += `<label>Kept lesson to update
+    const when = `<b>When:</b> ${word(how.route)}${how.keywords.length ? " (“" + esc(how.keywords.join("”, “")) + "”)" : ""}, in ${how.global ? "every repo" : short((t || l).repo_id)}.<br>
+ <b>Why:</b> ${l.edit ? esc(uiReason(l.edit.why || l.origin)) + (sessions ? " Seen in " + count(sessions, "session") + "." : "") : why(l)}`;
+    if (t) body += `<h2 class="sn-card__tell">${adds ? "Add this to a lesson you already keep?" : edit.gone.length ? "Shorten a lesson you already keep?" : "Reword a lesson you already keep?"}</h2>
+      <div class="th-cap sn-edit__cap">What agents will be told${edit.lines.some(x => x.kind === "same") ? " · grey lines stay the same" : ""}</div>${editList(edit)}
+      <div class="sn-card__say">${when}</div>${lessonChecks(t)}
+      <details class="sn-what-if__see sn-edit__more"><summary>Compare with the words you kept on ${kept(t)}</summary>${compare(delta.before, delta.html, "Kept on " + kept(t))}</details>
+      ${editing ? "" : `<details class="sn-what-if__see sn-edit__more"><summary>Put it in a different lesson</summary><label>Lesson to change
       <input id="target" role="combobox" aria-expanded="false" aria-controls="kept-list" aria-autocomplete="list"
-        autocomplete="off" value="${esc(t.text)}"></label><div id="kept-list" role="listbox" hidden></div>`;
-    if (t)
-      body += compare(
-        delta.before,
-        delta.html + (delta.added ? ' <span class="sn-add-mark">Added</span>' : ""),
-        "Kept on " + kept(t),
-      );
-    else
+        autocomplete="off" value="${esc(t.text)}"></label><div id="kept-list" role="listbox" hidden></div></details>`}`;
+    else body += `<div class="sn-card__tell">${points(l.after)}</div><div class="sn-card__say">${when}</div>`;
+    if (!t)
       body += `<p class="sn-row__sub">After you keep it: ${["confused", "friction"].includes(l.signal) ? "Tracehare Crew can't watch for this problem coming back, because the examples are about different problems." : l.evidence.length ? "Tracehare Crew watches later sessions and tells you if the problem comes back." : "Tracehare Crew can't watch for this problem coming back, because no examples were saved."}</p>`;
   }
   if (editing === true) body += editor(l.after, t ? null : how, true);
   else {
-    // One short line per choice, before the buttons. The separate lesson's words fold away: the comparison above already shows them.
-    if (t) body += `<ul class="sn-what-if">
-      <li><b>Update the kept lesson:</b> agents get the words under “After this edit” instead.</li>
-      <li><b>Keep it as a separate lesson:</b> the kept lesson stays, and the new part becomes a second lesson. <details class="sn-what-if__see"><summary>See it</summary><div>${points(separate)}</div></details></li>
-      <li><b>Don't keep:</b> nothing changes.</li></ul>`;
-    body += `<div class="sn-card__acts">${l.payload && !l.files ? "" : action("k", t ? "Update the kept lesson" : l.payload ? (l.kind === "guard" ? "Add the rule" : "Apply the change") : "Keep the lesson", "")}${t ? action("s", "Keep it as a separate lesson") : ""}${action("d", "Don't keep")}${l.payload ? "" : action("e", "Edit the words", "quiet")}${action("→", "Skip for now", "quiet")}</div>`;
+    // An edit has three outcomes, so each button sits beside what it does.
+    const pick = (button, does) => `<li>${button}<div>${does}</div></li>`;
+    if (t) body += `<ul class="sn-pick">
+      ${pick(action("k", adds ? "Add it to that lesson" : "Use the new words", ""), "Agents are told the lesson above, instead of the old one.")}
+      ${pick(action("s", "Keep two lessons"), `Your kept lesson stays as it is. Agents are also told a second one. <details class="sn-what-if__see"><summary>See the second lesson</summary><div>${points(separate)}</div></details>`)}
+      ${pick(action("d", "Don't keep"), "Your kept lesson stays as it is, and this suggestion goes away.")}</ul>
+      <div class="sn-card__acts">${action("e", "Edit the words", "quiet")}${action("→", "Skip for now", "quiet")}</div>`;
+    else body += `<div class="sn-card__acts">${l.payload && !l.files ? "" : action("k", l.payload ? (l.kind === "guard" ? "Add the rule" : "Apply the change") : "Keep the lesson", "")}${action("d", "Don't keep")}${l.payload ? "" : action("e", "Edit the words", "quiet")}${action("→", "Skip for now", "quiet")}</div>`;
   }
   return (
     top +
@@ -1118,7 +1157,7 @@ function when(at) {
   return (day === today.toDateString() ? "Today" : day === yesterday.toDateString() ? "Yesterday" : date(at)) + " " + clock(at);
 }
 const agentTool = tool => Object.hasOwn(tools, tool) ? mark(tool) : "";
-const meta = a => `<div class="sn-meta"><span>${short(a.repo)}</span>${a.worktree ? `<span>Worktree <span class="sn-wt">${esc(a.worktree)}</span></span>` : ""}${a.branch ? `<span>Branch <span class="sn-wt">${esc(a.branch)}</span></span>` : ""}${a.edits ? "<span>" + count(a.edits,"file") + " edited</span>" : ""}</div>`;
+const meta = a => `<div class="sn-meta"><span>${short(a.repo)}</span>${a.worktree ? `<span>Worktree <span class="sn-wt">${esc(a.worktree)}</span></span>` : ""}${a.branch ? `<span>Branch <span class="sn-wt">${esc(a.branch)}</span></span>` : ""}${a.edits && !a.did ? "<span>" + count(a.edits,"file") + " edited</span>" : ""}</div>${didParts(a.did).length ? `<div class="sn-meta sn-did">${cap(didParts(a.did).join(", "))}${a.did.cost >= .01 ? " at list price" : ""}</div>` : ""}`;
 function receipt(a) {
   const answer = (a.answer || "").trim();
   const excerpt = answer.length > 120 ? answer.slice(0,119) + "…" : answer;
@@ -1152,7 +1191,8 @@ function agentCard(a) {
     ? (/wait.*review/i.test(a.doing) ? "Waiting for the review agent" : "Blocked: " + esc(a.doing)) : "Working";
   return `<div class="sn-agent"><div><div class="sn-agent__role">${actor(a.name, a.tool)} ${a.sub ? word("sub") : ""} ${agentTool(a.tool)} <span class="sn-state">${state}</span></div>
     <div class="sn-agent__task">${esc(a.task || "No task recorded.")}</div>${meta(a)}
-    ${a.delivered ? receipt(a) : a.doing ? `<div class="sn-agent__note">${state.startsWith("Blocked:") ? "" : esc(a.doing)} <span class="th-soft">${age(a.at)}</span></div>` : '<div class="sn-meta">No note yet.</div>'}</div>
+    ${a.delivered ? receipt(a) : a.doing ? `<div class="sn-agent__note">${state.startsWith("Blocked:") ? "" : esc(a.doing)} <span class="th-soft">${age(a.at)}</span></div>` : a.did?.last ? "" : '<div class="sn-meta">No note yet.</div>'}
+    ${a.did?.last && a.state !== "done" ? `<div class="sn-meta sn-did"><span>Last step: ${lastStep(a.did)}</span></div>` : ""}</div>
     <div class="sn-agent__side">${a.state === "quiet" ? "" : a.start ? (a.state === "done" ? "Worked " : a.state === "blocked" ? "Started " : "Working ") + duration(a.start,a.state === "done" ? a.at : Date.now()) + (a.state === "blocked" ? " ago" : "") : "Start not recorded"}</div></div>`;
 }
 const askRows = asks => join(asks, q => row(esc(q.text),"",clock(q.at))) || "No questions recorded.";
@@ -1286,32 +1326,55 @@ function stepGroups(steps) {
   }
   return groups;
 }
+// Rows opened on the Agents page, kept while the page refreshes itself.
+const openLanes = new Set();
+// A hand-off is saved as "Goal: … Done: … Next: …": one line for each part.
+function noteParts(text) {
+  const [first, ...rest] = cap(text).split(/\s+(?=(?:Goal|Done|Decided|Next|Open): )/);
+  return rest.length ? esc(first.replace(/ —$/, ":")) + `<ul class="sn-lane__parts">${join(rest,p => `<li>${esc(p).replace(/^\w+:/, "<b>$&</b>")}</li>`)}</ul>` : esc(first);
+}
+function laneDetail(l) {
+  const d = l.did, files = d?.files || [];
+  const facts = [["Working on",esc(l.task || "No task recorded.")],
+    ["Where",short(l.repo) + (l.branch ? " · " + esc(l.branch) : "")],
+    d && ["Did so far",(d.commands ? count(d.commands,"command") + (d.failed ? ", " + d.failed + " failed" : "") : "No commands") +
+      (files.length ? ". Changed " + count(files.length,"file") + ": " + join(files.slice(0,6),(f,i) => (i ? ", " : "") + "<code>" + esc(f) + "</code>") + (files.length > 6 ? " and " + (files.length - 6) + " more" : "") : "") + "."],
+    d?.last && ["Last step",lastStep(d)],
+    d?.cost >= .01 && ["Cost","About $" + d.cost.toFixed(2) + " at list price, less if you use a subscription"]].filter(Boolean);
+  return `<div class="sn-lane__more"><dl>${join(facts,([k,v]) => `<dt>${k}</dt><dd>${v}</dd>`)}</dl>
+    ${l.marks.length ? `<div class="th-cap">In these hours</div><ul>${join(l.marks,m => `<li><b>${clock(m.at)}</b> ${noteParts(m.text)}</li>`)}</ul>` : ""}
+    ${l.run ? link(path("run",l.run),"See every step") : ""}</div>`;
+}
 function agentChart(t, board = false) {
   if (!t) return "";
   const {from,to,rows} = t, span = Math.max(1,to-from);
   const now = to === t.now, pct = x => Math.min(100,Math.max(0,(x-from)*100/span));
   const controls = board ? btn("earlier","‹ earlier","quiet") + (now ? '<button class="th-btn th-btn--quiet" disabled>later ›</button>' : btn("later","later ›","quiet")) : "";
   const symbols = {note:"•",decision:"◆",handoff:"→",review_rejected:"×",approved:"✓",rework:"↩"};
-  const hint = "Point to a mark or use Tab and the arrow keys to read it.";
+  const hint = board ? "Choose an agent to see what it did. A thick bar means it was active, a thin line that it was idle." : "Point to a mark or use Tab and the arrow keys to read it.";
   const ticks = span < 180000 ? [0,1] : [0,1/3,2/3,1];
   return sec("Who worked when", '<div class="sn-time" data-from="'+from+'" data-to="'+to+'" data-live="'+now+'" data-board="'+board+'">' +
     '<div class="sn-time__range">'+when(from)+" – "+when(to)+'</div>' +
     (rows.length ? `<div class="sn-readout" aria-live="polite" data-hint="${hint}">${hint}</div>
-    <div class="sn-axis"><b>Agent</b><div class="sn-axis__ticks">${join(ticks,f => `<span>${f===1 && now ? "now" : clock(from+span*f)}</span>`)}</div><b>Took</b></div>
+    <div class="sn-axis"><b>Agent</b><div class="sn-axis__ticks">${join(ticks,f => `<span>${f===1 && now ? "now" : clock(from+span*f)}</span>`)}</div><b>${board ? "Active" : "Took"}</b></div>
     <div class="sn-lanes${now ? " is-now" : ""}">${byRole(rows,l => {
-      const live = l.live && now, cut = l.startsBefore || l.endsAfter, width = pct(l.end)-pct(l.start);
-      const shape = (l.startsBefore ? " cut-left" : "")+(l.endsAfter ? " cut-right" : "")+(live ? " is-live" : "")+
-        (!cut && !live && width<0.8 ? " is-tick" : "");
+      const live = l.live && now, busy = l.busy || [[l.start,l.end]], tone = `--tone:var(--${l.depth ? "sub-"+(1+(l.depth-1)%3) : "ink"})`;
+      const bar = ([start,end],i) => {
+        const left = start < from, right = end > to, tip = live && i === busy.length-1, width = pct(end)-pct(start);
+        return `<i class="sn-seg${left ? " cut-left" : ""}${right ? " cut-right" : ""}${tip ? " is-live" : ""}${!left && !right && !tip && width<0.8 ? " is-tick" : ""}" data-start="${start}" data-end="${end}" style="left:${pct(start)}%;width:${width}%;${tone}"></i>`;
+      };
+      const active = board ? busy.reduce((n,[a,b]) => n + Math.max(0,Math.min(b,to)-Math.max(a,from)),0) : l.end-l.start;
+      const open = board && openLanes.has(l.id), task = l.task || "";
       const name = actor(l.name,l.tool);
       const batch = l.wave && rows.some(other => other !== l && other.parent === l.parent && other.wave === l.wave);
-      return `<div class="sn-lane" data-start="${l.start}" data-end="${l.end}">
-        <div class="sn-lane__name${l.depth ? " is-child" : ""}" style="--depth:${Math.min(5,l.depth)}">${name}${batch ? '<small>Wave '+l.wave+'</small>' : ""}</div>
-        <div class="sn-lane__track">${l.end < from || l.start > to ? "" : `<i class="sn-seg${shape}" style="left:${pct(l.start)}%;width:${width}%;--tone:var(--${l.depth ? "sub-"+(1+(l.depth-1)%3) : "ink"})"></i>`}
+      return `<div class="sn-lane">
+        <div class="sn-lane__name${l.depth ? " is-child" : ""}" style="--depth:${Math.min(5,l.depth)}">${board ? `<button type="button" class="sn-lane__open" data-action="lane" data-value="${esc(l.id)}" aria-expanded="${open}">${name}</button>` : name}${task || board && !repo ? `<small class="sn-lane__task">${esc(task)}${board && !repo ? (task ? " · " : "") + short(l.repo) : ""}</small>` : ""}${batch ? '<small>Wave '+l.wave+'</small>' : ""}</div>
+        <div class="sn-lane__track">${board && l.end >= from && l.start <= to ? `<i class="sn-idle" data-start="${l.start}" data-end="${l.end}" style="left:${pct(l.start)}%;width:${pct(l.end)-pct(l.start)}%;${tone}"></i>` : ""}${join(busy.filter(([a,b]) => b >= from && a <= to),bar)}
         ${join(l.marks,m => {
           const wait = m.kind==="waiting", label = clock(m.at)+" · "+cap(m.text);
           const action = wait ? board ? 'data-action="above" data-value="'+m.question+'"' : 'data-action="question" data-value="'+m.at+'"' : "";
           return `<button type="button" class="sn-event sn-event--${m.kind}" data-at="${m.at}" style="left:${pct(m.at)}%" aria-label="${esc(label)}" ${action}>${wait ? picture("alert") : symbols[m.kind]}</button>`;
-        })}</div><span class="sn-elapsed">${l.end-l.start < 1000 && !live ? "" : tookTime(l.end-l.start)}</span></div>`;
+        })}</div><span class="sn-elapsed">${active < 1000 && !live ? "" : tookTime(active)}</span></div>${open ? laneDetail(l) : ""}`;
     }, !board)}</div><div class="sn-key">• Note　◆ Decision　→ Hand-off　× Sent back　✓ Approved　↩ Follow-up</div>`
     : "No sessions or notes were recorded in these hours.") + "</div>",controls);
 }
@@ -1332,15 +1395,17 @@ function tickChart() {
   const to = Date.now(), from = chart.dataset.board === "true" ? to-timeRange : Number(chart.dataset.from);
   const pct = at => Math.max(0,Math.min(100,(at-from)*100/Math.max(1,to-from)));
   for (const lane of chart.querySelectorAll(".sn-lane")) {
-    const bar = lane.querySelector(".sn-seg");
-    if (!bar) continue;
-    const start = Number(lane.dataset.start), live = bar.classList.contains("is-live");
-    const end = live ? to : Number(lane.dataset.end);
-    bar.hidden = end < from;
-    bar.classList.toggle("cut-left", start < from);
-    bar.style.left = pct(start)+"%";
-    bar.style.width = pct(end)-pct(start)+"%";
-    if (live) lane.querySelector(".sn-elapsed").textContent = tookTime(end-start);
+    const live = lane.querySelector(".sn-seg.is-live");
+    let active = 0;
+    for (const bar of lane.querySelectorAll(".sn-seg,.sn-idle")) {
+      const start = Number(bar.dataset.start), end = bar === live || live && bar.matches(".sn-idle") ? to : Number(bar.dataset.end);
+      if (bar.matches(".sn-seg")) active += Math.max(0,end-Math.max(start,from));
+      bar.hidden = end < from;
+      if (bar.matches(".sn-seg")) bar.classList.toggle("cut-left", start < from);
+      bar.style.left = pct(start)+"%";
+      bar.style.width = pct(end)-pct(start)+"%";
+    }
+    if (live) lane.querySelector(".sn-elapsed").textContent = tookTime(active);
   }
   for (const mark of chart.querySelectorAll(".sn-event")) {
     mark.hidden = Number(mark.dataset.at)<from;
@@ -2059,6 +2124,12 @@ async function act(k, v, el) {
       form.querySelector("input").value = form.querySelector("textarea").value = "";
     }
     return refresh(["tasks","taskCount"]);
+  }
+  if (k === "lane") {
+    if (!openLanes.delete(v)) openLanes.add(v);
+    render();
+    [...document.querySelectorAll(".sn-lane__open")].find(b => b.dataset.value === v)?.focus({preventScroll:true});
+    return;
   }
   if (k === "above") {
     const target = $("#question-" + v);
