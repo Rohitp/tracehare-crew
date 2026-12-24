@@ -1,11 +1,14 @@
 import type { Client } from "@libsql/client";
 import type { Run } from "../workflow/runs.js";
 import { agentName } from "../actor.js";
+import { taskLine } from "../plan/live.js";
+import { didOf, type Did } from "./did.js";
 import { noteRole, plain, roleName } from "./words.js";
 
 type Agent = {
   repo:string; session?:string|null; parent?:string|null; name:string; tool?:string; branch:string;
   run?:string; start?:string; end?:string; at?:string; state:string; question:number; sent?:string; noteBranch?:string;
+  task?:string; did?:Did;
 };
 type Event = {
   repo_id:string; branch:string; who:string; tool?:string; session?:string|null;
@@ -15,6 +18,8 @@ type Mark = { kind:string; at:number; text:string; question?:number };
 type Lane = {
   id:string; repo:string; branch:string; name:string; tool?:string; parent?:string|null;
   start:number; end:number; live:boolean; marks:Mark[]; run?:string; session?:string|null;
+  /** What it was asked to do, what it did, and the stretches it was active in. */
+  task?:string; did?:Did; busy?:[number,number][];
 };
 
 export async function activity(db:Client, repo:string|null, from:number, to:number) {
@@ -38,6 +43,27 @@ const key = (...parts:unknown[]) => JSON.stringify(parts);
 const distance = (l:Lane, at:number) => Math.max(0,l.start-at,at-l.end);
 const closest = (rows:Lane[], at:number) => rows.sort((a,b) => distance(a,at)-distance(b,at))[0];
 
+/** A session that stopped and started again is in several runs. On the Agents page it's still one agent, so one row. */
+function joinSessions(lanes:Lane[]) {
+  const first = new Map<string,Lane>(), moved = new Map<string,string>();
+  for (const l of [...lanes].sort((a,b) => a.start-b.start)) {
+    if (!l.session) continue;
+    const k = key(l.repo,l.session), into = first.get(k);
+    if (!into) { first.set(k,l); continue; }
+    into.busy = [...(into.busy || [[into.start,into.end]]),[l.start,l.end]];
+    into.end = Math.max(into.end,l.end);
+    into.live ||= l.live;
+    into.marks.push(...l.marks);
+    into.parent ||= l.parent;
+    into.run = l.run || into.run;
+    into.task = l.task || into.task;
+    if (!into.did?.files) into.did = l.did || into.did;
+    moved.set(l.id,into.id);
+    lanes.splice(lanes.indexOf(l),1);
+  }
+  for (const l of lanes) if (l.parent) l.parent = moved.get(l.parent) || l.parent;
+}
+
 export function timeline(runs:Run[], agents:Agent[], events:Event[], from:number, to:number, now:number, single=false) {
   const lanes:Lane[] = [];
   for (const r of runs) {
@@ -46,7 +72,8 @@ export function timeline(runs:Run[], agents:Agent[], events:Event[], from:number
       const parent = s.parent_session || s.launched_by;
       return { id:id(s.id), repo:r.repo_id, run:r.id, session:s.id, branch:s.branch || "",
         name:roleName(s.role), tool:s.tool, parent:parent && id(parent),
-        start:time(s.started_at), end:time(s.ended_at), live:false, marks:[] };
+        start:time(s.started_at), end:time(s.ended_at), live:false, marks:[],
+        task:plain(s.title || taskLine(s.task || "")), did:didOf(undefined,s) };
     });
     lanes.push(...group);
     for (const h of r.handoffs || []) {
@@ -77,6 +104,8 @@ export function timeline(runs:Run[], agents:Agent[], events:Event[], from:number
       lanes.push(lane);
     }
     lane.name = a.name;
+    lane.task = a.task || lane.task;
+    lane.did = a.did || lane.did;
     lane.live = a.state === "working";
     lane.end = lane.live ? now : Math.max(lane.end,time(a.at || a.end || a.start!));
   }
@@ -113,6 +142,16 @@ export function timeline(runs:Run[], agents:Agent[], events:Event[], from:number
     }
   }
 
+  if (!single) joinSessions(lanes);
+  for (const l of lanes) {
+    // The log says when it was really active. A saved run only says when it started and ended.
+    const log = single ? [] : (l.did?.busy || []).filter(([a,b]) => b >= from && a <= to);
+    const busy = (log.length ? log : l.busy || [[l.start,l.end]]).map(([a,b]) => [a,b] as [number,number]);
+    if (l.live) busy.at(-1)![1] = Math.max(l.end,busy.at(-1)![1]);
+    l.busy = busy.filter(([a,b]) => b >= from && a <= to);
+    // The page doesn't need every stretch since the session began.
+    if (l.did) l.did = {...l.did,busy:[]};
+  }
   const visible = lanes.filter(l => (l.end >= from && l.start <= to) || l.marks.length)
     .sort((a,b) => a.start-b.start);
   const rows: (Lane & {depth:number; wave:number; startsBefore:boolean; endsAfter:boolean})[] = [];

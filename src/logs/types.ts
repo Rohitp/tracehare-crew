@@ -4,8 +4,8 @@ import { gunzipSync } from "node:zlib";
 export type LogEvent =
   | { k: "typed"; text: string; ts: string }
   | { k: "agent"; text: string; ts: string }
-  /** `output` is cut short; `size` is how many characters the agent was really shown, when the log says. */
-  | { k: "cmd"; cmd: string; failed: boolean; output: string; ts: string; stopped?: boolean; size?: number }
+  /** `output` is cut short; `size` is how many characters the agent was really shown, when the log says. `about` is the agent's own few words on what the command does. */
+  | { k: "cmd"; cmd: string; failed: boolean; output: string; ts: string; stopped?: boolean; size?: number; about?: string }
   /** A file read, edit or search through the agent's own tools rather than the shell. `path` is the file or folder it named. `part`: a read of only some lines, `range` which ones ("400-480") when the log says. */
   | { k: "file"; tool: string; path: string; pattern?: string; failed: boolean; output: string; ts: string; size?: number; part?: boolean; range?: string }
   /** The engineer stopped the agent while it was answering (not a single command: that's a stopped "cmd"). */

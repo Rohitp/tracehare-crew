@@ -25,7 +25,7 @@ export function readClaude(file: string): Session {
   const launchCalls = new Map<string, { ts: string; name: string; title: string }>();
   const launches: NonNullable<Session["launches"]> = [];
   // What each tool call asked for, until its result arrives: a shell command, or a file tool and the path it named.
-  const pending = new Map<string, { cmd: string } | { tool: string; path: string; pattern?: string; part?: boolean; range?: string }>();
+  const pending = new Map<string, { cmd: string; about?: string } | { tool: string; path: string; pattern?: string; part?: boolean; range?: string }>();
   const limitHits: string[] = [];
   let cwd = "", clientVersion = "unknown", unknown = 0, branch = "", title = "";
   for (const o of parseLines(file)) {
@@ -91,14 +91,14 @@ export function readClaude(file: string): Session {
           const output = [r.stderr, r.stdout, typeof r === "string" ? r : "", textOf(x.content)].filter(Boolean).join("\n");
           const stopped = x.is_error === true && STOPPED.test(output);
           // What the agent was shown is the tool result itself; stdout and stderr repeat it.
-          events.push({ k: "cmd", cmd: call.cmd, failed: x.is_error === true, output: piece(output, -2000), ts, size: (textOf(x.content) || output).length, ...(stopped ? { stopped } : {}) });
+          events.push({ k: "cmd", cmd: call.cmd, failed: x.is_error === true, output: piece(output, -2000), ts, size: (textOf(x.content) || output).length, ...(stopped ? { stopped } : {}), ...(call.about ? { about: call.about } : {}) });
         }
       }
     }
     if (o.type === "assistant") for (const x of Array.isArray(c) ? c : []) {
       if (x?.type === "text") events.push({ k: "agent", text: x.text ?? "", ts });
       if (x?.type === "tool_use" && /(^|__)start_session$/.test(String(x.name)) && ts) launchCalls.set(x.id, { ts, name: String(x.input?.name ?? ""), title: String(x.input?.title ?? "") });
-      if (x?.type === "tool_use" && x.name === "Bash") pending.set(x.id, { cmd: x.input?.command ?? "" });
+      if (x?.type === "tool_use" && x.name === "Bash") pending.set(x.id, { cmd: x.input?.command ?? "", ...(typeof x.input?.description === "string" && x.input.description ? { about: piece(stripPrivate(x.input.description), 0, 200) } : {}) });
       // A message to a teammate (agent teams). The field names aren't documented, so the likely ones are tried.
       if (x?.type === "tool_use" && x.name === "SendMessage") {
         const i = x.input ?? {};

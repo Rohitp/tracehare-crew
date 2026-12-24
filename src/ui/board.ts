@@ -9,6 +9,7 @@ import { roleOf, type Run, type RunSession } from "../workflow/runs.js";
 import { tasks } from "../store/board.js";
 import type { QueryRow } from "../store/queries.js";
 import { noteRole, plain, roleName, verbs } from "./words.js";
+import { didOf } from "./did.js";
 import { activity, timeline } from "./timeline.js";
 export { plain, roleName } from "./words.js";
 
@@ -48,7 +49,7 @@ function card(repo: string, n?: PlanNote, s?: Session, saved?: RunSession, run?:
     sub: !!(s?.parent || saved?.parent_session), run: run?.id,
     branch: plain(s?.branch || saved?.branch || n?.branch || ""), noteBranch: n?.branch,
     worktree: worktree && plain(worktree),
-    tool: s?.tool || saved?.tool || n?.tool, task: task && plain(task), edits: edits.size,
+    tool: s?.tool || saved?.tool || n?.tool, task: task && plain(task), edits: edits.size, did: didOf(s, saved),
     state: (n?.state || "working") as PlanNote["state"] | "quiet", doing: n && plain(n.text), at: n?.at || span?.end || saved?.ended_at,
     start: saved?.started_at || span?.start || n?.at,
     end: span?.end || saved?.ended_at || n?.at,

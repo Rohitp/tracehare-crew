@@ -154,3 +154,25 @@ it("shows each repo's worktrees: who is there, how far each moved, and which are
   expect(clash).toContain("&lt;a.ts&gt; also changed in the main folder");
   expect(render('data.worktrees = {trees:[], clashes:[]}; worktrees()')).toContain("No folders found.");
 });
+
+it("shows an edit to a kept lesson line by line", () => {
+  const lines = (before: string, after: string) => JSON.parse(render(`JSON.stringify(editLines(${JSON.stringify(before)}, ${JSON.stringify(after)}))`));
+  const kinds = (r: { lines: { kind: string }[] }) => r.lines.map((l) => l.kind);
+  // Two sentences joined into one are a rewording, not a removal. The kept lesson is missing a space after "foreground.".
+  const kept = "Don't put `sleep` before `gh pr checks`, because the tool blocks it. Run `gh pr checks --watch` on its own. Don't poll in the foreground.Keep the number of agents low.";
+  const next = lines(kept, "Before watching checks, read the rules of the app. Otherwise, don't put `sleep` before `gh pr checks`, because the tool blocks it; run `gh pr checks --watch` on its own. Don't poll in the foreground. Keep the number of agents low.");
+  expect(kinds(next)).toEqual(["new", "reworded", "same", "same"]);
+  expect(next.gone).toEqual([]);
+  expect(lines("Use pnpm. Never push on Friday.", "Use pnpm.")).toMatchObject({ gone: ["Never push on Friday."] });
+  const html = render('editList(editLines("Use <a>.", "Use <a>. Ask <b> first."))');
+  expect(html).toContain("&lt;b&gt;"); expect(html).not.toContain("<b>");
+});
+
+it("opens a row on the Agents page with what the agent did", () => {
+  const html = render(`openLanes.add("x"); agentChart({from:0,to:7200000,now:7200000,rows:[{id:"x",repo:"o/shop",branch:"main",name:"fixer",tool:"codex",depth:0,start:0,end:6000000,
+    busy:[[0,600000],[5400000,6000000]],task:"Fix <login>",run:"r1",marks:[{kind:"note",at:60000,text:"wrote — half done"},{kind:"handoff",at:70000,text:"it left a hand-off — Goal: Ship it.\\nNext: Test <it>."}],
+    did:{commands:4,failed:1,files:["a.ts"],cost:1.5,busy:[],last:{text:"Ran pnpm <test>",at:new Date().toISOString()}}}]}, true)`);
+  for (const text of ["Fix &lt;login&gt;", "4 commands, 1 failed. Changed 1 file: <code>a.ts</code>", "Ran <code>pnpm &lt;test&gt;</code>", "About $1.50", "half done", "It left a hand-off:<ul", "<b>Goal:</b> Ship it.", "<b>Next:</b> Test &lt;it&gt;.", "#run/r1", ">20 min</span>", 'aria-expanded="true"'])
+    expect(html).toContain(text);
+  expect(html.match(/class="sn-seg/g)).toHaveLength(2);
+});
