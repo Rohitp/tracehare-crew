@@ -15,6 +15,7 @@ import { notTyped, OWN_RUN_MARK, stripPrivate } from "../logs/types.js";
 import { getDial } from "../store/dial.js";
 import { adoptRepo } from "../repo/adopt.js";
 import { getPlan, planText } from "../plan/plan.js";
+import { catchSettled } from "../store/settled.js";
 import { RECORD_LINES, soundsLikeRuleOrCorrection } from "./record-nudge.js";
 
 export type HookInput = { hook_event_name?: string; session_id?: string; cwd?: string; source?: string; prompt?: string; tool_name?: string; tool_input?: { command?: string; file_path?: string; notebook_path?: string; path?: string; pattern?: string }; tool_response?: unknown; error?: string; transcript_path?: string | null; [k: string]: unknown };
@@ -104,7 +105,10 @@ export async function deliver(db: Client, client: string, input: HookInput): Pro
   const answers = client === "antigravity" && event === "PostToolUseFailure" ? "" : await hookAnswers(db, input, repo);
   const askedText = [answers, asked.length ? ["The engineer asked Tracehare Crew to tell you this now, from a lesson they kept:", ...asked.map((a) => `- ${a.text}`)].join("\n") : null].filter(Boolean).join("\n") || null;
   if (dial === "quiet" || (dial === "start" && midTask)) { if (askedText) return askedText; await log("paused"); return null; }
-  const reminder = typed && session && await nudgeDueForPrompt(db, repo, session, typed)
+  // "I already checked that": kept with the links it covers, so no agent checks it again (see store/settled.ts).
+  const settledNote = typed && session && repo && input.cwd
+    ? await catchSettled(db, repo, currentBranch(input.cwd) || "main", client, session, typed, input.transcript_path).catch(() => null) : null;
+  const reminder = !settledNote && typed && session && await nudgeDueForPrompt(db, repo, session, typed)
     ? "If what the engineer just said should hold for later agents, record it with Tracehare Crew: add_lesson with their exact words for a lasting rule, record_decision for a decision or correction on this branch." : "";
   // Subagents and workflow agents never see Tracehare Crew's connect instructions: tell them when to record as they start.
   const recordLines = event === "SubagentStart" && (client === "codex" || hasMcp()) ? ["When to record with Tracehare Crew:", ...RECORD_LINES.map((l) => `- ${l}`)].join("\n") : "";
@@ -193,7 +197,7 @@ export async function deliver(db: Client, client: string, input: HookInput): Pro
     searchable ? `Tracehare Crew also keeps ${searchable} note(s) and lesson(s) about this work that aren't sent automatically. Before guessing how something here works or runs, look it up with ${via("search_history", `crew ask "your question"`)}` : "",
     stored ? `Tracehare Crew keeps ${stored} earlier session(s) in this repo. Look things up instead of guessing when:\n- the engineer refers to past work ("like last time", "the bug we fixed", "what did we decide"): ${via("search_history", `crew recall "what you're looking for"`)}\n- you're about to change something that was decided or fixed before: ${via("get_related", `crew related "that decision or fix"`)} shows why it is the way it is and what depends on it${mcp ? "\n- the work involves agent teams, subagents or workflows: the Tracehare Crew tool get_runs shows how earlier runs went, by role\n- you start, finish or get stuck on a step of the plan, or start other sessions or subagents: the Tracehare Crew tool plan_note, one plain sentence each (for other agents, when each starts, finishes, is blocked or needs the engineer), so the plan stays current and the engineer can read what's going on without asking you" : ""}` : "",
   ].filter(Boolean).join("\n") || null;
-  if (!reminder && !recordLines && !recent && !out.length && !waiting && !handoff && !plan && !loopHint && !askLine && !askedText) { await log("no_match"); return null; }
+  if (!settledNote && !reminder && !recordLines && !recent && !out.length && !waiting && !handoff && !plan && !loopHint && !askLine && !askedText) { await log("no_match"); return null; }
   const lines: string[] = [];
   if (askedText) lines.push(askedText, "");
   // The plan, the look-it-up reminder and loop warnings are told too: log them, so the page can show all of it.
@@ -203,6 +207,7 @@ export async function deliver(db: Client, client: string, input: HookInput): Pro
   if (loopHint) lines.push(loopHint, "");
   if (handoff) lines.push(handoff, "");
   if (recent) { lines.push(recent, ""); await log("sent", undefined, tokens(recent), "records"); }
+  if (settledNote) { lines.push(settledNote, ""); await log("sent", undefined, tokens(settledNote), "settled"); }
   if (reminder) { lines.push(reminder); await log("sent", undefined, tokens(reminder), "note"); }
   if (recordLines) { lines.push(recordLines, ""); await log("sent", undefined, tokens(recordLines), "note"); }
   if (plan) lines.push(plan, "");

@@ -27,7 +27,9 @@ export const EVENTS: Record<Client, Record<string, string | undefined>> = {
   // only: Codex rejects added context on Stop).
   // Failures of file reads, edits and searches too, so a wrong path retried over and over is caught as it happens.
   // After each shell command: how much context every step re-reads, and waiting in a loop of checks (see deliver/watch.ts).
-  "claude-code": { SessionStart: undefined, UserPromptSubmit: undefined, PostToolUseFailure: "Bash|Read|Edit|MultiEdit|Write|NotebookEdit|Grep|Glob", PostToolUse: "Bash", SubagentStart: undefined, Stop: undefined, SubagentStop: undefined, PreCompact: undefined, SessionEnd: undefined,
+  "claude-code": { SessionStart: undefined, UserPromptSubmit: undefined, PostToolUseFailure: "Bash|Read|Edit|MultiEdit|Write|NotebookEdit|Grep|Glob", PostToolUse: "Bash",
+    // Before a page is opened or work is handed to another agent: stop once if the engineer already settled it (see store/settled.ts).
+    PreToolUse: "^(WebFetch|Agent|Task|SendMessage|mcp__.*__(navigate|preview_start|browser_batch|send_message|start_session))$", SubagentStart: undefined, Stop: undefined, SubagentStop: undefined, PreCompact: undefined, SessionEnd: undefined,
     // Agent teams: which session is which teammate, and the tasks they hand each other. Recorded only; nothing is told.
     TaskCreated: undefined, TaskCompleted: undefined, TeammateIdle: undefined },
   codex: { SessionStart: undefined, UserPromptSubmit: undefined, PostToolUse: "Bash", SubagentStart: undefined, Stop: undefined, PreCompact: undefined, SessionEnd: undefined },

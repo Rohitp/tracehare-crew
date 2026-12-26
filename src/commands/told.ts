@@ -69,6 +69,7 @@ export async function toldData(db: Client, repo: string | null, days = 7): Promi
     if (kind === "loop") continue;
     if (kind === "plan") x.told.push({ kind: "plan", id: "", text: "This branch's plan", why: "at a fresh start" });
     else if (kind === "note") x.told.push({ kind: "note", id: "", text: "That past sessions are stored and can be looked up", why: r.source === "compact" ? "right after the conversation was compressed" : "at a fresh start" });
+    else if (kind === "settled") x.told.push({ kind: "note", id: "", text: "That you had already settled something", why: r.event === "PreToolUse" ? "before it checked again" : "when you said so" });
     else if (kind === "handoff") x.told.push({ kind: "handoff", id: s(r.handoff_id), text: s(r.htext), why: "where the last session on this branch left off" });
     else if (r.trigger_id === "CLAUDE.local.md") x.fromFile++;
     else if (r.lesson_id) x.told.push({ kind: "lesson", id: s(r.lesson_id), text: s(r.lplain || r.ltext), why: r.trigger_id ? `matched "${s(r.trigger_id)}"` : r.event === "SubagentStart" ? "every new agent gets it" : r.event === "SessionStart" ? "every session gets it" : "kept after this session began" });

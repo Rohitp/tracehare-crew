@@ -13,6 +13,7 @@ and a plan for each branch. Run crew on its own to see what needs you.
 Every day
   crew ui                     Open Tracehare Crew in your browser
   crew review                 Go through suggested lessons here in the terminal
+  crew checks [--all-repos]   Notes in this repo's documents that say something still needs checking
   crew handoff [--list]       Where the last session on this branch left off (--list: earlier ones)
   crew plan [--all]           Where this branch stands: goal, next steps, decisions (--all: every step)
   crew ask "question"         An answer from your lessons, plans and past sessions
@@ -229,6 +230,13 @@ async function main() {
       const [{ openDb }, { repoIdentity }, { review }] = await Promise.all([import("./store/db.js"), import("./repo/identity.js"), import("./commands/review.js")]);
       return review(await openDb(), args.includes("--all") ? null : repoIdentity(process.cwd()));
     }
+    case "checks": {
+      const [{ openDb }, { repoIdentity }, { openChecks }] = await Promise.all([import("./store/db.js"), import("./repo/identity.js"), import("./store/checks.js")]);
+      const open = await openChecks(await openDb(), args.includes("--all-repos") ? null : repoIdentity(process.cwd()));
+      for (const c of open) console.log(`${c.note}\n  ${c.repo.split("/").pop()} · ${c.file}:${c.line}${c.items.length ? ` · covers ${c.items.map((i) => i.label).join(", ")}` : ""}\n`);
+      console.log(open.length ? "Close them on the Checks page: crew ui" : "No unfinished checks in this repo's documents.");
+      return;
+    }
     case "add": return (await import("./commands/lessons.js")).add(args);
     case "list": return (await import("./commands/lessons.js")).list(args);
     case "show": return (await import("./commands/lessons.js")).show(args);
@@ -434,6 +442,14 @@ async function runHook(client: string, agEvent?: string) {
       if (grown >= (event === "PreCompact" ? cp.GROWTH.compact : cp.GROWTH.working)) auto.startCheckpoint(t, client);
       // A long session may never end, so it gets a lesson scan every few hours instead of waiting for its end.
       if (event === "Stop" && auto.longScanDue(statSync(t).size)) auto.startAutoScan({ force: true });
+      return;
+    }
+    // Just before an agent opens a page or hands work over: stop it once if the engineer already settled that.
+    if (event === "PreToolUse") {
+      if (client !== "claude-code" || isPaused()) return;
+      const [{ openDb }, { stopSettled }] = await Promise.all([import("./store/db.js"), import("./deliver/settled-stop.js")]);
+      const out = await stopSettled(await openDb({ lockWaitMs: 100 }), client, input);
+      if (out) process.stdout.write(out);
       return;
     }
     // Claude Code, after a shell command: the context watch and queued answers. Lessons go out on failures, not on every command.

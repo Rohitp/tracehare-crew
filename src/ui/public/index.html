@@ -221,7 +221,7 @@ function shell() {
   update($("nav"),
     link("home", 'Tracehare <span class="th-mono">Crew</span>', "sn-brand") +
     picker +
-    `<div class="sn-nav__list">${item("home")}${item("agents", wait && wait + " waiting for you")}${item("tasks", data.taskCount > 0 && data.taskCount)}${item("review", reviewCount())}${item("lessons")}${item("branches")}${item("worktrees")}</div><div class="sn-nav__foot">${item("connections", flag)}${item("settings")}<div class="sn-nav__note">${!data.base ? "" : scan.running ? "Reading sessions…" : scan.lastLearn ? "Read your sessions " + date(scan.lastLearn, true) + "." : "No sessions read yet."}</div></div>`);
+    `<div class="sn-nav__list">${item("home")}${item("agents", wait && wait + " waiting for you")}${item("tasks", data.taskCount > 0 && data.taskCount)}${item("review", reviewCount())}${item("checks")}${item("lessons")}${item("branches")}${item("worktrees")}</div><div class="sn-nav__foot">${item("connections", flag)}${item("settings")}<div class="sn-nav__note">${!data.base ? "" : scan.running ? "Reading sessions…" : scan.lastLearn ? "Read your sessions " + date(scan.lastLearn, true) + "." : "No sessions read yet."}</div></div>`);
   const badge = $('a[href="#tasks"] .sn-flag');
   if (badge) {
     badge.setAttribute("aria-label",data.taskCount + " waiting for you");
@@ -1612,6 +1612,26 @@ function worktrees() {
       (lone.length ? `<p class="sn-lone">No worktrees, only the main folder: ${lone.map(short).join(", ")}.</p>` : "");
   });
 }
+// Notes in the repo saying something still has to be checked, and what you've already settled.
+function checks() {
+  return head("Checks", "Notes in your repos that say something still needs checking. Until you close one, any agent that reads it may start the check again.") +
+    region("checks", () => {
+      const { open = [], settled = [] } = data.checks || {};
+      const site = url => `<a class="th-link" href="${esc(url)}" target="_blank" rel="noreferrer">`;
+      const items = c => {
+        const list = join(c.items, i => `<li>${site(i.url)}${esc(i.label)}</a></li>`);
+        return !c.items.length ? "" : c.items.length > 6 ? `<details class="sn-what-if__see"><summary>See the ${c.items.length} things it covers</summary><ul class="sn-points">${list}</ul></details>` : `<ul class="sn-points">${list}</ul>`;
+      };
+      return sec("Still to check", join(open, c => row(esc(c.note),
+          `${short(c.repo)} · <code>${esc(c.file)}</code>, line ${c.line}${c.places > 1 ? ` and ${count(c.places - 1, "other place")}` : ""}${items(c)}`,
+          `${btn("check-settle","I've checked this","",c.id)} ${btn("check-skip","Not a check","quiet",c.id)}`)) ||
+          "<p>No unfinished checks in your repos' documents.</p>", open.length ? count(open.length,"note") : "") +
+        sec("Already settled", (settled.length ? '<p class="th-soft">Agents are stopped once before they check these again. Remove one if it needs a new check.</p>' : "") + (join(settled, s => row(esc(s.text),
+          `${s.quote ? `You said: “${esc(s.quote)}” · ` : ""}${short(s.repo)} · ${date(s.at)}<details class="sn-what-if__see"><summary>What it covers</summary><ul class="sn-points">${join(s.covers, k => `<li>${esc(k)}</li>`)}</ul></details>`,
+          btn("settled-remove","Remove","quiet",s.id))) ||
+          "<p>Nothing yet. Say “I already checked that” to an agent, or use the button above, and it shows here.</p>"));
+    });
+}
 function branches() {
   const p = data.plan;
   if (!p) {
@@ -1763,7 +1783,7 @@ async function askNow() {
     out.querySelector("#thinking")?.remove();
   }
 }
-const views = { home, agents, tasks, session, run, review, lessons, lesson, branches, worktrees, connections, settings, ask };
+const views = { home, agents, tasks, session, run, review, checks, lessons, lesson, branches, worktrees, connections, settings, ask };
 // Match stable siblings before changing text. An edit can insert a form without
 // replacing the sections below it, their open details, or a draft in another row.
 function update(root, html) {
@@ -1895,6 +1915,7 @@ function pageRequests() {
   if (["home","agents"].includes(page)) jobs.board = () => api("board",page === "agents" && timelineEnd ? {to:timelineEnd} : {});
   if (["home","lessons","lesson"].includes(page)) jobs.impact = () => api("impact");
   if (page === "home") jobs.recent = () => api("recent");
+  if (page === "checks") jobs.checks = () => api("checks");
   if (page === "tasks") jobs.tasks = () => api("tasks",taskFilters);
   if (page === "session") jobs.session = () => api("session",{id,source:part});
   if (page === "run") jobs.run = () => api("run",{id,repo:part || repo});
@@ -2052,6 +2073,15 @@ async function act(k, v, el) {
     w.resolved = result.resolved ? [c] : [];
     render();
     return;
+  }
+  if (k === "check-settle" || k === "check-skip") {
+    const c = data.checks.open.find(c => c.id === v);
+    await post("checks",{repo:c.repo,id:v,action:k === "check-settle" ? "settle" : "skip"});
+    return refresh(["checks"]);
+  }
+  if (k === "settled-remove") {
+    await post("checks/remove",{id:v});
+    return refresh(["checks"]);
   }
   if (k === "merge-order") {
     const c = data.worktrees.clashes.find(c => c.id === v);
