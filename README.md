@@ -86,7 +86,7 @@ The box at the top asks Tracehare Crew about your work.
 In Claude Code, a side panel shows what Tracehare Crew told your agent in this session, and why. `crew setup` adds it; open it in a new session with `/crew`. To add it by hand from GitHub instead:
 
 ```sh
-claude plugin marketplace add Rohitp/tracehare-crew
+claude plugin marketplace add secondnaturehq/tracehare-crew
 claude plugin install crew-panel@tracehare-crew
 ```
 
@@ -116,7 +116,7 @@ One command sets it up. It finds your coding tools, reads your past sessions, an
 Use the source checkout until the package is published. You need git and pnpm (`corepack enable` sets pnpm up).
 
 ```sh
-git clone https://github.com/Rohitp/tracehare-crew.git && cd tracehare-crew
+git clone https://github.com/secondnaturehq/tracehare-crew.git && cd tracehare-crew
 corepack enable && pnpm install && pnpm build
 npm link && crew setup
 ```
