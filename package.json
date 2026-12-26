@@ -14,13 +14,13 @@
     "lessons",
     "hooks"
   ],
-  "homepage": "https://github.com/Rohitp/tracehare-crew",
+  "homepage": "https://github.com/secondnaturehq/tracehare-crew",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Rohitp/tracehare-crew"
+    "url": "https://github.com/secondnaturehq/tracehare-crew"
   },
   "bugs": {
-    "url": "https://github.com/Rohitp/tracehare-crew"
+    "url": "https://github.com/secondnaturehq/tracehare-crew"
   },
   "type": "module",
   "engines": {
