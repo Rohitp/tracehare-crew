@@ -101,6 +101,7 @@ export const TOOLS = [
       kind: { type: "string", enum: kinds }, text: { type: "string" }, why: { type: "string" },
       who: { type: "string", description: "Your name or role." }, quote: { type: "string", description: "The engineer's exact words, if any." },
       roles: { type: "array", items: { type: "string" } }, scope: { type: "string", enum: ["branch", "repo"], default: "branch" },
+      settles: { type: "array", items: { type: "string" }, description: "When the engineer says something is already checked or decided: the links, file names or ids it covers, with their exact words in quote. Agents are stopped before they check these again." },
       repo: repoArg, branch: { type: "string" },
     }, required: ["kind", "text", "why", "who"] },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
@@ -278,7 +279,17 @@ export async function callTool(db: Client, name: string, a: Args, embed: () => P
     if (!repo) throw new Error("Say which repo: the chat isn't running inside one.");
     const branch = typeof a.branch === "string" && a.branch ? a.branch : (currentBranch(process.cwd()) && repoIdentity(process.cwd()) === repo ? currentBranch(process.cwd())! : "main");
     if (name === "record_decision") {
-      const message = await record(db, repo, branch, a, tool, session);
+      const settles = Array.isArray(a.settles) ? a.settles.filter((x): x is string => typeof x === "string" && !!x.trim()) : [];
+      let message: string;
+      if (settles.length) {
+        // Only the engineer can settle something: an agent's own word would let it skip checks.
+        const { quoteTyped } = await import("../store/quote-check.js");
+        const quote = typeof a.quote === "string" ? a.quote.trim() : "";
+        const typed = !!quote && quoteTyped(session, quote) === true;
+        const saved = typed ? await (await import("../store/settled.js")).saveSettled(db, repo, branch, { text: String(a.text ?? ""), why: String(a.why ?? ""), quote, covers: settles, source: "agent", tool, session }) : null;
+        message = saved ? "Saved as settled by the engineer, for every branch in this repo. Agents are told before they check it again."
+          : `${await record(db, repo, branch, a, tool, session)} Not saved as settled: ${typed ? "give full links, file names or ids in settles." : "quote must be the engineer's exact words from this session."}`;
+      } else message = await record(db, repo, branch, a, tool, session);
       found.push({ kind: "plan", id: `${repo}#${branch}` });
       return message;
     }

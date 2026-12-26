@@ -35,7 +35,7 @@ async function move(db: Client, top: string, id: string) {
   // already filed them again under the new id. Moving the old ones would show every run twice.
   await db.execute({ sql: "DELETE FROM runs WHERE repo_id=?", args: [top] }).catch(() => null);
   for (const table of ["records", "lessons", "handoffs", "plan_items", "plan_outcomes", "judged", "scan_counts", "memory_lines", "proposals", "chunks",
-    "plan_notes", "tasks", "answers", "earlier_notes", "commands", "checkpoints", "live_loops", "ask_threads"]) {
+    "settled", "checks_closed", "plan_notes", "tasks", "answers", "earlier_notes", "commands", "checkpoints", "live_loops", "ask_threads"]) {
     try { await db.execute({ sql: `UPDATE OR IGNORE ${table} SET repo_id=? WHERE repo_id=?`, args: [id, top] }); } catch { /* a table this version doesn't have */ }
   }
   // Per-repo settings live in meta under keys ending with the repo id, or with the id then "@branch".

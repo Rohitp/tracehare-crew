@@ -51,7 +51,8 @@ export async function deleteRepoData(db: Client, id: string) {
     remove("ask_turns","thread_id IN (SELECT id FROM ask_threads WHERE repo_id=?)"),
     remove("search_log","from_repo=?1 OR result_repo=?1"),
     remove("deliveries","repo=?"), remove("agent_queries","repo=?"),
-    ...["earlier_notes","plan_notes","records","lessons","handoffs","plan_items","plan_outcomes","judged","scan_counts",
+    remove("settled_told","record_id IN (SELECT record_id FROM settled WHERE repo_id=?)"),
+    ...["settled","checks_closed","earlier_notes","plan_notes","records","lessons","handoffs","plan_items","plan_outcomes","judged","scan_counts",
       "memory_lines","proposals","checkpoints","chunks","links","commands_fts","commands","tasks","answers","runs",
       "live_loops","ask_threads"].map(table => remove(table)),
     remove("meta",`(instr(key, ':')>0 AND substr(key,instr(key, ':')+1)=?1)

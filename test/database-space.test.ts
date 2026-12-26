@@ -12,6 +12,7 @@ it("backs up the newest changes too, keeps two backups, and leaves other copies 
   const db = await openDb();
   // Pretend the last update hasn't happened yet. The open connection keeps these changes in the -wal file.
   await db.execute("UPDATE meta SET value='39' WHERE key='schema_version'");
+  await db.executeMultiple("DROP TABLE settled; DROP TABLE settled_told; DROP TABLE checks_closed;");
   await db.execute("INSERT INTO meta (key,value) VALUES ('written','just now')");
   expect(statSync(`${file}-wal`).size).toBeGreaterThan(0);
   for (const f of ["v9", "v37", "v37-wal", "v38", "before-tidy"]) writeFileSync(`${file}.bak-${f}`, "old");

@@ -3,6 +3,8 @@ import type { Client } from "@libsql/client";
 import { reviewAgentLesson } from "./review.js";
 import { uncheckedLessons } from "../store/agent-lessons.js";
 import { postedWorking } from "../plan/live.js";
+import { closeCheck, openChecks } from "../store/checks.js";
+import { listSettled, removeSettled } from "../store/settled.js";
 import { records } from "../store/records.js";
 import { plain, roleName } from "./board.js";
 import type { Handler } from "./server.js";
@@ -34,6 +36,15 @@ export const routes: Record<string, Handler> = {
       quote: "quote" in r && r.quote ? plain(String(r.quote)) : null,
     }));
   },
+  "GET /api/checks": async (db, q) => {
+    const repo = q.get("repo") || null;
+    const ids = repo ? [repo] : (await db.execute("SELECT id FROM repos")).rows.map(r => String(r.id));
+    const ignored = await ignoredRepos(db);
+    const settled = (await Promise.all(ids.filter(id => !ignored.has(id)).map(id => listSettled(db, id)))).flat();
+    return { open: await openChecks(db, repo), settled: settled.sort((a, b) => b.at.localeCompare(a.at)) };
+  },
+  "POST /api/checks": (db, _q, body) => closeCheck(db, body),
+  "POST /api/checks/remove": async (db, _q, body) => { await removeSettled(db, String(body.id ?? "")); return { ok: true }; },
   "GET /api/lessons/added": async (db, q) => {
     const lessons = await uncheckedLessons(db, q.get("repo") || null);
     return Promise.all(lessons.map(async l => ({

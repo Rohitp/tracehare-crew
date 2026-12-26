@@ -137,6 +137,7 @@ export async function postedWorking(db: Client, repo: string, branch: string | n
   }));
   const records = await db.execute({
     sql: `SELECT who,branch,session,text,created_at,kind,tool FROM records WHERE repo_id=? AND removed_at IS NULL
+          AND id NOT IN (SELECT record_id FROM settled)
           AND (? IS NULL OR branch=?) AND created_at>=? ORDER BY created_at DESC`,
     args: [repo, branch, branch, new Date(at - NOTE_MS).toISOString()],
   });
